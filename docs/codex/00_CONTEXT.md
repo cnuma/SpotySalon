@@ -50,6 +50,7 @@ n'a pas été relevé : le service de l'encodeur doit activer le pull-up.
 | 17 déc. 2026 | `journalctl -k` | `Undervoltage detected!` à 19:46:59, `Voltage normalised` à 19:47:11 | pendant le démarrage ; rien ensuite |
 | 17 déc. 2026 | `journalctl -k` | `Undervoltage detected!` à 20:15:34, `Voltage normalised` à 20:15:38 | redémarrage suivant (T11) : même pic au démarrage |
 | 17 déc. 2026 | tension d'alimentation au multimètre | 5,08 V | propriétaire ; point de mesure (bornes du bloc ou broches du Pi) et charge à préciser |
+| 17 déc. 2026 | tension d'alimentation au multimètre, après réglage du potentiomètre du Mean Well | 5,18 V | propriétaire ; point de mesure à préciser (T08) |
 | 17 déc. 2026, 20 h 06 | `vcgencmd measure_volts core` | 1,2750 V | — |
 | 17 déc. 2026 | mémoire (`free -h`) | 906 Mi au total, 762 Mi disponibles | Raspotify et écran actifs |
 
