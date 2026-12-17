@@ -171,6 +171,23 @@ Ne pas lancer `systemctl start tmp.mount` en marche : le montage cacherait le
 est effacé à chaque démarrage. Retour arrière :
 `sudo systemctl disable tmp.mount && sudo rm /etc/systemd/system/tmp.mount && sudo systemctl daemon-reload && sudo reboot`.
 
+## Audit des écritures sur la carte SD (T15)
+
+`tools/pi/audit-ecritures-sd.sh` (lecture seule, rien n'est installé) fait
+l'inventaire de ce qui peut écrire (protection lecture seule, échange,
+journal, minuteries), puis mesure le compteur d'écriture de la carte
+(`/sys/block/mmcblk0/stat`) pendant N minutes, avec une barre de progression
+et un point intermédiaire par minute ; le bilan donne les Ko écrits, les
+processus qui ont écrit et les fichiers modifiés. Lancer pendant la lecture
+(usage normal) ; il se copie dans `/tmp`, en RAM, pour ne pas écrire lui-même
+sur la carte.
+
+```powershell
+# sur le PC, depuis la racine du dépôt
+scp tools/pi/audit-ecritures-sd.sh cnuma@<HOTE_PI>:/tmp/
+ssh -t cnuma@<HOTE_PI> "sudo bash /tmp/audit-ecritures-sd.sh 15"
+```
+
 ## Tests sur le Pi
 
 ```bash
