@@ -74,7 +74,7 @@ sont perdus.
 | Nom Spotify Connect | `SpotiPi - Salon` (`LIBRESPOT_NAME`) |
 | Configuration | `/etc/raspotify/conf` (lisible par root seulement) |
 | Volume | mixeur logiciel de librespot (`softvol`, valeur par défaut), volume initial 50 |
-| Tampon des morceaux | `TMPDIR=/tmp` : librespot télécharge chaque morceau dans `/tmp` ; `/tmp` n'est pas un montage à part, donc sur la carte SD (`findmnt /tmp`, 17 déc. 2026) ; `raspotify.service` a un `/tmp` privé (`/tmp/systemd-private-…-raspotify.service-…`), sur la carte SD aussi (T11) |
+| Tampon des morceaux | `TMPDIR=/tmp` : librespot télécharge chaque morceau dans `/tmp` ; `/tmp` en RAM (tmpfs de 454 Mo, `tmp.mount`) depuis T11, 17 déc. 2026 ; `raspotify.service` a un `/tmp` privé (`/tmp/systemd-private-…-raspotify.service-…`), dans ce tmpfs ; avant T11, `/tmp` était sur la carte SD |
 | Autre librespot | `/usr/local/bin/librespot` 0.7.1, compilé à la main (nov. 2025), **non utilisé** par le service |
 | MPRIS / D-Bus | absent des deux librespot : pas de commande locale de la lecture |
 | Environnement Python de l'écran | `/opt/lcd-venv` (RPLCD 1.4.0, unidecode) |
@@ -124,7 +124,7 @@ sans l'utiliser.
 | `/etc/systemd/system/lcd-watcher.service` | service du watcher | actif, `User=cnuma`, Python de `/opt/lcd-venv` |
 | `/etc/systemd/system/lcd-daemon.service` | ancienne génération | désactivé (D-03), fichier conservé (T09) |
 | `/etc/raspotify/conf` | configuration de librespot | `LIBRESPOT_ONEVENT=/usr/local/bin/spotify-event.sh` ajouté en fin de fichier |
-| `/etc/systemd/system/tmp.mount` | `/tmp` en RAM (T11), copie de `/usr/share/systemd/tmp.mount` | installé par la procédure T11 de `05_BUILD_AND_TEST.md` (hors `deploy.ps1`) |
+| `/etc/systemd/system/tmp.mount` | `/tmp` en RAM (T11), copie de `/usr/share/systemd/tmp.mount` | installé et actif depuis le 17 déc. 2026, procédure T11 de `05_BUILD_AND_TEST.md` (hors `deploy.ps1`) |
 
 Sauvegardes laissées sur le Pi : `spotify-event.sh.v1.3`, `spotify-event.sh.v1.4`,
 `lcd-watcher.py.v1.3`, `/etc/raspotify/conf.bak`. Depuis T04, chaque déploiement

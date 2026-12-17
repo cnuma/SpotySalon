@@ -13,7 +13,7 @@ dette introduite volontairement ajoute une ligne avant fusion.
 | R4 | Le hook bloque ou plante | Retard ou perte d'événements dans librespot | P2 : `exit 0`, verrou avec délai (`flock -w 2`) | Ouvert |
 | R5 | Fichier modifié à la main sur le Pi, absent du dépôt | Perte au prochain déploiement, divergence | P1 ; comparaison Pi/dépôt avant chaque déploiement | Ouvert |
 | R6 | Encodeur alimenté en 5 V (module type KY-040) | GPIO détruite, même encodeur inactif | P6 ; contrôle C2 tant que le module reste câblé (D-06) | Ouvert |
-| R7 | Morceaux téléchargés dans `/tmp` (`TMPDIR=/tmp`) si `/tmp` est sur la carte SD | Usure de la carte SD | `/tmp` en RAM par `tmp.mount` (T11, tests S1 à S5 OK le 17 déc. 2026) | Fermé à la fusion de `chore/tmp-ram` |
+| R7 | Morceaux téléchargés dans `/tmp` (`TMPDIR=/tmp`) si `/tmp` est sur la carte SD | Usure de la carte SD | `/tmp` en RAM par `tmp.mount` (T11, tests S1 à S5 OK le 17 déc. 2026) | Fermé (1.8.0) |
 | R8 | Coupure brutale de l'alimentation du Pi par l'Arduino Nano (IRF4905), sans arrêt du système | Carte SD ou système de fichiers abîmés si une écriture est en cours | Moins d'écritures depuis T11 ; arrêt propre avant coupure à étudier (T14) | Ouvert |
 
 ## Surfaces exposées
