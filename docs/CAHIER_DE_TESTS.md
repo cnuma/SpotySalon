@@ -73,8 +73,8 @@ vu (et l'heure, pour retrouver les journaux).
 | S7 | Musique en cours : `sudo bash /tmp/audit-ecritures-sd.sh 15` | 0 Ko écrit sur la carte | `feature/sd-lecture-seule` || OK 17 déc. 2026 (0 Ko en 15 min) |
 | S8 | Après le redémarrage : splash, écran de repos, lancer un morceau, changer le volume | Comme A11, A1 et A3 ; musique normale | `feature/sd-lecture-seule` || OK 17 déc. 2026 (retour du propriétaire) |
 | S9 | Protection active : `tools\deploy.ps1 -Hote <HOTE_PI>` | `INSTALLATION REFUSÉE`, `RÉSULTAT : KO`, rien d'installé, `/etc/cnuma-release` inchangé | `feature/sd-lecture-seule` || OK 17 déc. 2026 |
-| S10 | Couper l'alimentation par le Nano en pleine lecture, puis rallumer | Le Pi redémarre normalement ; musique et écran comme S8 | `feature/sd-lecture-seule` | |
-| S11 | Cycle de mise à jour : ouvrir l'écriture, redémarrer, `deploy.ps1`, refermer, redémarrer | Déploiement OK protection inactive ; S6 de nouveau OK ensuite ; splash avec la nouvelle version | `feature/sd-lecture-seule` | |
+| S10 | Couper l'alimentation par le Nano en pleine lecture, puis rallumer | Le Pi redémarre normalement ; musique et écran comme S8 | `feature/sd-lecture-seule` | OK 17 déc. 2026 (retour du propriétaire) |
+| S11 | Cycle de mise à jour : ouvrir l'écriture, redémarrer, `deploy.ps1`, refermer, redémarrer | Déploiement OK protection inactive ; S6 de nouveau OK ensuite ; splash avec la nouvelle version | `feature/sd-lecture-seule` | OK 17 déc. 2026 (retour du propriétaire) |
 
 ## Résultats
 
@@ -99,3 +99,4 @@ vu (et l'heure, pour retrouver les journaux).
 | 17 déc. 2026 | `feature/sd-lecture-seule` `7feedc9` | S6 | OK : activation à 21:15 (échange supprimé, minuteries désactivées, `overlayroot` installé avec `cryptsetup`), puis `/` en overlay, protections système et démarrage actives, aucun échange ; 761 Mi disponibles | S7, S8, S9 (interrompu par Ctrl+C), S10, S11 |
 | 17 déc. 2026 | `feature/sd-lecture-seule` `fab1452` | S7 | OK : 0 Ko et 0 écriture sur la carte en 15 min de lecture ; `/var/lib/systemd/timesync/clock` modifié dans la surcouche en RAM (outil passé en v1.2 pour le dire) | S8, S9, S10, S11 |
 | 17 déc. 2026 | `feature/sd-lecture-seule` `e600bab` | S8, S9 | OK : écran et musique normaux avec la protection (retour du propriétaire) ; `deploy.ps1` refusé (`INSTALLATION REFUSÉE`, code 3), rien d'installé | S10, S11 |
+| 17 déc. 2026 | `feature/sd-lecture-seule` `e3aeb7d` | S10, S11 | OK (retour du propriétaire) : redémarrage normal après coupure par le Nano en pleine lecture ; cycle ouvrir l'écriture, déployer, refermer réussi ; S6 à S11 tous OK | fusion dans `main`, avec accord |
