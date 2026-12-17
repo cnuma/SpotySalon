@@ -58,7 +58,7 @@ vu (et l'heure, pour retrouver les journaux).
 |---|---|---|---|---|
 | E1 | `vcgencmd get_throttled`, `measure_volts core`, `dmesg \| grep -i voltage` au repos | `0x0`, aucun message de sous-tension | — | OK 17 déc. 2026 (`0x0`, 1,2563 V, aucun message) |
 | E2 | Même contrôle après plusieurs jours avec de la lecture | `0x0` | — | |
-| E3 | Après le réglage du bloc à 5,18 V (17 déc. 2026) : `sudo reboot`, puis `vcgencmd get_throttled` ; `sudo journalctl -k -b \| grep -i voltage` | `0x0`, aucun `Undervoltage detected!` au démarrage | — | |
+| E3 | Après le réglage du bloc à 5,18 V (17 déc. 2026) : `sudo reboot`, puis `vcgencmd get_throttled` ; `sudo journalctl -k -b \| grep -i voltage` | `0x0`, aucun `Undervoltage detected!` au démarrage | — | OK 17 déc. 2026 (`0x0`, 1,2688 V, aucun message) |
 
 ## S — Système
 
@@ -67,7 +67,7 @@ vu (et l'heure, pour retrouver les journaux).
 | S1 | Après la procédure T11 et le redémarrage : `findmnt /tmp` ; `systemctl is-enabled tmp.mount` | `/tmp tmpfs tmpfs rw,nosuid,nodev,…` ; `enabled` | `chore/tmp-ram` | OK 17 déc. 2026 |
 | S2 | `sha256sum /etc/systemd/system/tmp.mount /usr/share/systemd/tmp.mount` | Les deux à `928489145e867100a25ef01576b4a79cdc2ba11e41bdf3c162f00dd3720b9d8b` : identiques à `rootfs/` (P1) et à l'original de systemd | `chore/tmp-ram` | OK 17 déc. 2026 |
 | S3 | Après le redémarrage : splash, écran de repos, puis lancer un morceau | Comme A11 puis A1 : `SpotiPi - Salon`, puis morceau, volume et temps restant ; musique normale | `chore/tmp-ram` | |
-| S4 | Pendant la lecture : `df -h /tmp` ; `sudo sh -c 'ls -la /tmp/systemd-private-*raspotify*/tmp'` (le motif `*` doit être développé par root : les dossiers privés sont fermés à `cnuma`) | `/tmp` en `tmpfs` ; le `/tmp` privé de Raspotify est dans ce tmpfs | `chore/tmp-ram` | |
+| S4 | Pendant la lecture : `df -h /tmp` ; `sudo sh -c 'ls -la /tmp/systemd-private-*raspotify*/tmp'` (le motif `*` doit être développé par root : les dossiers privés sont fermés à `cnuma`) | `/tmp` en `tmpfs` ; le `/tmp` privé de Raspotify est dans ce tmpfs | `chore/tmp-ram` | OK 17 déc. 2026 (dossier privé vide à la lecture, 7,1 Mo occupés dans le tmpfs) |
 | S5 | Passer au morceau suivant plusieurs fois, puis `df -h /tmp` | Occupation qui reste modeste (pas d'accumulation sans fin) | `chore/tmp-ram` | |
 
 ## Résultats
@@ -87,3 +87,4 @@ vu (et l'heure, pour retrouver les journaux).
 | 17 déc. 2026 | `chore/outils` `2f99349` | D1, D2, D3, D4 | OK (retour du propriétaire) : premier déploiement par `deploy.ps1`, Pi conforme au dépôt | D5, D6 |
 | 17 déc. 2026 | `chore/outils` `7ca8c80` | D5, D6 | OK (retour du propriétaire) : splash `v1.6.0 2f99349`, sauvegarde de l'ancien splash | fusion dans `main`, avec accord |
 | 17 déc. 2026 | `chore/tmp-ram` `cbb8414` (installé à la main) | S1, S2 ; S4 partiel ; E (démarrage de 20 h 15) | S1, S2 OK : `/tmp` en tmpfs de 454 Mo, `tmp.mount` identique au dépôt et à l'original ; S4 : 7,4 Mo occupés dans le tmpfs, contenu du `/tmp` privé non listé (motif développé sans root) ; E : sous-tension 20:15:34 → 20:15:38, `0x50000` | S3, S4 (commande corrigée), S5 |
+| 17 déc. 2026 | `chore/tmp-ram` `ddfdffd` | E3, S4 | OK : après le réglage du bloc à 5,18 V, `0x0` et aucune sous-tension au démarrage ; `/tmp` privé de Raspotify dans le tmpfs, vide au listage (fichiers temporaires probablement déjà effacés et gardés ouverts), 7,1 Mo occupés | S3, S5 |
