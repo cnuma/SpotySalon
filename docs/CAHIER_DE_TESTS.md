@@ -20,10 +20,10 @@ vu (et l'heure, pour retrouver les journaux).
 | A1 | Lancer un morceau depuis le téléphone | Ligne 2 : `Artiste - Titre` qui défile | `fix/lcd-remise-en-service` | OK 17 déc. 2026 |
 | A2 | Laisser jouer, comparer au téléphone | Ligne 1 : ▶ et temps restant qui décroît, cohérent avec le téléphone | `fix/lcd-remise-en-service` | OK 17 déc. 2026 |
 | A3 | Changer le volume depuis le téléphone | `Vol:` suit en moins d'une seconde | `fix/lcd-remise-en-service` | OK 17 déc. 2026 |
-| A4 | Changer le volume pendant la lecture, puis comparer le temps restant au téléphone | Le temps restant ne recule pas (défaut de la v1.3) | `fix/lcd-remise-en-service` | |
-| A5 | Pause, attendre 30 s, reprise | Icône pause, temps figé ; à la reprise ▶, temps juste | `fix/lcd-remise-en-service` | |
-| A6 | Avance rapide (curseur) dans le morceau | Temps restant recalé sur le téléphone | `fix/lcd-remise-en-service` | |
-| A7 | Morceau suivant, en lecture puis en pause | Titre changé ; temps restant = durée complète du nouveau morceau ; en pause, l'icône reste pause | `fix/lcd-remise-en-service` | |
+| A4 | Changer le volume pendant la lecture, puis comparer le temps restant au téléphone | Le temps restant ne recule pas (défaut de la v1.3) | `fix/lcd-remise-en-service` | OK 17 déc. 2026 |
+| A5 | Pause, attendre 30 s, reprise | Icône pause, temps figé ; à la reprise ▶, temps juste | `fix/lcd-remise-en-service` | OK 17 déc. 2026 |
+| A6 | Avance rapide (curseur) dans le morceau | Temps restant recalé sur le téléphone | `fix/lcd-remise-en-service` | OK 17 déc. 2026 |
+| A7 | Morceau suivant, en lecture puis en pause | Titre changé ; temps restant = durée complète du nouveau morceau ; en pause, l'icône reste pause | `fix/lcd-remise-en-service` | OK 17 déc. 2026 |
 | A8 | `sudo reboot`, puis lancer un morceau | Splash 3 s, puis affichage normal dès le premier morceau ; `ls -ld /run/librespot` en `drwxr-xr-x` | `fix/lcd-remise-en-service` | |
 | A9 | `sudo systemctl restart raspotify` en cours de lecture, relancer | Affichage repris, `meta.env` toujours lisible par `cnuma` | `fix/lcd-remise-en-service` | |
 | A10 | `systemctl is-enabled lcd-daemon` ; `systemctl is-active lcd-watcher` | `disabled` ; `active` | `fix/lcd-remise-en-service` | OK 17 déc. 2026 |
@@ -50,3 +50,4 @@ vu (et l'heure, pour retrouver les journaux).
 | 17 déc. 2026 | `fix/lcd-remise-en-service` (installé à la main) | A1, A2, A3 | OK (retour du propriétaire) | A4 à A10 |
 | 17 déc. 2026 | `fix/lcd-remise-en-service` `dd1905a` | A10 ; conformité Pi/dépôt (P1) : `sha256sum` des 7 fichiers installés identique à `rootfs/` ; `systemd-analyze verify lcd-watcher.service` sans erreur | OK | A4 à A9 |
 | 17 déc. 2026 | `feature/encodeur` `6c4fce6` | C1 | OK : A/B = GPIO23/24, bouton = GPIO25 | C2, puis T06 |
+| 17 déc. 2026 | `fix/lcd-remise-en-service` `872bb6a` | A4, A5, A6, A7 | OK (retour du propriétaire) | A8, A9 |
