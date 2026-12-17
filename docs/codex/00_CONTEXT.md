@@ -9,8 +9,8 @@ les fichiers installés ; les décisions sont dans `02_DECISIONS.md`.
 - **Objectif :** écouter Spotify sur l'ampli hi-fi du salon, qui n'a pas de
   réseau, en pilotant la lecture depuis le téléphone (Spotify Connect).
 - **Fonctions :** lecture Spotify Connect ; écran LCD (morceau, artiste,
-  volume, temps restant, état) ; encodeur rotatif (volume, bouton
-  pause/lecture : câblé, pas encore actif).
+  volume, temps restant, état). L'encodeur rotatif est câblé mais non activé
+  (D-06) : volume et pause se règlent au téléphone.
 - **Origine :** le même boîtier tournait sous Volumio (dépôt
   `cnuma/volumioCase`, 2021-2022, code Python 2 interrogeant l'API Volumio,
   obsolète).

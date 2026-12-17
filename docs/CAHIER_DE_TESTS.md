@@ -18,7 +18,7 @@ vu (et l'heure, pour retrouver les journaux).
 | Code | Action | Attendu | Bloque la fusion de | OK / KO, date |
 |---|---|---|---|---|
 | C1 | `sudo bash tools/pi/find-encoder-pins.sh 30`, tourner dans les deux sens puis appuyer | Deux GPIO alternent en tournant, un troisième change à l'appui | — | OK 17 déc. 2026 : GPIO23/24 en rotation, GPIO25 à l'appui |
-| C2 | Vérifier la broche « + » du module encodeur (s'il en a une) | Reliée au 3,3 V ou absente, jamais au 5 V (P6) | `feature/encodeur` | |
+| C2 | Vérifier la broche « + » du module encodeur (s'il en a une) | Reliée au 3,3 V ou absente, jamais au 5 V (P6) ; recommandé tant que le module reste câblé, même inactif (D-06) | — | |
 
 ## E — Alimentation
 
