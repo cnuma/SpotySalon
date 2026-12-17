@@ -69,7 +69,8 @@ ne touche jamais à `raspotify.service` (P2) et ne lance pas le splash (G2).
 Fichiers déployés : `spotify-event.sh`, `lcd-watcher.py`, `lcd-splash.py`,
 `lcd-watcher.service`, `lcd-splash.service`. Restent hors déploiement, avec
 une procédure à la main écrite ici : `/etc/raspotify/conf` et
-`/etc/asound.conf` (y toucher coupe le son), et l'ancienne génération
+`/etc/asound.conf` (y toucher coupe le son), `tmp.mount` (exige un
+redémarrage du Pi, T11), et l'ancienne génération
 `lcd-daemon` (ménage T09). Retour arrière : réinstaller avec `sudo install`
 les fichiers de `/var/backups/spotysalon/<date-heure>/`, puis
 `sudo systemctl restart lcd-watcher`.
@@ -140,6 +141,35 @@ sudo systemctl restart lcd-watcher
 Le hook est relu par librespot à chaque événement : pas de redémarrage de
 Raspotify, la musique n'est pas coupée. Retour arrière : réinstaller les
 fichiers `.v1.4` / `.v1.3` de la même façon.
+
+## Passage de /tmp en RAM (T11)
+
+Librespot télécharge chaque morceau dans `/tmp`, sur la carte SD tant que
+`/tmp` n'est pas monté à part (G3). `rootfs/etc/systemd/system/tmp.mount` est
+la copie exacte de `/usr/share/systemd/tmp.mount` livré par systemd sur le Pi
+(relevé du 17 déc. 2026) : `/tmp` en tmpfs, taille maximale 50 % de la RAM
+(environ 450 Mo), occupée seulement par ce qui est écrit. La limite n'est pas
+réduite : un long podcast dépasse 200 Mo dans `/tmp`.
+
+```powershell
+# sur le PC, depuis la racine du dépôt
+scp rootfs/etc/systemd/system/tmp.mount cnuma@<HOTE_PI>:~
+```
+
+```bash
+# sur le Pi
+sudo install -m 644 ~/tmp.mount /etc/systemd/system/tmp.mount
+sudo systemd-analyze verify /etc/systemd/system/tmp.mount
+sudo systemctl daemon-reload
+sudo systemctl enable tmp.mount
+sudo reboot
+```
+
+Ne pas lancer `systemctl start tmp.mount` en marche : le montage cacherait le
+`/tmp` privé que librespot utilise et couperait la lecture ; le redémarrage
+(une coupure de la musique) est le seul passage propre. Le contenu de `/tmp`
+est effacé à chaque démarrage. Retour arrière :
+`sudo systemctl disable tmp.mount && sudo rm /etc/systemd/system/tmp.mount && sudo systemctl daemon-reload && sudo reboot`.
 
 ## Tests sur le Pi
 

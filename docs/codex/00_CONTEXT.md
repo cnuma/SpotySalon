@@ -20,8 +20,11 @@ les fichiers installés ; les décisions sont dans `02_DECISIONS.md`.
 | Élément | Valeur | Source |
 |---|---|---|
 | Carte | Raspberry Pi 3B | propriétaire |
-| Alimentation | Mean Well 5 A | propriétaire |
-| DAC | USB, carte ALSA n° 1 « D10s » (modèle exact à confirmer), mixeur matériel `'D10s '` | `aplay -l`, `amixer -c 1 scontrols` |
+| Alimentation | Mean Well 5 A, sortie réglée à 5,18 V le 17 déc. 2026 (potentiomètre) ; alimente la carte d'interface et le hub USB | propriétaire |
+| Carte d'interface | « cNuma 2022/03 », faite par le propriétaire : fusibles 1 A et 3 A (« Raspberry »), Arduino Nano, transistor IRF4905 ; alimente le Pi par une nappe de 40 fils sur le connecteur GPIO (pas par le micro-USB) | photo et propriétaire, 17 déc. 2026 |
+| Arduino Nano (sur la carte d'interface) | pilote l'éclairage des boutons de la face avant (pour en décharger le Pi) et met le Pi sous tension par l'IRF4905 ; relié au Pi par des transistors d'adaptation de tension (broches exactes non relevées) ; coupe l'alimentation du Pi brutalement, sans arrêt propre (R8) | propriétaire, 17 déc. 2026 |
+| Hub USB | Waveshare USB-HUB-4U, alimenté directement par le Mean Well | photo et propriétaire, 17 déc. 2026 |
+| DAC | USB, Topping (logo sur la photo du 17 déc. 2026), carte ALSA n° 1 « D10s » : Topping D10s probable ; branché sur le hub à confirmer ; mixeur matériel `'D10s '` | `aplay -l`, `amixer -c 1 scontrols` |
 | Sortie par défaut | `hw:1,0` (`/etc/asound.conf`) | fichier |
 | Écran | LCD 16×2 HD44780, interface I2C PCF8574, adresse `0x27`, bus 1 | `i2cdetect -y 1` |
 | Encodeur | rotatif + bouton poussoir, câblé ; brochage relevé le 17 déc. 2026 (ci-dessous) ; alimentation du module (broche « + » éventuelle, 3,3 V ou 5 V) à vérifier (P6) | propriétaire, `find-encoder-pins.sh` |
@@ -48,6 +51,9 @@ n'a pas été relevé : le service de l'encodeur doit activer le pull-up.
 | 17 déc. 2026 | messages de sous-tension (`dmesg`, `journalctl -k`) | aucun | depuis le démarrage |
 | 17 déc. 2026, 20 h 06 | `vcgencmd get_throttled` | `0x50000` (sous-tension et ralentissement survenus, aucun en cours) | 20 min après un démarrage à 19 h 47 |
 | 17 déc. 2026 | `journalctl -k` | `Undervoltage detected!` à 19:46:59, `Voltage normalised` à 19:47:11 | pendant le démarrage ; rien ensuite |
+| 17 déc. 2026 | `journalctl -k` | `Undervoltage detected!` à 20:15:34, `Voltage normalised` à 20:15:38 | redémarrage suivant (T11) : même pic au démarrage |
+| 17 déc. 2026 | tension d'alimentation au multimètre | 5,08 V | propriétaire ; point de mesure (bornes du bloc ou broches du Pi) et charge à préciser |
+| 17 déc. 2026 | tension d'alimentation au multimètre, après réglage du potentiomètre du Mean Well | 5,18 V | propriétaire ; au bout du fil qui alimente la carte d'interface, donc avant fusible, transistor et nappe : le Pi reçoit moins (T08) |
 | 17 déc. 2026, 20 h 06 | `vcgencmd measure_volts core` | 1,2750 V | — |
 | 17 déc. 2026 | mémoire (`free -h`) | 906 Mi au total, 762 Mi disponibles | Raspotify et écran actifs |
 
@@ -68,7 +74,7 @@ sont perdus.
 | Nom Spotify Connect | `SpotiPi - Salon` (`LIBRESPOT_NAME`) |
 | Configuration | `/etc/raspotify/conf` (lisible par root seulement) |
 | Volume | mixeur logiciel de librespot (`softvol`, valeur par défaut), volume initial 50 |
-| Tampon des morceaux | `TMPDIR=/tmp` : librespot télécharge chaque morceau dans `/tmp` ; `/tmp` n'est pas un montage à part, donc sur la carte SD (`findmnt /tmp`, 17 déc. 2026) ; `raspotify.service` a un `/tmp` privé (`/tmp/systemd-private-…-raspotify.service-…`), sur la carte SD aussi (T11) |
+| Tampon des morceaux | `TMPDIR=/tmp` : librespot télécharge chaque morceau dans `/tmp` ; `/tmp` en RAM (tmpfs de 454 Mo, `tmp.mount`) depuis T11, 17 déc. 2026 ; `raspotify.service` a un `/tmp` privé (`/tmp/systemd-private-…-raspotify.service-…`), dans ce tmpfs ; avant T11, `/tmp` était sur la carte SD |
 | Autre librespot | `/usr/local/bin/librespot` 0.7.1, compilé à la main (nov. 2025), **non utilisé** par le service |
 | MPRIS / D-Bus | absent des deux librespot : pas de commande locale de la lecture |
 | Environnement Python de l'écran | `/opt/lcd-venv` (RPLCD 1.4.0, unidecode) |
@@ -118,6 +124,7 @@ sans l'utiliser.
 | `/etc/systemd/system/lcd-watcher.service` | service du watcher | actif, `User=cnuma`, Python de `/opt/lcd-venv` |
 | `/etc/systemd/system/lcd-daemon.service` | ancienne génération | désactivé (D-03), fichier conservé (T09) |
 | `/etc/raspotify/conf` | configuration de librespot | `LIBRESPOT_ONEVENT=/usr/local/bin/spotify-event.sh` ajouté en fin de fichier |
+| `/etc/systemd/system/tmp.mount` | `/tmp` en RAM (T11), copie de `/usr/share/systemd/tmp.mount` | installé et actif depuis le 17 déc. 2026, procédure T11 de `05_BUILD_AND_TEST.md` (hors `deploy.ps1`) |
 
 Sauvegardes laissées sur le Pi : `spotify-event.sh.v1.3`, `spotify-event.sh.v1.4`,
 `lcd-watcher.py.v1.3`, `/etc/raspotify/conf.bak`. Depuis T04, chaque déploiement
