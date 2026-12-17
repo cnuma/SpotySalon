@@ -6,7 +6,7 @@ Liste unique du reste à faire (G14).
   dépendances (décider avant de coder, le matériel avant le code). Un changement
   d'ordre se décide avec le propriétaire.
 - **Numéro :** la colonne « N° » identifie le sujet (`T01`, `T02`…). Il ne change
-  jamais et n'est jamais réattribué (prochain : `T14`). Les documents citent ce
+  jamais et n'est jamais réattribué (prochain : `T15`). Les documents citent ce
   numéro, jamais l'ordre.
 - **Tests :** ils sont dans `docs/CAHIER_DE_TESTS.md` (G13).
 - **Fini :** une ligne terminée passe dans l'historique, en bas, avec sa date.
@@ -19,6 +19,7 @@ Liste unique du reste à faire (G14).
 | 2 | T11 | 17 déc. 2026 | `/tmp` sur la carte SD (relevé du 17 déc.) : décider avec le propriétaire de passer `/tmp` en RAM (tmpfs) pour épargner la carte SD (G3) | — | — | Usure de la carte SD, sans urgence. |
 | 3 | T09 | 17 déc. 2026 | Ménage : `lcd_daemon.py`, `lcd-marquee.py`, `lcd-daemon.service`, `/usr/local/bin/librespot` 0.7.1 (DT1) — supprimer ou archiver, avec accord | T03 | `chore/menage` | Seulement une fois le reste stable. |
 | 4 | T13 | 17 déc. 2026 | Écran couleur avec pochette (`COVERS` de librespot) à la place du LCD 16×2 : en attente du choix de l'écran. Écarté : dalle 2,86" 376×960 ST7701S « SPI+RGB » (sortie DPI, environ 23 fils, broches I2C prises, séquence d'initialisation du vendeur manquante). Préférer HDMI ou DSI | choix de l'écran | — | Le propriétaire cherche un autre écran. |
+| 5 | T14 | 17 déc. 2026 | Arrêt propre avant la coupure d'alimentation par l'Arduino Nano (R8) : relever les liaisons Nano ↔ Pi, puis décider avec le propriétaire (demande d'arrêt au Pi et signal « éteint » vers le Nano, ou système en lecture seule) | — | — | Ajouté en fin de liste ; place à décider avec le propriétaire. |
 
 ## Historique
 
