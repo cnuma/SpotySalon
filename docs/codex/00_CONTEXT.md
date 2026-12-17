@@ -48,6 +48,7 @@ n'a pas été relevé : le service de l'encodeur doit activer le pull-up.
 | 17 déc. 2026 | messages de sous-tension (`dmesg`, `journalctl -k`) | aucun | depuis le démarrage |
 | 17 déc. 2026, 20 h 06 | `vcgencmd get_throttled` | `0x50000` (sous-tension et ralentissement survenus, aucun en cours) | 20 min après un démarrage à 19 h 47 |
 | 17 déc. 2026 | `journalctl -k` | `Undervoltage detected!` à 19:46:59, `Voltage normalised` à 19:47:11 | pendant le démarrage ; rien ensuite |
+| 17 déc. 2026 | `journalctl -k` | `Undervoltage detected!` à 20:15:34, `Voltage normalised` à 20:15:38 | redémarrage suivant (T11) : même pic au démarrage |
 | 17 déc. 2026, 20 h 06 | `vcgencmd measure_volts core` | 1,2750 V | — |
 | 17 déc. 2026 | mémoire (`free -h`) | 906 Mi au total, 762 Mi disponibles | Raspotify et écran actifs |
 
