@@ -84,6 +84,13 @@ téléphone ──Spotify Connect──> librespot (raspotify.service)
 Affichage du watcher : ligne 1 `Vol:050 ▶ -3:25` (volume, état, temps
 restant à droite) ; ligne 2 `Artiste - Titre` qui défile.
 
+Écran de repos (D-08, watcher v1.4) : quand rien ne joue sur le Pi (état
+`stopped`, pas encore d'état au démarrage, ou processus librespot disparu),
+ligne 1 `SpotiPi - Salon`, ligne 2 vide, rétroéclairage allumé. Le hook v1.5
+écrit dans `meta.env` le numéro du processus librespot qui l'appelle
+(`LIBRESPOT_PID`) ; le watcher vérifie qu'il existe toujours
+(`/proc/<pid>/comm`).
+
 Au démarrage, `lcd-splash.service` affiche 3 s `#cNumaProd` et la version lue
 dans `/etc/cnuma-release`.
 

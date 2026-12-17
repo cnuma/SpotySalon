@@ -73,6 +73,29 @@ sudo chmod 755 /run/librespot; sudo chmod 644 /run/librespot/*
 Contrôle : lancer un morceau sur `SpotiPi - Salon`, puis
 `cat /run/librespot/meta.env` et les tests A du cahier.
 
+## Installation de l'écran de repos (T12)
+
+Hook v1.5 et watcher v1.4 ; rien d'autre ne change (configuration de
+Raspotify et unités inchangées).
+
+```powershell
+# sur le PC, depuis la racine du dépôt
+scp rootfs/usr/local/bin/spotify-event.sh rootfs/usr/local/bin/lcd-watcher.py cnuma@<HOTE_PI>:~
+```
+
+```bash
+# sur le Pi
+sudo cp /usr/local/bin/spotify-event.sh /usr/local/bin/spotify-event.sh.v1.4
+sudo cp /usr/local/bin/lcd-watcher.py /usr/local/bin/lcd-watcher.py.v1.3
+sudo install -m 755 ~/spotify-event.sh /usr/local/bin/spotify-event.sh
+sudo install -m 755 ~/lcd-watcher.py /usr/local/bin/lcd-watcher.py
+sudo systemctl restart lcd-watcher
+```
+
+Le hook est relu par librespot à chaque événement : pas de redémarrage de
+Raspotify, la musique n'est pas coupée. Retour arrière : réinstaller les
+fichiers `.v1.4` / `.v1.3` de la même façon.
+
 ## Tests sur le Pi
 
 ```bash

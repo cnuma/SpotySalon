@@ -2,12 +2,14 @@
 # -----------------------------------------------------------------------------
 # Project   : Spotify LCD Watcher (Raspberry Pi, HD44780 I²C)
 # File      : /usr/local/bin/lcd-watcher.py
-# Version   : v1.3  (2025-09-09)
+# Version   : v1.4  (2026-12-17)
 # Signature : #cNumaProd
 # Changelog : v1.0 base (scroll title/artist)
 #             v1.1 stable loop, no clear/flicker
 #             v1.2 right-aligned remaining time + persistent volume
 #             v1.3 2-col icons (play triangle 1-char + pause centred), fixed-width header
+#             v1.4 idle screen (D-08): device name only when nothing plays
+#                  (stopped, no state yet, librespot gone); backlight stays on
 # -----------------------------------------------------------------------------
 
 import os, time, hashlib
@@ -26,6 +28,7 @@ LCD_BUS  = 1
 STEP_MS  = 500       # refresh / scroll tick
 IDLE_MS  = 900       # delay before starting scroll
 SPACER   = "   "     # gap between scroll loops
+IDLE_TEXT = "SpotiPi - Salon"   # Spotify Connect name (G10), idle screen line 1
 
 # --- Utils -------------------------------------------------------------------
 def rf(p):
@@ -69,6 +72,12 @@ def volume_percent(vol_raw):
     if v<=4096: return max(0,min(100, round(v*100/4096)))
     if v<=65535:return max(0,min(100, round(v*100/65535)))
     return max(0,min(100, round(v*100/65535)))
+
+def librespot_alive(pid):
+    # no PID recorded (old hook, shell in between): cannot tell, assume alive
+    if not pid.isdigit():
+        return True
+    return rf(f"/proc/{pid}/comm").strip() == "librespot"
 
 def signature():
     raw, meta = rf(RAW_FILE), rf(META_FILE)
@@ -123,6 +132,19 @@ def main():
             artist, title = meta.get("ARTIST",""), meta.get("TITLE","")
             state = meta.get("STATE","unknown")
             vol_pct = volume_percent(meta.get("VOLUME","0"))
+
+            # Idle screen (D-08): nothing plays on this device
+            if state not in ("playing", "paused") or \
+               not librespot_alive(meta.get("LIBRESPOT_PID", "")):
+                line1 = IDLE_TEXT[:COLS].ljust(COLS)
+                line2 = " " * COLS
+                if line1 != cur1:
+                    lcd.cursor_pos=(0,0); lcd.write_string(line1); cur1=line1
+                if line2 != cur2:
+                    lcd.cursor_pos=(1,0); lcd.write_string(line2); cur2=line2
+                last_sig = None; it2 = None     # redraw track on next play
+                time.sleep(STEP_MS/1000.0)
+                continue
 
             # Line 1: "Vol:xxx " + icon (2 cols) + timer packed to far right (no trailing space)
             pos, dur = estimate_pos(meta)
