@@ -58,3 +58,8 @@ n'en recopie aucun. Un piège qui ne vaut plus est barré, avec sa date.
   PowerShell 5.1 lit un `.ps1` en UTF-8 sans BOM comme du texte ANSI ; les
   accents des messages deviennent illisibles, voire cassent l'analyse. Les
   scripts de `tools/*.ps1` restent en ASCII.
+- **`$` dans une commande `ssh "…"` lancée depuis PowerShell** (17 déc.
+  2026) : PowerShell développe `$(…)` et `$VAR` entre guillemets doubles avant
+  l'envoi (`\` n'y échappe rien) ; la commande arrive vide sur le Pi. Écrire
+  les commandes sans `$` (`find`, `pgrep`), ou l'échapper par l'accent grave
+  (`` `$ ``).
