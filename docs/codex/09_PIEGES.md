@@ -35,6 +35,21 @@ n'en recopie aucun. Un piège qui ne vaut plus est barré, avec sa date.
   tutoriel avec `User=pi` échoue en `217/USER` et redémarre en boucle ;
   l'utilisateur du Pi est `cnuma`.
 
+- **Écran ST7701S « SPI+RGB »** (17 déc. 2026) : ses broches SDA / SCL sont
+  la liaison SPI 3 fils de configuration, pas de l'I2C ; le ST7701S n'a pas
+  de mémoire d'image et doit recevoir l'image en continu par le bus RGB
+  parallèle (sortie DPI du Pi, broches GPIO 0 à 19 environ, I2C compris).
+
+## Système
+
+- **`get_throttled` garde la trace jusqu'au redémarrage** (17 déc. 2026) :
+  les bits `0x10000` (sous-tension) et `0x40000` (ralentissement) restent à 1
+  jusqu'au démarrage suivant ; ils ne disent pas quand. L'heure se lit dans
+  `journalctl -k | grep -i voltage`.
+- **Journal non persistant** (17 déc. 2026) : `journalctl -b -1` ne donne
+  rien ; après un redémarrage (voulu ou coupure), les messages d'avant sont
+  perdus. `last -x reboot shutdown` montre au moins si l'arrêt était propre.
+
 ## Fichiers et outils
 
 - **Fins de ligne Windows** : un script écrit sur le PC avec des CRLF casse
