@@ -46,9 +46,16 @@ n'a pas été relevé : le service de l'encodeur doit activer le pull-up.
 | 17 déc. 2026 | `vcgencmd get_throttled` | `0x0` | depuis le démarrage, surtout au repos |
 | 17 déc. 2026 | `vcgencmd measure_volts core` | 1,2563 V | repos |
 | 17 déc. 2026 | messages de sous-tension (`dmesg`, `journalctl -k`) | aucun | depuis le démarrage |
+| 17 déc. 2026, 20 h 06 | `vcgencmd get_throttled` | `0x50000` (sous-tension et ralentissement survenus, aucun en cours) | 20 min après un démarrage à 19 h 47 |
+| 17 déc. 2026 | `journalctl -k` | `Undervoltage detected!` à 19:46:59, `Voltage normalised` à 19:47:11 | pendant le démarrage ; rien ensuite |
+| 17 déc. 2026, 20 h 06 | `vcgencmd measure_volts core` | 1,2750 V | — |
+| 17 déc. 2026 | mémoire (`free -h`) | 906 Mi au total, 762 Mi disponibles | Raspotify et écran actifs |
 
-Un problème d'alimentation a existé par le passé (symptôme non retrouvé) ; une
-mesure après plusieurs jours de lecture reste à faire (T08).
+Un problème d'alimentation a existé par le passé (symptôme non retrouvé). Le
+17 décembre, une sous-tension de 12 s a été relevée pendant un démarrage ; le
+comportement pendant plusieurs jours de lecture reste à relever (T08). Le
+journal système n'est pas persistant : les messages d'un démarrage précédent
+sont perdus.
 
 ## 3. Logiciels
 
@@ -61,7 +68,7 @@ mesure après plusieurs jours de lecture reste à faire (T08).
 | Nom Spotify Connect | `SpotiPi - Salon` (`LIBRESPOT_NAME`) |
 | Configuration | `/etc/raspotify/conf` (lisible par root seulement) |
 | Volume | mixeur logiciel de librespot (`softvol`, valeur par défaut), volume initial 50 |
-| Tampon des morceaux | `TMPDIR=/tmp` : librespot télécharge chaque morceau dans `/tmp` ; carte SD ou RAM selon le montage de `/tmp`, à vérifier (T11) |
+| Tampon des morceaux | `TMPDIR=/tmp` : librespot télécharge chaque morceau dans `/tmp` ; `/tmp` n'est pas un montage à part, donc sur la carte SD (`findmnt /tmp`, 17 déc. 2026) ; `raspotify.service` a un `/tmp` privé (`/tmp/systemd-private-…-raspotify.service-…`), sur la carte SD aussi (T11) |
 | Autre librespot | `/usr/local/bin/librespot` 0.7.1, compilé à la main (nov. 2025), **non utilisé** par le service |
 | MPRIS / D-Bus | absent des deux librespot : pas de commande locale de la lecture |
 | Environnement Python de l'écran | `/opt/lcd-venv` (RPLCD 1.4.0, unidecode) |
@@ -92,7 +99,7 @@ ligne 1 `SpotiPi - Salon`, ligne 2 vide, rétroéclairage allumé. Le hook v1.5
 (`/proc/<pid>/comm`).
 
 Au démarrage, `lcd-splash.service` affiche 3 s `#cNumaProd` et, ligne 2, la
-version et le commit déployé lus dans `/etc/cnuma-release` (`v1.6.0 79a5557` ;
+version et le commit déployé lus dans `/etc/cnuma-release` (par exemple `v1.7.0 63939da` ;
 `*` après le commit si des fichiers non commités ont été déployés). Ce fichier
 est écrit par `tools/deploy.ps1` (G5) ; `rootfs/etc/cnuma-release` est la
 version trouvée sur le Pi (T02), écrite à la main, que le déploiement remplace
