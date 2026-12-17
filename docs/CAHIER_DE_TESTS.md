@@ -45,12 +45,12 @@ vu (et l'heure, pour retrouver les journaux).
 
 | Code | Action | Attendu | Bloque la fusion de | OK / KO, date |
 |---|---|---|---|---|
-| D1 | Sur le PC : `powershell -ExecutionPolicy Bypass -File tools\check.ps1` | Tous les contrôles OK, `CONTROLES : OK` | `chore/outils` | OK 17 déc. 2026 |
-| D2 | Sur le PC : `tools\deploy.ps1 -Hote <HOTE_PI>` (musique en cours) | `installé` pour le splash, `inchangé` pour le reste, `OK sha256` partout, `RESULTAT SUR LE PI : OK` ; la musique ne s'arrête pas | `chore/outils` | OK 17 déc. 2026 |
-| D3 | Relancer D2 aussitôt | Tout `inchangé`, `OK sha256` partout, `lcd-watcher` non redémarré | `chore/outils` | OK 17 déc. 2026 |
-| D4 | `tools\deploy.ps1 -Hote <HOTE_PI> -Verifier` | `OK sha256` pour les 5 fichiers, `RESULTAT SUR LE PI : OK` | `chore/outils` | OK 17 déc. 2026 |
-| D5 | `sudo reboot` | Splash : ligne 2 `v1.6.0` suivi du commit déployé (7 caractères), sans `*` si tout était commité | `chore/outils` | OK 17 déc. 2026 |
-| D6 | Sur le Pi : `ls /var/backups/spotysalon/` | Un dossier par déploiement qui a remplacé un fichier (D2 : `lcd-splash.py` v1.0) | `chore/outils` | OK 17 déc. 2026 |
+| D1 | Sur le PC : `powershell -ExecutionPolicy Bypass -File tools\check.ps1` | Tous les contrôles OK, `CONTROLES : OK` | `chore/outils` (fusionnée) | OK 17 déc. 2026 |
+| D2 | Sur le PC : `tools\deploy.ps1 -Hote <HOTE_PI>` (musique en cours) | `installé` pour le splash, `inchangé` pour le reste, `OK sha256` partout, `RESULTAT SUR LE PI : OK` ; la musique ne s'arrête pas | `chore/outils` (fusionnée) | OK 17 déc. 2026 |
+| D3 | Relancer D2 aussitôt | Tout `inchangé`, `OK sha256` partout, `lcd-watcher` non redémarré | `chore/outils` (fusionnée) | OK 17 déc. 2026 |
+| D4 | `tools\deploy.ps1 -Hote <HOTE_PI> -Verifier` | `OK sha256` pour les 5 fichiers, `RESULTAT SUR LE PI : OK` | `chore/outils` (fusionnée) | OK 17 déc. 2026 |
+| D5 | `sudo reboot` | Splash : ligne 2 `v1.6.0` suivi du commit déployé (7 caractères), sans `*` si tout était commité | `chore/outils` (fusionnée) | OK 17 déc. 2026 |
+| D6 | Sur le Pi : `ls /var/backups/spotysalon/` | Un dossier par déploiement qui a remplacé un fichier (D2 : `lcd-splash.py` v1.0) | `chore/outils` (fusionnée) | OK 17 déc. 2026 |
 
 ## E — Alimentation
 

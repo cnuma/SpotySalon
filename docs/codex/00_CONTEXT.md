@@ -100,18 +100,21 @@ sans l'utiliser.
 
 ## 5. Fichiers sur le Pi
 
-État après la remise en service (T03) et l'écran de repos (T12), 17 décembre 2026 :
+État après la remise en service (T03), l'écran de repos (T12) et les outils de déploiement (T04), 17 décembre 2026 :
 
 | Fichier | Rôle | État |
 |---|---|---|
 | `/usr/local/bin/spotify-event.sh` | hook librespot | v1.5 (T12), appelé par `LIBRESPOT_ONEVENT` |
 | `/usr/local/bin/lcd-watcher.py` | affichage | v1.4 (T12), écran de repos |
+| `/usr/local/bin/lcd-splash.py` | écran de démarrage | v1.1 (T04), version et commit |
+| `/etc/cnuma-release` | version déployée | écrit par `tools/deploy.ps1` (G5) |
 | `/etc/systemd/system/lcd-watcher.service` | service du watcher | actif, `User=cnuma`, Python de `/opt/lcd-venv` |
 | `/etc/systemd/system/lcd-daemon.service` | ancienne génération | désactivé (D-03), fichier conservé (T09) |
 | `/etc/raspotify/conf` | configuration de librespot | `LIBRESPOT_ONEVENT=/usr/local/bin/spotify-event.sh` ajouté en fin de fichier |
 
 Sauvegardes laissées sur le Pi : `spotify-event.sh.v1.3`, `spotify-event.sh.v1.4`,
-`lcd-watcher.py.v1.3`, `/etc/raspotify/conf.bak`.
+`lcd-watcher.py.v1.3`, `/etc/raspotify/conf.bak`. Depuis T04, chaque déploiement
+sauvegarde les fichiers remplacés dans `/var/backups/spotysalon/<date-heure>/`.
 
 État trouvé avant la remise en service :
 
