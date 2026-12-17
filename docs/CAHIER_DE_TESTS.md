@@ -13,6 +13,13 @@ vu (et l'heure, pour retrouver les journaux).
 - **Rapport :** donner les codes KO (par exemple « A3 KO : … ») ; les tests non
   faits restent vides.
 
+## C — Encodeur
+
+| Code | Action | Attendu | Bloque la fusion de | OK / KO, date |
+|---|---|---|---|---|
+| C1 | `sudo bash tools/pi/find-encoder-pins.sh 30`, tourner dans les deux sens puis appuyer | Deux GPIO alternent en tournant, un troisième change à l'appui | — | OK 17 déc. 2026 : GPIO23/24 en rotation, GPIO25 à l'appui |
+| C2 | Vérifier la broche « + » du module encodeur (s'il en a une) | Reliée au 3,3 V ou absente, jamais au 5 V (P6) | `feature/encodeur` | |
+
 ## E — Alimentation
 
 | Code | Action | Attendu | Bloque la fusion de | OK / KO, date |
@@ -25,3 +32,4 @@ vu (et l'heure, pour retrouver les journaux).
 | Date | Version / branche | Partie | Résultat | Suite |
 |---|---|---|---|---|
 | 17 déc. 2026 | état trouvé | E1 | OK | E2 dans quelques jours (T08) |
+| 17 déc. 2026 | `feature/encodeur` `6c4fce6` | C1 | OK : A/B = GPIO23/24, bouton = GPIO25 | C2, puis T06 |
