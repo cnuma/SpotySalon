@@ -57,6 +57,14 @@ n'en recopie aucun. Un piège qui ne vaut plus est barré, avec sa date.
   (fichier installé, réglage) va dans la surcouche en RAM et disparaît au
   redémarrage ; `deploy-install.sh` v1.1 refuse donc d'installer. Ouvrir
   l'écriture d'abord (`05_BUILD_AND_TEST.md`, T15).
+- **`disable_bootro` refusé sous la surcouche** (17 déc. 2026, S11) : avec
+  `/` en overlay, `raspi-config nonint disable_bootro` affiche « Overlay in
+  use; cannot update fstab » et ne fait rien ; `disable_overlayfs` passe.
+  Ouvrir la partition de démarrage seulement après le redémarrage qui retire
+  la surcouche (`05_BUILD_AND_TEST.md`).
+- **« Last login » figé sous la surcouche** (17 déc. 2026) : les connexions
+  faites protection active sont notées en RAM et perdues au redémarrage ;
+  « Last login » montre la dernière connexion faite protection ouverte.
 
 ## Fichiers et outils
 
