@@ -28,6 +28,13 @@ vu (et l'heure, pour retrouver les journaux).
 | A9 | `sudo systemctl restart raspotify` en cours de lecture, relancer | Affichage repris, `meta.env` toujours lisible par `cnuma` | `fix/lcd-remise-en-service` | |
 | A10 | `systemctl is-enabled lcd-daemon` ; `systemctl is-active lcd-watcher` | `disabled` ; `active` | `fix/lcd-remise-en-service` | OK 17 déc. 2026 |
 
+## C — Encodeur
+
+| Code | Action | Attendu | Bloque la fusion de | OK / KO, date |
+|---|---|---|---|---|
+| C1 | `sudo bash tools/pi/find-encoder-pins.sh 30`, tourner dans les deux sens puis appuyer | Deux GPIO alternent en tournant, un troisième change à l'appui | — | OK 17 déc. 2026 : GPIO23/24 en rotation, GPIO25 à l'appui |
+| C2 | Vérifier la broche « + » du module encodeur (s'il en a une) | Reliée au 3,3 V ou absente, jamais au 5 V (P6) ; recommandé tant que le module reste câblé, même inactif (D-06) | — | |
+
 ## E — Alimentation
 
 | Code | Action | Attendu | Bloque la fusion de | OK / KO, date |
@@ -42,3 +49,4 @@ vu (et l'heure, pour retrouver les journaux).
 | 17 déc. 2026 | état trouvé | E1 | OK | E2 dans quelques jours (T08) |
 | 17 déc. 2026 | `fix/lcd-remise-en-service` (installé à la main) | A1, A2, A3 | OK (retour du propriétaire) | A4 à A10 |
 | 17 déc. 2026 | `fix/lcd-remise-en-service` `dd1905a` | A10 ; conformité Pi/dépôt (P1) : `sha256sum` des 7 fichiers installés identique à `rootfs/` ; `systemd-analyze verify lcd-watcher.service` sans erreur | OK | A4 à A9 |
+| 17 déc. 2026 | `feature/encodeur` `6c4fce6` | C1 | OK : A/B = GPIO23/24, bouton = GPIO25 | C2, puis T06 |
