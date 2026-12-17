@@ -1,0 +1,8 @@
+{
+    // Extensions recommandees pour SpotySalon (scripts Python, shell, systemd).
+    "recommendations": [
+        "ms-python.python",
+        "timonwong.shellcheck",
+        "coolbear.systemd-unit-file"
+    ]
+}

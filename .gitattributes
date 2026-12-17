@@ -1,0 +1,10 @@
+# Invariant P5 : tout ce qui part sur le Pi garde des fins de ligne LF,
+# même extrait sur Windows (un CR casse bash, systemd et les fichiers de conf).
+* text=auto eol=lf
+
+# Scripts PowerShell du PC : CRLF (Windows PowerShell 5.1)
+*.ps1 text eol=crlf
+
+*.png binary
+*.jpg binary
+*.tgz binary

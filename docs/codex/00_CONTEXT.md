@@ -1,0 +1,96 @@
+# 00 — Contexte
+
+Établi à partir de l'inventaire du Pi du 17 décembre 2026 (commandes lancées
+par le propriétaire). Ce fichier fait foi pour le matériel, les logiciels et
+les fichiers installés ; les décisions sont dans `02_DECISIONS.md`.
+
+## 1. Objectif et périmètre
+
+- **Objectif :** écouter Spotify sur l'ampli hi-fi du salon, qui n'a pas de
+  réseau, en pilotant la lecture depuis le téléphone (Spotify Connect).
+- **Fonctions :** lecture Spotify Connect ; écran LCD (morceau, artiste,
+  volume, temps restant, état) ; encodeur rotatif (volume, bouton
+  pause/lecture : câblé, pas encore actif).
+- **Origine :** le même boîtier tournait sous Volumio (dépôt
+  `cnuma/volumioCase`, 2021-2022, code Python 2 interrogeant l'API Volumio,
+  obsolète).
+
+## 2. Matériel
+
+| Élément | Valeur | Source |
+|---|---|---|
+| Carte | Raspberry Pi 3B | propriétaire |
+| Alimentation | Mean Well 5 A | propriétaire |
+| DAC | USB, carte ALSA n° 1 « D10s » (modèle exact à confirmer), mixeur matériel `'D10s '` | `aplay -l`, `amixer -c 1 scontrols` |
+| Sortie par défaut | `hw:1,0` (`/etc/asound.conf`) | fichier |
+| Écran | LCD 16×2 HD44780, interface I2C PCF8574, adresse `0x27`, bus 1 | `i2cdetect -y 1` |
+| Encodeur | rotatif + bouton poussoir, câblé ; **GPIO inconnus** (T05) | propriétaire |
+
+### Brochage GPIO
+
+| GPIO | Usage | Source |
+|---|---|---|
+| 2 (SDA), 3 (SCL) | I2C bus 1 : écran | `i2cdetect` |
+| ? | encodeur A | à identifier (T05) |
+| ? | encodeur B | à identifier (T05) |
+| ? | bouton de l'encodeur | à identifier (T05) |
+
+### Mesures
+
+| Date | Mesure | Valeur | Conditions |
+|---|---|---|---|
+| 17 déc. 2026 | `vcgencmd get_throttled` | `0x0` | depuis le démarrage, surtout au repos |
+| 17 déc. 2026 | `vcgencmd measure_volts core` | 1,2563 V | repos |
+| 17 déc. 2026 | messages de sous-tension (`dmesg`, `journalctl -k`) | aucun | depuis le démarrage |
+
+Un problème d'alimentation a existé par le passé (symptôme non retrouvé) ; une
+mesure après plusieurs jours de lecture reste à faire (T08).
+
+## 3. Logiciels
+
+| Élément | Valeur |
+|---|---|
+| Système | Raspberry Pi OS (Python 3.11, donc base Debian 12 « Bookworm » — à confirmer) |
+| Nom d'hôte | `Raspotify` |
+| Utilisateur | `cnuma` (pas d'utilisateur `pi`) |
+| Récepteur Spotify | paquet `raspotify` 0.48.1, service `raspotify.service`, binaire `/usr/bin/librespot` 0.8.0 |
+| Nom Spotify Connect | `SpotiPi - Salon` (`LIBRESPOT_NAME`) |
+| Configuration | `/etc/raspotify/conf` (lisible par root seulement) |
+| Volume | mixeur logiciel de librespot (`softvol`, valeur par défaut), volume initial 50 |
+| Autre librespot | `/usr/local/bin/librespot` 0.7.1, compilé à la main (nov. 2025), **non utilisé** par le service |
+| MPRIS / D-Bus | absent des deux librespot : pas de commande locale de la lecture |
+| Environnement Python de l'écran | `/opt/lcd-venv` (RPLCD 1.4.0, unidecode) |
+
+## 4. Chaîne d'affichage
+
+```text
+téléphone ──Spotify Connect──> librespot (raspotify.service)
+                                   │ LIBRESPOT_ONEVENT
+                                   v
+                     /usr/local/bin/spotify-event.sh   (un appel par événement)
+                                   │ écrit (RAM)
+                                   v
+                     /run/librespot/meta.env  (+ lcd_raw.txt, nowplaying.txt)
+                                   │ lu toutes les 0,5 s
+                                   v
+             /usr/local/bin/lcd-watcher.py (lcd-watcher.service) ──I2C──> LCD
+```
+
+Affichage du watcher : ligne 1 `Vol:050 ▶ -3:25` (volume, état, temps
+restant à droite) ; ligne 2 `Artiste - Titre` qui défile.
+
+Au démarrage, `lcd-splash.service` affiche 3 s `#cNumaProd` et la version lue
+dans `/etc/cnuma-release`.
+
+## 5. Fichiers sur le Pi
+
+| Fichier | Rôle | État au 17 déc. 2026 (avant remise en service) |
+|---|---|---|
+| `/usr/local/bin/spotify-event.sh` | hook librespot, v1.3 | présent, jamais appelé (pas de `LIBRESPOT_ONEVENT`) |
+| `/usr/local/bin/lcd-watcher.py` | affichage, v1.3 | présent |
+| `/etc/systemd/system/lcd-watcher.service` | service du watcher | inachevé (un commentaire seul), refusé par systemd |
+| `/usr/local/bin/lcd-splash.py`, `lcd-splash.service` | écran de démarrage | fonctionne |
+| `/usr/local/bin/lcd_daemon.py`, `lcd-daemon.service` | ancienne génération, lit `/run/nowplaying.json` que plus rien n'écrit | en échec (`User=pi` inexistant) |
+| `/usr/local/bin/lcd-marquee.py` | inconnu, non utilisé | présent |
+| `/etc/cnuma-release` | version affichée par le splash | présent, contenu à relever |
+| `/etc/asound.conf` | sortie par défaut vers le DAC | présent |
