@@ -91,8 +91,12 @@ ligne 1 `SpotiPi - Salon`, ligne 2 vide, rétroéclairage allumé. Le hook v1.5
 (`LIBRESPOT_PID`) ; le watcher vérifie qu'il existe toujours
 (`/proc/<pid>/comm`).
 
-Au démarrage, `lcd-splash.service` affiche 3 s `#cNumaProd` et la version lue
-dans `/etc/cnuma-release`.
+Au démarrage, `lcd-splash.service` affiche 3 s `#cNumaProd` et, ligne 2, la
+version et le commit déployé lus dans `/etc/cnuma-release` (`v1.6.0 79a5557` ;
+`*` après le commit si des fichiers non commités ont été déployés). Ce fichier
+est écrit par `tools/deploy.ps1` (G5) ; `rootfs/etc/cnuma-release` est la
+version trouvée sur le Pi (T02), écrite à la main, que le déploiement remplace
+sans l'utiliser.
 
 ## 5. Fichiers sur le Pi
 

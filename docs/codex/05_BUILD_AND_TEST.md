@@ -2,17 +2,17 @@
 
 ## Contrôles sur le PC
 
-Avant toute livraison (G7) :
+Avant toute livraison (G7), depuis la racine du dépôt :
 
 ```powershell
-git -c core.whitespace=cr-at-eol diff --check
-# shell : syntaxe (Git Bash)
-bash -n rootfs/usr/local/bin/spotify-event.sh
-# Python : compilation
-python -m py_compile rootfs/usr/local/bin/lcd-watcher.py
+powershell -ExecutionPolicy Bypass -File tools\check.ps1
 ```
 
-Un outil `tools/check.ps1` regroupera ces contrôles (T04). Le hook se simule
+Il enchaîne `git diff --check`, l'absence de CR dans `rootfs/` et `tools/`
+(P5), `bash -n` sur les scripts shell, la compilation des scripts Python (sans
+écrire de `__pycache__`) et l'analyse des scripts PowerShell ; code de sortie
+1 au moindre KO. Les nouveaux fichiers non ignorés sont contrôlés aussi. Le
+hook se simule
 sur le PC en le faisant écrire dans un dossier temporaire
 (`sed "s|/run/librespot|<dossier>|"`) et en lui passant les variables de
 librespot (`PLAYER_EVENT`, `NAME`, `POSITION_MS`…).
@@ -38,10 +38,55 @@ scp cnuma@<HOTE_PI>:pi-etat.tgz transfert\
 
 ## Déploiement
 
-En attendant `tools/deploy.ps1` (T04), copie par `scp` puis installation
-avec `sudo install` sur le Pi, en gardant une sauvegarde de chaque fichier
-remplacé. Toute procédure donnée dans la conversation est reportée ici ou dans
-le README de la fonction (G11).
+```powershell
+# depuis la racine du dépôt, sur la branche à déployer
+powershell -ExecutionPolicy Bypass -File tools\deploy.ps1 -Hote <HOTE_PI>
+# comparer le Pi au dépôt, sans rien installer (P1)
+powershell -ExecutionPolicy Bypass -File tools\deploy.ps1 -Hote <HOTE_PI> -Verifier
+# préparer le paquet sur le PC seulement
+powershell -ExecutionPolicy Bypass -File tools\deploy.ps1 -Simulation
+```
+
+`deploy.ps1` (T04) :
+
+1. lance `tools/check.ps1` et s'arrête au moindre KO ;
+2. calcule l'identité du déploiement (G5) : `VERSION`, SHA court du commit,
+   suffixé `+modif` si des fichiers ne sont pas commités ;
+3. prépare un paquet : les fichiers déployés, leur manifeste (mode, chemin,
+   sha256), `cnuma-release` et `tools/deploy-install.sh` ;
+4. le copie sur le Pi (`scp`), puis lance `sudo bash install.sh install`
+   (`ssh -t`) et efface le paquet. Le mot de passe peut être demandé deux
+   fois, plus celui de `sudo`.
+
+Sur le Pi, `deploy-install.sh` installe seulement les fichiers qui ont changé,
+sauvegarde chaque fichier remplacé dans
+`/var/backups/spotysalon/<date-heure>/`, recharge systemd si une unité a
+changé (`systemd-analyze verify` sur chaque unité), redémarre `lcd-watcher`
+si le watcher ou son unité a changé, contrôle le sha256 de chaque fichier
+installé, puis écrit `/etc/cnuma-release` seulement si tout est conforme. Il
+ne touche jamais à `raspotify.service` (P2) et ne lance pas le splash (G2).
+
+Fichiers déployés : `spotify-event.sh`, `lcd-watcher.py`, `lcd-splash.py`,
+`lcd-watcher.service`, `lcd-splash.service`. Restent hors déploiement, avec
+une procédure à la main écrite ici : `/etc/raspotify/conf` et
+`/etc/asound.conf` (y toucher coupe le son), et l'ancienne génération
+`lcd-daemon` (ménage T09). Retour arrière : réinstaller avec `sudo install`
+les fichiers de `/var/backups/spotysalon/<date-heure>/`, puis
+`sudo systemctl restart lcd-watcher`.
+
+Format de `/etc/cnuma-release`, lu par le splash :
+
+```text
+#cNumaProd
+VERSION=v1.6.0
+SHA=79a5557
+BUILD_DATE=2026-12-17T19:44:10+01:00
+```
+
+Les procédures à la main ci-dessous (T03, T12) sont celles appliquées avant
+`deploy.ps1` ; elles restent valables pour un Pi sans accès SSH depuis le PC.
+Toute procédure donnée dans la conversation est reportée ici ou dans le
+README de la fonction (G11).
 
 ## Installation de la chaîne d'affichage (T03)
 

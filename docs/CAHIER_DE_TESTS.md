@@ -41,6 +41,17 @@ vu (et l'heure, pour retrouver les journaux).
 | C1 | `sudo bash tools/pi/find-encoder-pins.sh 30`, tourner dans les deux sens puis appuyer | Deux GPIO alternent en tournant, un troisième change à l'appui | — | OK 17 déc. 2026 : GPIO23/24 en rotation, GPIO25 à l'appui |
 | C2 | Vérifier la broche « + » du module encodeur (s'il en a une) | Reliée au 3,3 V ou absente, jamais au 5 V (P6) ; recommandé tant que le module reste câblé, même inactif (D-06) | — | |
 
+## D — Déploiement (outils du PC)
+
+| Code | Action | Attendu | Bloque la fusion de | OK / KO, date |
+|---|---|---|---|---|
+| D1 | Sur le PC : `powershell -ExecutionPolicy Bypass -File tools\check.ps1` | Tous les contrôles OK, `CONTROLES : OK` | `chore/outils` | |
+| D2 | Sur le PC : `tools\deploy.ps1 -Hote <HOTE_PI>` (musique en cours) | `installé` pour le splash, `inchangé` pour le reste, `OK sha256` partout, `RESULTAT SUR LE PI : OK` ; la musique ne s'arrête pas | `chore/outils` | |
+| D3 | Relancer D2 aussitôt | Tout `inchangé`, `OK sha256` partout, `lcd-watcher` non redémarré | `chore/outils` | |
+| D4 | `tools\deploy.ps1 -Hote <HOTE_PI> -Verifier` | `OK sha256` pour les 5 fichiers, `RESULTAT SUR LE PI : OK` | `chore/outils` | |
+| D5 | `sudo reboot` | Splash : ligne 2 `v1.6.0` suivi du commit déployé (7 caractères), sans `*` si tout était commité | `chore/outils` | |
+| D6 | Sur le Pi : `ls /var/backups/spotysalon/` | Un dossier par déploiement qui a remplacé un fichier (D2 : `lcd-splash.py` v1.0) | `chore/outils` | |
+
 ## E — Alimentation
 
 | Code | Action | Attendu | Bloque la fusion de | OK / KO, date |
