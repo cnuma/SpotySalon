@@ -118,6 +118,7 @@ sans l'utiliser.
 | `/etc/systemd/system/lcd-watcher.service` | service du watcher | actif, `User=cnuma`, Python de `/opt/lcd-venv` |
 | `/etc/systemd/system/lcd-daemon.service` | ancienne génération | désactivé (D-03), fichier conservé (T09) |
 | `/etc/raspotify/conf` | configuration de librespot | `LIBRESPOT_ONEVENT=/usr/local/bin/spotify-event.sh` ajouté en fin de fichier |
+| `/etc/systemd/system/tmp.mount` | `/tmp` en RAM (T11), copie de `/usr/share/systemd/tmp.mount` | installé par la procédure T11 de `05_BUILD_AND_TEST.md` (hors `deploy.ps1`) |
 
 Sauvegardes laissées sur le Pi : `spotify-event.sh.v1.3`, `spotify-event.sh.v1.4`,
 `lcd-watcher.py.v1.3`, `/etc/raspotify/conf.bak`. Depuis T04, chaque déploiement

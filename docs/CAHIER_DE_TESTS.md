@@ -59,6 +59,16 @@ vu (et l'heure, pour retrouver les journaux).
 | E1 | `vcgencmd get_throttled`, `measure_volts core`, `dmesg \| grep -i voltage` au repos | `0x0`, aucun message de sous-tension | — | OK 17 déc. 2026 (`0x0`, 1,2563 V, aucun message) |
 | E2 | Même contrôle après plusieurs jours avec de la lecture | `0x0` | — | |
 
+## S — Système
+
+| Code | Action | Attendu | Bloque la fusion de | OK / KO, date |
+|---|---|---|---|---|
+| S1 | Après la procédure T11 et le redémarrage : `findmnt /tmp` ; `systemctl is-enabled tmp.mount` | `/tmp tmpfs tmpfs rw,nosuid,nodev,…,size=…` ; `enabled` | `chore/tmp-ram` | |
+| S2 | `sha256sum /etc/systemd/system/tmp.mount /usr/share/systemd/tmp.mount` | Les deux à `928489145e867100a25ef01576b4a79cdc2ba11e41bdf3c162f00dd3720b9d8b` : identiques à `rootfs/` (P1) et à l'original de systemd | `chore/tmp-ram` | |
+| S3 | Après le redémarrage : splash, écran de repos, puis lancer un morceau | Comme A11 puis A1 : `SpotiPi - Salon`, puis morceau, volume et temps restant ; musique normale | `chore/tmp-ram` | |
+| S4 | Pendant la lecture : `df -h /tmp` ; `sudo ls -la /tmp/systemd-private-*raspotify*/tmp` | `/tmp` en `tmpfs` ; le `/tmp` privé de Raspotify est dans ce tmpfs | `chore/tmp-ram` | |
+| S5 | Passer au morceau suivant plusieurs fois, puis `df -h /tmp` | Occupation qui reste modeste (pas d'accumulation sans fin) | `chore/tmp-ram` | |
+
 ## Résultats
 
 | Date | Version / branche | Partie | Résultat | Suite |
