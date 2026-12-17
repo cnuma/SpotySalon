@@ -216,13 +216,27 @@ Contrôle : `findmnt -n -o FSTYPE /` donne `overlay` ;
 Mise à jour avec la protection (déploiement ou mise à jour du système) :
 
 ```bash
-# sur le Pi : ouvrir l'écriture
+# sur le Pi : ouvrir l'écriture du système
 sudo raspi-config nonint disable_overlayfs
+sudo reboot
+# après le redémarrage : attendu ext4 puis 1 ; si overlay, ne pas déployer
+findmnt -n -o FSTYPE /
+sudo raspi-config nonint get_overlay_now
+```
+
+Cela suffit pour `tools\deploy.ps1 -Hote <HOTE_PI>` depuis le PC : il
+n'écrit rien sur la partition de démarrage. Pour une mise à jour du système
+(`apt`, qui peut remplacer le noyau sur la partition de démarrage), ouvrir
+aussi la partition de démarrage, une fois la surcouche inactive :
+
+```bash
+# sur le Pi, surcouche déjà inactive
 sudo raspi-config nonint disable_bootro
 sudo reboot
 ```
 
-Puis `tools\deploy.ps1 -Hote <HOTE_PI>` depuis le PC (ou `apt` sur le Pi).
+Lancé alors que la surcouche est active, `disable_bootro` refuse
+(« Overlay in use; cannot update fstab ») : relevé du 17 déc. 2026 (S11).
 `deploy-install.sh` v1.1 refuse d'installer tant que `/` est en overlay
 (code 3) : un fichier installé dans la surcouche en RAM serait perdu au
 redémarrage. Ensuite :
