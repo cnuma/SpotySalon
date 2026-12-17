@@ -70,7 +70,7 @@ vu (et l'heure, pour retrouver les journaux).
 | S4 | Pendant la lecture : `df -h /tmp` ; `sudo sh -c 'ls -la /tmp/systemd-private-*raspotify*/tmp'` (le motif `*` doit être développé par root : les dossiers privés sont fermés à `cnuma`) | `/tmp` en `tmpfs` ; le `/tmp` privé de Raspotify est dans ce tmpfs | `chore/tmp-ram` | OK 17 déc. 2026 (dossier privé vide à la lecture, 7,1 Mo occupés dans le tmpfs) |
 | S5 | Passer au morceau suivant plusieurs fois, puis `df -h /tmp` | Occupation qui reste modeste (pas d'accumulation sans fin) | `chore/tmp-ram` | OK 17 déc. 2026 (7,1 Mo puis 6,8 Mo après plusieurs morceaux) |
 | S6 | Après l'activation (T15) : `findmnt -n -o FSTYPE /` ; `sudo raspi-config nonint get_overlay_now` ; `sudo raspi-config nonint get_bootro_now` ; `cat /proc/swaps` | `overlay` ; `0` ; `0` ; aucun fichier d'échange | `feature/sd-lecture-seule` || OK 17 déc. 2026 |
-| S7 | Musique en cours : `sudo bash /tmp/audit-ecritures-sd.sh 15` | 0 Ko écrit sur la carte | `feature/sd-lecture-seule` | |
+| S7 | Musique en cours : `sudo bash /tmp/audit-ecritures-sd.sh 15` | 0 Ko écrit sur la carte | `feature/sd-lecture-seule` || OK 17 déc. 2026 (0 Ko en 15 min) |
 | S8 | Après le redémarrage : splash, écran de repos, lancer un morceau, changer le volume | Comme A11, A1 et A3 ; musique normale | `feature/sd-lecture-seule` | |
 | S9 | Protection active : `tools\deploy.ps1 -Hote <HOTE_PI>` | `INSTALLATION REFUSÉE`, `RÉSULTAT : KO`, rien d'installé, `/etc/cnuma-release` inchangé | `feature/sd-lecture-seule` | |
 | S10 | Couper l'alimentation par le Nano en pleine lecture, puis rallumer | Le Pi redémarre normalement ; musique et écran comme S8 | `feature/sd-lecture-seule` | |
@@ -97,3 +97,4 @@ vu (et l'heure, pour retrouver les journaux).
 | 17 déc. 2026 | `chore/tmp-ram` `eeb2dd0` | S5 | OK : 6,8 Mo dans `/tmp` après plusieurs morceaux, pas d'accumulation ; contrôle des fichiers ouverts par librespot raté (commande cassée par PowerShell, voir `09_PIEGES.md`) | S3 |
 | 17 déc. 2026 | `chore/tmp-ram` `37b99dd` | S3 | OK (retour du propriétaire) : splash, écran de repos, lecture normale après le redémarrage ; S1 à S5 tous OK | fusion dans `main`, avec accord |
 | 17 déc. 2026 | `feature/sd-lecture-seule` `7feedc9` | S6 | OK : activation à 21:15 (échange supprimé, minuteries désactivées, `overlayroot` installé avec `cryptsetup`), puis `/` en overlay, protections système et démarrage actives, aucun échange ; 761 Mi disponibles | S7, S8, S9 (interrompu par Ctrl+C), S10, S11 |
+| 17 déc. 2026 | `feature/sd-lecture-seule` `fab1452` | S7 | OK : 0 Ko et 0 écriture sur la carte en 15 min de lecture ; `/var/lib/systemd/timesync/clock` modifié dans la surcouche en RAM (outil passé en v1.2 pour le dire) | S8, S9, S10, S11 |
