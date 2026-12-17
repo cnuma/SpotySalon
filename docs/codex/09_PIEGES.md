@@ -25,6 +25,9 @@ n'en recopie aucun. Un piège qui ne vaut plus est barré, avec sa date.
   `session_disconnected` puis `stopped`, sans effacer le morceau ; le hook
   v1.4 et le watcher v1.3 continuent d'afficher le dernier morceau (T12,
   D-08). Les événements reçus se lisent dans `/run/librespot/nowplaying.txt`.
+- **Raspotify arrêté ou redémarré** (17 déc. 2026) : librespot n'envoie
+  aucun événement (`stopped` absent) ; `meta.env` reste en `STATE=playing`
+  et le watcher décompte jusqu'à `-0:00` (T12).
 
 ## Écran
 
