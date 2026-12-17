@@ -15,10 +15,9 @@ Liste unique du reste à faire (G14).
 
 | Ordre | N° | Demandé le | Sujet | Dépend de | Branche | Pourquoi à cette place |
 |---|---|---|---|---|---|---|
-| 1 | T04 | 17 déc. 2026 | Outils PC : `tools/check.ps1` (contrôles G7) et `tools/deploy.ps1` (copie, installation, `/etc/cnuma-release` avec VERSION et SHA, G5) | T02 | `chore/outils` | Évite les installations à la main (P1, G11). |
-| 2 | T08 | 17 déc. 2026 | Alimentation : `vcgencmd get_throttled` après plusieurs jours de lecture, noté dans `00_CONTEXT.md` § 2 | — | — | Problème d'alimentation passé ; mesure du 17 déc. faite surtout au repos. |
-| 3 | T11 | 17 déc. 2026 | `TMPDIR=/tmp` dans `/etc/raspotify/conf` : vérifier si `/tmp` est en RAM (`findmnt /tmp`) ; sinon, décider avec le propriétaire (tmpfs) pour épargner la carte SD (G3) | — | — | Usure de la carte SD, sans urgence. |
-| 4 | T09 | 17 déc. 2026 | Ménage : `lcd_daemon.py`, `lcd-marquee.py`, `lcd-daemon.service`, `/usr/local/bin/librespot` 0.7.1 (DT1) — supprimer ou archiver, avec accord | T03 | `chore/menage` | Seulement une fois le reste stable. |
+| 1 | T08 | 17 déc. 2026 | Alimentation : `vcgencmd get_throttled` après plusieurs jours de lecture, noté dans `00_CONTEXT.md` § 2 | — | — | Problème d'alimentation passé ; mesure du 17 déc. faite surtout au repos. |
+| 2 | T11 | 17 déc. 2026 | `TMPDIR=/tmp` dans `/etc/raspotify/conf` : vérifier si `/tmp` est en RAM (`findmnt /tmp`) ; sinon, décider avec le propriétaire (tmpfs) pour épargner la carte SD (G3) | — | — | Usure de la carte SD, sans urgence. |
+| 3 | T09 | 17 déc. 2026 | Ménage : `lcd_daemon.py`, `lcd-marquee.py`, `lcd-daemon.service`, `/usr/local/bin/librespot` 0.7.1 (DT1) — supprimer ou archiver, avec accord | T03 | `chore/menage` | Seulement une fois le reste stable. |
 
 ## Historique
 
@@ -27,6 +26,7 @@ Liste unique du reste à faire (G14).
 | 17 déc. 2026 | T01 | Dépôt initial et socle de méthode repris de HATic (D-04) |
 | 17 déc. 2026 | T02 | Commit « état trouvé » : fichiers du Pi d'avant la remise en service, sous `rootfs/` |
 | 17 déc. 2026 | T03 | Remise en service de l'écran (hook v1.4, `lcd-watcher.service`, `LIBRESPOT_ONEVENT`), tests A1 à A10 OK, fusionnée dans `main` en 1.5.0 |
+| 17 déc. 2026 | T04 | Outils PC : `tools/check.ps1`, `tools/deploy.ps1` (+ `deploy-install.sh`), splash v1.1 avec version et commit ; tests D1 à D6 OK, fusionnée dans `main` en 1.7.0 |
 | 17 déc. 2026 | T05 | Brochage de l'encodeur relevé : A/B GPIO23/24, bouton GPIO25 (`00_CONTEXT.md` § 2) |
 | 17 déc. 2026 | T06 | Abandonné : encodeur non activé (D-06) |
 | 17 déc. 2026 | T07 | Abandonné : encodeur non activé (D-06) |

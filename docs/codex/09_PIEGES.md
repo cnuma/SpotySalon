@@ -39,3 +39,7 @@ n'en recopie aucun. Un piège qui ne vaut plus est barré, avec sa date.
 
 - **Fins de ligne Windows** : un script écrit sur le PC avec des CRLF casse
   bash et systemd sur le Pi ; `.gitattributes` impose LF (P5).
+- **Accents dans les scripts PowerShell** (17 déc. 2026) : Windows
+  PowerShell 5.1 lit un `.ps1` en UTF-8 sans BOM comme du texte ANSI ; les
+  accents des messages deviennent illisibles, voire cassent l'analyse. Les
+  scripts de `tools/*.ps1` restent en ASCII.
