@@ -3,10 +3,13 @@
 # Projet     : SpotySalon
 # Fichier    : tools/deploy-install.sh (copié par tools/deploy.ps1 dans un
 #              dossier temporaire du Pi, jamais installé)
-# Version    : v1.0  (2026-12-17)
+# Version    : v1.1  (2026-12-17)
 # Signature  : #cNumaProd
 # Journal    : v1.0 installation des fichiers du manifeste avec sauvegarde,
-#                   /etc/cnuma-release, contrôle sha256 (T04, G5, P1)
+#                   /etc/cnuma-release, contrôle sha256 (T04, G5, P1) ;
+#              v1.1 refuse d'installer si la protection lecture seule est
+#                   active : / en overlay, fichiers perdus au redémarrage
+#                   (T15, D-09)
 # Usage      : sudo bash install.sh install   # installe puis contrôle
 #              bash install.sh verify         # contrôle seulement
 # Manifeste  : manifest.txt, une ligne par fichier : <mode> <chemin> <sha256>
@@ -20,6 +23,8 @@ DIR="$(cd "$(dirname "$0")" && pwd)"
 ACTION="${1:-verify}"
 ROOT="${ROOT:-}"                   # simulation sur le PC : racine factice
 SYSTEMCTL="${SYSTEMCTL:-systemctl}"  # simulation : SYSTEMCTL=echo
+# simulation : FSTYPE_RACINE=overlay pour tester le refus
+FSTYPE_RACINE="${FSTYPE_RACINE:-$(findmnt -n -o FSTYPE / 2>/dev/null)}"
 STAMP="$(date +%Y%m%d-%H%M%S)"
 BACKUP="$ROOT/var/backups/spotysalon/$STAMP"
 
@@ -31,6 +36,19 @@ if [ "$ACTION" = install ] && [ -z "$ROOT" ] && [ "$(id -u)" != 0 ]; then
   echo "install doit être lancé avec sudo"; exit 2
 fi
 [ -f "$DIR/manifest.txt" ] || { echo "manifest.txt absent"; exit 2; }
+
+# Protection lecture seule (D-09) : en overlay, une installation irait en RAM
+# et serait perdue au redémarrage, en laissant le dépôt croire le Pi à jour.
+if [ "$FSTYPE_RACINE" = overlay ]; then
+  echo "protection lecture seule : ACTIVE (/ en overlay)"
+  if [ "$ACTION" = install ]; then
+    echo "INSTALLATION REFUSÉE : désactiver la protection, redémarrer, puis relancer"
+    echo "(docs/codex/05_BUILD_AND_TEST.md, mise à jour avec la protection)"
+    echo "RÉSULTAT : KO"; exit 3
+  fi
+else
+  echo "protection lecture seule : inactive"
+fi
 
 ko=0; units_changed=0; restart_watcher=0; units=""
 while read -r mode rel sum; do
