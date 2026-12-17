@@ -20,8 +20,11 @@ les fichiers installés ; les décisions sont dans `02_DECISIONS.md`.
 | Élément | Valeur | Source |
 |---|---|---|
 | Carte | Raspberry Pi 3B | propriétaire |
-| Alimentation | Mean Well 5 A | propriétaire |
-| DAC | USB, carte ALSA n° 1 « D10s » (modèle exact à confirmer), mixeur matériel `'D10s '` | `aplay -l`, `amixer -c 1 scontrols` |
+| Alimentation | Mean Well 5 A, sortie réglée à 5,18 V le 17 déc. 2026 (potentiomètre) ; alimente la carte d'interface et le hub USB | propriétaire |
+| Carte d'interface | « cNuma 2022/03 », faite par le propriétaire : fusibles 1 A et 3 A (« Raspberry »), Arduino Nano, transistor IRF4905 ; alimente le Pi par une nappe de 40 fils sur le connecteur GPIO (pas par le micro-USB) | photo et propriétaire, 17 déc. 2026 |
+| Arduino Nano (sur la carte d'interface) | pilote l'éclairage des boutons de la face avant (pour en décharger le Pi) et met le Pi sous tension par l'IRF4905 ; liaisons éventuelles avec des broches de signal du Pi et niveau logique (5 V ?) à relever (P6) | propriétaire, 17 déc. 2026 |
+| Hub USB | Waveshare USB-HUB-4U, alimenté directement par le Mean Well | photo et propriétaire, 17 déc. 2026 |
+| DAC | USB, Topping (logo sur la photo du 17 déc. 2026), carte ALSA n° 1 « D10s » : Topping D10s probable ; branché sur le hub à confirmer ; mixeur matériel `'D10s '` | `aplay -l`, `amixer -c 1 scontrols` |
 | Sortie par défaut | `hw:1,0` (`/etc/asound.conf`) | fichier |
 | Écran | LCD 16×2 HD44780, interface I2C PCF8574, adresse `0x27`, bus 1 | `i2cdetect -y 1` |
 | Encodeur | rotatif + bouton poussoir, câblé ; brochage relevé le 17 déc. 2026 (ci-dessous) ; alimentation du module (broche « + » éventuelle, 3,3 V ou 5 V) à vérifier (P6) | propriétaire, `find-encoder-pins.sh` |
@@ -50,7 +53,7 @@ n'a pas été relevé : le service de l'encodeur doit activer le pull-up.
 | 17 déc. 2026 | `journalctl -k` | `Undervoltage detected!` à 19:46:59, `Voltage normalised` à 19:47:11 | pendant le démarrage ; rien ensuite |
 | 17 déc. 2026 | `journalctl -k` | `Undervoltage detected!` à 20:15:34, `Voltage normalised` à 20:15:38 | redémarrage suivant (T11) : même pic au démarrage |
 | 17 déc. 2026 | tension d'alimentation au multimètre | 5,08 V | propriétaire ; point de mesure (bornes du bloc ou broches du Pi) et charge à préciser |
-| 17 déc. 2026 | tension d'alimentation au multimètre, après réglage du potentiomètre du Mean Well | 5,18 V | propriétaire ; point de mesure à préciser (T08) |
+| 17 déc. 2026 | tension d'alimentation au multimètre, après réglage du potentiomètre du Mean Well | 5,18 V | propriétaire ; au bout du fil qui alimente la carte d'interface, donc avant fusible, transistor et nappe : le Pi reçoit moins (T08) |
 | 17 déc. 2026, 20 h 06 | `vcgencmd measure_volts core` | 1,2750 V | — |
 | 17 déc. 2026 | mémoire (`free -h`) | 906 Mi au total, 762 Mi disponibles | Raspotify et écran actifs |
 
