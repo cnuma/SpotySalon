@@ -49,8 +49,8 @@ vu (et l'heure, pour retrouver les journaux).
 | D2 | Sur le PC : `tools\deploy.ps1 -Hote <HOTE_PI>` (musique en cours) | `installé` pour le splash, `inchangé` pour le reste, `OK sha256` partout, `RESULTAT SUR LE PI : OK` ; la musique ne s'arrête pas | `chore/outils` | OK 17 déc. 2026 |
 | D3 | Relancer D2 aussitôt | Tout `inchangé`, `OK sha256` partout, `lcd-watcher` non redémarré | `chore/outils` | OK 17 déc. 2026 |
 | D4 | `tools\deploy.ps1 -Hote <HOTE_PI> -Verifier` | `OK sha256` pour les 5 fichiers, `RESULTAT SUR LE PI : OK` | `chore/outils` | OK 17 déc. 2026 |
-| D5 | `sudo reboot` | Splash : ligne 2 `v1.6.0` suivi du commit déployé (7 caractères), sans `*` si tout était commité | `chore/outils` | |
-| D6 | Sur le Pi : `ls /var/backups/spotysalon/` | Un dossier par déploiement qui a remplacé un fichier (D2 : `lcd-splash.py` v1.0) | `chore/outils` | |
+| D5 | `sudo reboot` | Splash : ligne 2 `v1.6.0` suivi du commit déployé (7 caractères), sans `*` si tout était commité | `chore/outils` | OK 17 déc. 2026 |
+| D6 | Sur le Pi : `ls /var/backups/spotysalon/` | Un dossier par déploiement qui a remplacé un fichier (D2 : `lcd-splash.py` v1.0) | `chore/outils` | OK 17 déc. 2026 |
 
 ## E — Alimentation
 
@@ -74,3 +74,4 @@ vu (et l'heure, pour retrouver les journaux).
 | 17 déc. 2026 | `fix/lcd-ecran-repos` `8fe4c63` (installé à la main) | A13, A14, A11 | OK (retour du propriétaire) ; conformité Pi/dépôt (`sha256sum`) non encore rapportée | fusion dans `main`, avec accord |
 | 17 déc. 2026 | `main` `79a5557` (1.6.0) | conformité Pi/dépôt (P1) : `sha256sum` du hook v1.5 et du watcher v1.4 installés identique à `rootfs/` | OK | — |
 | 17 déc. 2026 | `chore/outils` `2f99349` | D1, D2, D3, D4 | OK (retour du propriétaire) : premier déploiement par `deploy.ps1`, Pi conforme au dépôt | D5, D6 |
+| 17 déc. 2026 | `chore/outils` `7ca8c80` | D5, D6 | OK (retour du propriétaire) : splash `v1.6.0 2f99349`, sauvegarde de l'ancien splash | fusion dans `main`, avec accord |
