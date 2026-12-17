@@ -27,6 +27,12 @@ vu (et l'heure, pour retrouver les journaux).
 | A8 | `sudo reboot`, puis lancer un morceau | Splash 3 s, puis affichage normal dès le premier morceau ; `ls -ld /run/librespot` en `drwxr-xr-x` | `fix/lcd-remise-en-service` (fusionnée) | OK 17 déc. 2026 : affichage normal au premier morceau, `drwxr-xr-x` ; le splash montre `v1.4` et une date 2025 (`/etc/cnuma-release` écrit à la main, T04) |
 | A9 | `sudo systemctl restart raspotify` en cours de lecture, relancer | Affichage repris, `meta.env` toujours lisible par `cnuma` | `fix/lcd-remise-en-service` (fusionnée) | OK 17 déc. 2026 : affichage et compteurs justes à la relance, `meta.env` lisible par `cnuma` ; pendant l'arrêt, l'écran décompte jusqu'à `-0:00` (librespot arrêté n'envoie pas `stopped`, défaut suivi en T12, ne bloque pas) |
 | A10 | `systemctl is-enabled lcd-daemon` ; `systemctl is-active lcd-watcher` | `disabled` ; `active` | `fix/lcd-remise-en-service` (fusionnée) | OK 17 déc. 2026 |
+| A11 | `sudo reboot`, sans lancer de morceau | Après le splash : `SpotiPi - Salon` sur la ligne 1, ligne 2 vide, écran allumé | `fix/lcd-ecran-repos` (fusionnée) | OK 17 déc. 2026 |
+| A12 | En lecture sur le Pi, passer la sortie sur le téléphone | En 1 à 2 s : `SpotiPi - Salon` seul, plus de défilement ni de décompte | `fix/lcd-ecran-repos` (fusionnée) | OK 17 déc. 2026 |
+| A13 | Puis repasser la sortie sur `SpotiPi - Salon` et lancer la lecture | Morceau, volume et temps restant réaffichés, justes | `fix/lcd-ecran-repos` (fusionnée) | OK 17 déc. 2026 |
+| A14 | `sudo systemctl restart raspotify` en cours de lecture | `SpotiPi - Salon` seul dès l'arrêt (plus de décompte jusqu'à `-0:00`) ; après relance depuis le téléphone, affichage normal | `fix/lcd-ecran-repos` (fusionnée) | OK 17 déc. 2026 |
+| A15 | Pause 2 min | Le morceau reste affiché avec l'icône pause (pas d'écran de repos) | `fix/lcd-ecran-repos` (fusionnée) | OK 17 déc. 2026 |
+| A16 | `tail -n 12 /run/librespot/nowplaying.txt` ; `grep LIBRESPOT_PID /run/librespot/meta.env` | Lignes `ppid=… comm=librespot` ; `LIBRESPOT_PID=` suivi d'un nombre | `fix/lcd-ecran-repos` (fusionnée) | OK 17 déc. 2026 |
 
 ## C — Encodeur
 
@@ -53,3 +59,5 @@ vu (et l'heure, pour retrouver les journaux).
 | 17 déc. 2026 | `fix/lcd-remise-en-service` `872bb6a` | A4, A5, A6, A7 | OK (retour du propriétaire) | A8, A9 |
 | 17 déc. 2026 | `fix/lcd-remise-en-service` `2ec812d` | A8, A9 | partiel (retour du propriétaire) : splash `v1.4` 2025 (T04) ; décompte jusqu'à `-0:00` pendant le redémarrage de Raspotify (T12) | compléter A8 et A9 |
 | 17 déc. 2026 | `fix/lcd-remise-en-service` `b170745` | A8, A9 | OK (retour du propriétaire) | fusion dans `main`, avec accord |
+| 17 déc. 2026 | `fix/lcd-ecran-repos` `c0aa513` (installé à la main) | A16, A15, A12 | OK (retour du propriétaire) | A13, A14, A11 |
+| 17 déc. 2026 | `fix/lcd-ecran-repos` `8fe4c63` (installé à la main) | A13, A14, A11 | OK (retour du propriétaire) ; conformité Pi/dépôt (`sha256sum`) non encore rapportée | fusion dans `main`, avec accord |

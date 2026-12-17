@@ -2,7 +2,7 @@
 # -----------------------------------------------------------------------------
 # Project   : Spotify LCD Hook for Librespot (Raspberry Pi)
 # File      : /usr/local/bin/spotify-event.sh
-# Version   : v1.4  (2026-12-17)
+# Version   : v1.5  (2026-12-17)
 # Signature : #cNumaProd
 # Changelog : v1.0 init; v1.1 meta.env stable; v1.2 volume & seek update;
 #             v1.3 polish logging + keep last good fields when partial events
@@ -11,6 +11,9 @@
 #                  track change; track_changed keeps pause state; artists
 #                  joined with ", "; atomic write + lock; debug log capped;
 #                  umask 022 so the watcher (user cnuma) can read /run/librespot
+#             v1.5 LIBRESPOT_PID in meta.env (idle screen when librespot is
+#                  gone, D-08); a new librespot instance makes the old state
+#                  stale (stopped); ppid logged for debugging
 # Called by  : librespot (raspotify) via LIBRESPOT_ONEVENT in /etc/raspotify/conf
 # -----------------------------------------------------------------------------
 
@@ -37,6 +40,7 @@ flock -w 2 9 || true
 {
   echo "ts=$(date -Is)"
   echo "event=$EVENT"
+  echo "ppid=$PPID comm=$(cat /proc/$PPID/comm 2>/dev/null)"
   env | grep -E '^(NAME|ARTISTS|ALBUM|DURATION_MS|POSITION_MS|PLAYER_EVENT|TRACK_ID|URI|VOLUME)=' || true
   echo "-----"
 } >> "$LOG_FILE"
@@ -78,6 +82,16 @@ OLD_POS="$(get_meta POSITION_MS)"
 OLD_VOL="$(get_meta VOLUME)"
 OLD_STATE="$(get_meta STATE)"
 OLD_TS="$(get_meta UPDATED_TS)"
+
+# --- librespot instance (D-08) -----------------------------------------------
+# librespot runs this hook directly, so $PPID is librespot. If not (shell in
+# between), LS_PID stays empty and the watcher skips its liveness check.
+LS_PID=""
+[ "$(cat /proc/$PPID/comm 2>/dev/null)" = "librespot" ] && LS_PID="$PPID"
+OLD_LS_PID="$(get_meta LIBRESPOT_PID)"
+if [ -n "$LS_PID" ] && [ -n "$OLD_LS_PID" ] && [ "$LS_PID" != "$OLD_LS_PID" ]; then
+  OLD_STATE="stopped"   # raspotify restarted: what we knew is stale
+fi
 
 # Deduce STATE from event
 case "${EVENT:-}" in
@@ -141,6 +155,7 @@ fi
   echo "STATE=${STATE}"
   echo "UPDATED_TS=${NOW}"
   echo "VOLUME=${NEW_VOL:-0}"
+  echo "LIBRESPOT_PID=${LS_PID}"
 } > "$META_FILE.tmp" && chmod 644 "$META_FILE.tmp" && mv -f "$META_FILE.tmp" "$META_FILE"
 
 exit 0

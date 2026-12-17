@@ -17,9 +17,8 @@ Liste unique du reste à faire (G14).
 |---|---|---|---|---|---|---|
 | 1 | T04 | 17 déc. 2026 | Outils PC : `tools/check.ps1` (contrôles G7) et `tools/deploy.ps1` (copie, installation, `/etc/cnuma-release` avec VERSION et SHA, G5) | T02 | `chore/outils` | Évite les installations à la main (P1, G11). |
 | 2 | T08 | 17 déc. 2026 | Alimentation : `vcgencmd get_throttled` après plusieurs jours de lecture, noté dans `00_CONTEXT.md` § 2 | — | — | Problème d'alimentation passé ; mesure du 17 déc. faite surtout au repos. |
-| 3 | T12 | 17 déc. 2026 | Écran de repos (D-08) : quand la sortie passe sur le téléphone, le dernier morceau défile sans fin ; au démarrage, `Vol:000 --:--` (ex-T10) ; après `systemctl restart raspotify`, le temps continue de décompter jusqu'à `-0:00` (aucun événement envoyé). Afficher seulement `SpotiPi - Salon`, écran toujours allumé ; tests à ajouter au cahier | T03 | `fix/lcd-ecran-repos` | Défaut visible au quotidien ; après la fusion de T03. |
-| 4 | T11 | 17 déc. 2026 | `TMPDIR=/tmp` dans `/etc/raspotify/conf` : vérifier si `/tmp` est en RAM (`findmnt /tmp`) ; sinon, décider avec le propriétaire (tmpfs) pour épargner la carte SD (G3) | — | — | Usure de la carte SD, sans urgence. |
-| 5 | T09 | 17 déc. 2026 | Ménage : `lcd_daemon.py`, `lcd-marquee.py`, `lcd-daemon.service`, `/usr/local/bin/librespot` 0.7.1 (DT1) — supprimer ou archiver, avec accord | T03 | `chore/menage` | Seulement une fois le reste stable. |
+| 3 | T11 | 17 déc. 2026 | `TMPDIR=/tmp` dans `/etc/raspotify/conf` : vérifier si `/tmp` est en RAM (`findmnt /tmp`) ; sinon, décider avec le propriétaire (tmpfs) pour épargner la carte SD (G3) | — | — | Usure de la carte SD, sans urgence. |
+| 4 | T09 | 17 déc. 2026 | Ménage : `lcd_daemon.py`, `lcd-marquee.py`, `lcd-daemon.service`, `/usr/local/bin/librespot` 0.7.1 (DT1) — supprimer ou archiver, avec accord | T03 | `chore/menage` | Seulement une fois le reste stable. |
 
 ## Historique
 
@@ -32,3 +31,4 @@ Liste unique du reste à faire (G14).
 | 17 déc. 2026 | T06 | Abandonné : encodeur non activé (D-06) |
 | 17 déc. 2026 | T07 | Abandonné : encodeur non activé (D-06) |
 | 17 déc. 2026 | T10 | Regroupé dans T12 (écran de repos, D-08) |
+| 17 déc. 2026 | T12 | Écran de repos (D-08) : `SpotiPi - Salon` seul à l'arrêt, au démarrage et au redémarrage de Raspotify ; hook v1.5, watcher v1.4 ; tests A11 à A16 OK, fusionnée dans `main` en 1.6.0 |

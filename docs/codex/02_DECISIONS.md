@@ -104,3 +104,8 @@ qui cite la précédente. Prochain numéro : D-09.
 - Conséquences : hook et watcher modifiés sur `fix/lcd-ecran-repos` (T12),
   après la fusion de `fix/lcd-remise-en-service` ; pas de gestion du
   rétroéclairage.
+- Mise en œuvre (T12, 17 déc. 2026) : l'écran de repos se déclenche sur
+  `stopped` seul ; `session_disconnected`, toujours suivi de `stopped` dans
+  le relevé, n'est pas utilisé, pour ne pas masquer une lecture qui
+  continuerait. Raspotify arrêté sans événement : détecté par le numéro du
+  processus librespot (`LIBRESPOT_PID`).
