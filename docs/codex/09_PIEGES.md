@@ -21,6 +21,10 @@ n'en recopie aucun. Un piège qui ne vaut plus est barré, avec sa date.
   donne celui de `/usr/local/bin` (0.7.1, compilé à la main), alors que le
   service lance `/usr/bin/librespot` (0.8.0, paquet). Toujours donner le
   chemin complet.
+- **Sortie passée sur un autre appareil** (17 déc. 2026) : librespot envoie
+  `session_disconnected` puis `stopped`, sans effacer le morceau ; le hook
+  v1.4 et le watcher v1.3 continuent d'afficher le dernier morceau (T12,
+  D-07). Les événements reçus se lisent dans `/run/librespot/nowplaying.txt`.
 
 ## Écran
 

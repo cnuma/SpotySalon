@@ -6,7 +6,7 @@ Liste unique du reste à faire (G14).
   dépendances (décider avant de coder, le matériel avant le code). Un changement
   d'ordre se décide avec le propriétaire.
 - **Numéro :** la colonne « N° » identifie le sujet (`T01`, `T02`…). Il ne change
-  jamais et n'est jamais réattribué (prochain : `T12`). Les documents citent ce
+  jamais et n'est jamais réattribué (prochain : `T13`). Les documents citent ce
   numéro, jamais l'ordre.
 - **Tests :** ils sont dans `docs/CAHIER_DE_TESTS.md` (G13).
 - **Fini :** une ligne terminée passe dans l'historique, en bas, avec sa date.
@@ -18,7 +18,7 @@ Liste unique du reste à faire (G14).
 | 1 | T03 | 17 déc. 2026 | Remise en service de l'écran : hook v1.4 (temps restant, umask), `lcd-watcher.service`, `LIBRESPOT_ONEVENT`, `lcd-daemon` désactivé ; tests A ; fusion | T02 | `fix/lcd-remise-en-service` | Déjà installé sur le Pi le 17 déc. ; à versionner et valider. |
 | 2 | T04 | 17 déc. 2026 | Outils PC : `tools/check.ps1` (contrôles G7) et `tools/deploy.ps1` (copie, installation, `/etc/cnuma-release` avec VERSION et SHA, G5) | T02 | `chore/outils` | Évite les installations à la main (P1, G11). |
 | 3 | T08 | 17 déc. 2026 | Alimentation : `vcgencmd get_throttled` après plusieurs jours de lecture, noté dans `00_CONTEXT.md` § 2 | — | — | Problème d'alimentation passé ; mesure du 17 déc. faite surtout au repos. |
-| 4 | T10 | 17 déc. 2026 | Écran au repos : au démarrage, le watcher affiche `Vol:000 --:--` jusqu'au premier morceau ; message d'attente ou extinction du rétroéclairage à décider avec le propriétaire | T03 | — | Confort, après la remise en service. |
+| 4 | T12 | 17 déc. 2026 | Écran de repos (D-07) : quand la sortie passe sur le téléphone, le dernier morceau défile sans fin ; au démarrage, `Vol:000 --:--` (ex-T10). Message d'attente puis rétroéclairage éteint après N minutes ; tests à ajouter au cahier | T03 | `fix/lcd-ecran-repos` | Défaut visible au quotidien ; après la fusion de T03. |
 | 5 | T11 | 17 déc. 2026 | `TMPDIR=/tmp` dans `/etc/raspotify/conf` : vérifier si `/tmp` est en RAM (`findmnt /tmp`) ; sinon, décider avec le propriétaire (tmpfs) pour épargner la carte SD (G3) | — | — | Usure de la carte SD, sans urgence. |
 | 6 | T09 | 17 déc. 2026 | Ménage : `lcd_daemon.py`, `lcd-marquee.py`, `lcd-daemon.service`, `/usr/local/bin/librespot` 0.7.1 (DT1) — supprimer ou archiver, avec accord | T03 | `chore/menage` | Seulement une fois le reste stable. |
 
@@ -31,3 +31,4 @@ Liste unique du reste à faire (G14).
 | 17 déc. 2026 | T05 | Brochage de l'encodeur relevé : A/B GPIO23/24, bouton GPIO25 (`00_CONTEXT.md` § 2) |
 | 17 déc. 2026 | T06 | Abandonné : encodeur non activé (D-06) |
 | 17 déc. 2026 | T07 | Abandonné : encodeur non activé (D-06) |
+| 17 déc. 2026 | T10 | Regroupé dans T12 (écran de repos, D-07) |

@@ -3,7 +3,7 @@
 Format : contexte, décision, options étudiées, justification, conséquences,
 date, statut (proposé, accepté, remplacé, abandonné). Une décision acceptée
 ne se modifie pas en silence : elle est remplacée par une nouvelle décision
-qui cite la précédente. Prochain numéro : D-07.
+qui cite la précédente. Prochain numéro : D-08.
 
 ## D-01 — Raspotify comme seul lecteur
 
@@ -69,3 +69,21 @@ qui cite la précédente. Prochain numéro : D-07.
   `00_CONTEXT.md` § 2) et `tools/pi/find-encoder-pins.sh` sont conservés pour
   une reprise éventuelle ; tant que le module reste câblé, le contrôle C2
   (pas de 5 V sur les GPIO, P6) reste recommandé.
+
+## D-07 — Écran de repos : message d'attente puis rétroéclairage éteint
+
+- Date : 17 décembre 2026 — Statut : accepté (option B du propriétaire)
+- Contexte : quand la lecture passe sur un autre appareil, librespot envoie
+  `session_disconnected` puis `stopped` (relevé du 17 déc. 2026). Le hook
+  garde le dernier morceau et le watcher n'a pas d'écran « rien en cours » :
+  le dernier `Artiste - Titre` défile sans fin, temps figé. Au démarrage,
+  l'écran affiche `Vol:000 --:--` (T10).
+- Décision : à l'arrêt (`stopped`, `session_disconnected`) et au démarrage,
+  l'écran affiche un message d'attente, puis le rétroéclairage s'éteint après
+  N minutes ; il se rallume au prochain morceau. La pause garde l'affichage
+  du morceau (A5). Texte du message et valeur de N : à confirmer par le
+  propriétaire.
+- Options étudiées : A message d'attente seul ; C écran éteint tout de suite
+  (on ne voit plus que le boîtier est en marche).
+- Conséquences : hook et watcher modifiés sur une branche dédiée (T12) ;
+  rétroéclairage pilotable par le PCF8574 à vérifier sur le Pi.
