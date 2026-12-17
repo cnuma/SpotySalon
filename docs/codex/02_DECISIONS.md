@@ -3,7 +3,7 @@
 Format : contexte, décision, options étudiées, justification, conséquences,
 date, statut (proposé, accepté, remplacé, abandonné). Une décision acceptée
 ne se modifie pas en silence : elle est remplacée par une nouvelle décision
-qui cite la précédente. Prochain numéro : D-08.
+qui cite la précédente. Prochain numéro : D-09.
 
 ## D-01 — Raspotify comme seul lecteur
 
@@ -72,7 +72,7 @@ qui cite la précédente. Prochain numéro : D-08.
 
 ## D-07 — Écran de repos : message d'attente puis rétroéclairage éteint
 
-- Date : 17 décembre 2026 — Statut : accepté (option B du propriétaire)
+- Date : 17 décembre 2026 — Statut : remplacé par D-08 (avant toute mise en œuvre)
 - Contexte : quand la lecture passe sur un autre appareil, librespot envoie
   `session_disconnected` puis `stopped` (relevé du 17 déc. 2026). Le hook
   garde le dernier morceau et le watcher n'a pas d'écran « rien en cours » :
@@ -87,3 +87,20 @@ qui cite la précédente. Prochain numéro : D-08.
   (on ne voit plus que le boîtier est en marche).
 - Conséquences : hook et watcher modifiés sur une branche dédiée (T12) ;
   rétroéclairage pilotable par le PCF8574 à vérifier sur le Pi.
+
+## D-08 — Écran de repos : nom de l'appareil seul, toujours allumé
+
+- Date : 17 décembre 2026 — Statut : accepté
+- Contexte : celui de D-07, qu'elle remplace.
+- Décision : à l'arrêt (`stopped`, `session_disconnected`) et au démarrage,
+  l'écran affiche seulement `SpotiPi - Salon` (ni volume, ni temps, ni
+  défilement) ; le rétroéclairage reste toujours allumé. Le morceau
+  réapparaît au prochain `playing` / `track_changed`. La pause garde
+  l'affichage du morceau (A5).
+- Options étudiées : D-07 (message, puis rétroéclairage éteint après N
+  minutes) ; message `En attente` en plus du nom.
+- Justification (propriétaire) : on voit bien qu'il est en attente puisque
+  rien ne bouge ; écran toujours allumé.
+- Conséquences : hook et watcher modifiés sur `fix/lcd-ecran-repos` (T12),
+  après la fusion de `fix/lcd-remise-en-service` ; pas de gestion du
+  rétroéclairage.

@@ -24,7 +24,7 @@ n'en recopie aucun. Un piège qui ne vaut plus est barré, avec sa date.
 - **Sortie passée sur un autre appareil** (17 déc. 2026) : librespot envoie
   `session_disconnected` puis `stopped`, sans effacer le morceau ; le hook
   v1.4 et le watcher v1.3 continuent d'afficher le dernier morceau (T12,
-  D-07). Les événements reçus se lisent dans `/run/librespot/nowplaying.txt`.
+  D-08). Les événements reçus se lisent dans `/run/librespot/nowplaying.txt`.
 
 ## Écran
 
