@@ -26,7 +26,7 @@ vu (et l'heure, pour retrouver les journaux).
 | A7 | Morceau suivant, en lecture puis en pause | Titre changé ; temps restant = durée complète du nouveau morceau ; en pause, l'icône reste pause | `fix/lcd-remise-en-service` | |
 | A8 | `sudo reboot`, puis lancer un morceau | Splash 3 s, puis affichage normal dès le premier morceau ; `ls -ld /run/librespot` en `drwxr-xr-x` | `fix/lcd-remise-en-service` | |
 | A9 | `sudo systemctl restart raspotify` en cours de lecture, relancer | Affichage repris, `meta.env` toujours lisible par `cnuma` | `fix/lcd-remise-en-service` | |
-| A10 | `systemctl is-enabled lcd-daemon` ; `systemctl is-active lcd-watcher` | `disabled` ; `active` | `fix/lcd-remise-en-service` | |
+| A10 | `systemctl is-enabled lcd-daemon` ; `systemctl is-active lcd-watcher` | `disabled` ; `active` | `fix/lcd-remise-en-service` | OK 17 déc. 2026 |
 
 ## E — Alimentation
 
@@ -41,3 +41,4 @@ vu (et l'heure, pour retrouver les journaux).
 |---|---|---|---|---|
 | 17 déc. 2026 | état trouvé | E1 | OK | E2 dans quelques jours (T08) |
 | 17 déc. 2026 | `fix/lcd-remise-en-service` (installé à la main) | A1, A2, A3 | OK (retour du propriétaire) | A4 à A10 |
+| 17 déc. 2026 | `fix/lcd-remise-en-service` `dd1905a` | A10 ; conformité Pi/dépôt (P1) : `sha256sum` des 7 fichiers installés identique à `rootfs/` ; `systemd-analyze verify lcd-watcher.service` sans erreur | OK | A4 à A9 |
