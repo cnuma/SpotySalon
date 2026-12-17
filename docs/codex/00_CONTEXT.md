@@ -85,6 +85,19 @@ dans `/etc/cnuma-release`.
 
 ## 5. Fichiers sur le Pi
 
+État après la remise en service du 17 décembre 2026 (T03) :
+
+| Fichier | Rôle | État |
+|---|---|---|
+| `/usr/local/bin/spotify-event.sh` | hook librespot | v1.4, appelé par `LIBRESPOT_ONEVENT` |
+| `/etc/systemd/system/lcd-watcher.service` | service du watcher | actif, `User=cnuma`, Python de `/opt/lcd-venv` |
+| `/etc/systemd/system/lcd-daemon.service` | ancienne génération | désactivé (D-03), fichier conservé (T09) |
+| `/etc/raspotify/conf` | configuration de librespot | `LIBRESPOT_ONEVENT=/usr/local/bin/spotify-event.sh` ajouté en fin de fichier |
+
+Sauvegardes laissées sur le Pi : `spotify-event.sh.v1.3`, `/etc/raspotify/conf.bak`.
+
+État trouvé avant la remise en service :
+
 | Fichier | Rôle | État au 17 déc. 2026 (avant remise en service) |
 |---|---|---|
 | `/usr/local/bin/spotify-event.sh` | hook librespot, v1.3 | présent, jamais appelé (pas de `LIBRESPOT_ONEVENT`) |
