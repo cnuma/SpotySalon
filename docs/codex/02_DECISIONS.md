@@ -109,3 +109,21 @@ qui cite la précédente. Prochain numéro : D-09.
   le relevé, n'est pas utilisé, pour ne pas masquer une lecture qui
   continuerait. Raspotify arrêté sans événement : détecté par le numéro du
   processus librespot (`LIBRESPOT_PID`).
+
+## D-09 — Carte SD écrite seulement lors des mises à jour
+
+- Date : 17 décembre 2026 — Statut : accepté (exigence) ; méthode à décider
+- Contexte : l'Arduino Nano coupe l'alimentation du Pi brutalement, sans
+  arrêt du système (R8) ; toute écriture en cours sur la carte SD peut alors
+  l'abîmer. T11 a déjà mis `/tmp` en RAM.
+- Décision (propriétaire) : en utilisation normale, rien n'écrit sur la
+  carte SD ; tout ce qui écrit est en mémoire vive. La carte n'est écrite que
+  lors d'une mise à jour du code (déploiement, mise à jour du système).
+- Options à étudier (T15) : A système en lecture seule avec surcouche en RAM
+  (« Overlay File System » de Raspberry Pi OS), écriture rouverte le temps
+  d'une mise à jour ; B déplacer en RAM un par un ce qui écrit (échange,
+  journaux, horloge sauvegardée…), sans garantie d'écriture nulle.
+- Conséquences : inventaire de ce qui écrit sur la carte avant tout choix ;
+  `tools/deploy.ps1` devra tenir compte du mode lecture seule (un fichier
+  installé dans la surcouche en RAM serait perdu au redémarrage) ; T14
+  (arrêt propre) regroupé dans T15.
