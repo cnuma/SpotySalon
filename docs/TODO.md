@@ -18,7 +18,6 @@ Liste unique du reste à faire (G14).
 | 1 | T08 | 17 déc. 2026 | Alimentation : `vcgencmd get_throttled` après plusieurs jours de lecture, noté dans `00_CONTEXT.md` § 2 | — | — | Problème d'alimentation passé ; sous-tension relevée pendant un démarrage le 17 déc. (`0x50000`) : chercher la cause (câble, connexion, tension du bloc) et relire `journalctl -k \| grep -i voltage` après plusieurs jours. |
 | 2 | T09 | 17 déc. 2026 | Ménage : `lcd_daemon.py`, `lcd-marquee.py`, `lcd-daemon.service`, `/usr/local/bin/librespot` 0.7.1 (DT1) — supprimer ou archiver, avec accord | T03 | `chore/menage` | Seulement une fois le reste stable. |
 | 3 | T13 | 17 déc. 2026 | Écran couleur avec pochette (`COVERS` de librespot) à la place du LCD 16×2 : en attente du choix de l'écran. Écarté : dalle 2,86" 376×960 ST7701S « SPI+RGB » (sortie DPI, environ 23 fils, broches I2C prises, séquence d'initialisation du vendeur manquante). Préférer HDMI ou DSI | choix de l'écran | — | Le propriétaire cherche un autre écran. |
-| 4 | T15 | 17 déc. 2026 | Carte SD écrite seulement lors des mises à jour (D-09) : inventaire de ce qui écrit sur la carte, choix de la méthode avec le propriétaire (lecture seule avec surcouche en RAM, ou écrivains déplacés un par un), adaptation de `deploy.ps1` ; regroupe T14 | — | — | Ajouté en fin de liste ; place à décider avec le propriétaire. |
 
 ## Historique
 
@@ -35,3 +34,4 @@ Liste unique du reste à faire (G14).
 | 17 déc. 2026 | T14 | Regroupé dans T15 (carte SD en lecture seule, D-09) |
 | 17 déc. 2026 | T12 | Écran de repos (D-08) : `SpotiPi - Salon` seul à l'arrêt, au démarrage et au redémarrage de Raspotify ; hook v1.5, watcher v1.4 ; tests A11 à A16 OK, fusionnée dans `main` en 1.6.0 |
 | 17 déc. 2026 | T11 | `/tmp` en RAM par `tmp.mount` (copie de celui de systemd), plus aucun morceau écrit sur la carte SD ; tests S1 à S5 OK, fusionnée dans `main` en 1.8.0 |
+| 17 déc. 2026 | T15 | Carte SD écrite seulement lors des mises à jour (D-09) : protection lecture seule de Raspberry Pi OS (surcouche en RAM, partition de démarrage en lecture seule, échange supprimé), `deploy-install.sh` v1.1 qui refuse d'installer protection active, audit des écritures ; tests S6 à S11 OK, fusionnée dans `main` en 1.9.0 |

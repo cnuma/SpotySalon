@@ -50,6 +50,14 @@ n'en recopie aucun. Un piège qui ne vaut plus est barré, avec sa date.
   rien ; après un redémarrage (voulu ou coupure), les messages d'avant sont
   perdus. `last -x reboot shutdown` montre au moins si l'arrêt était propre.
 
+- **`findmnt` avec plusieurs chemins** (17 déc. 2026) : `findmnt / /tmp` lit
+  le premier comme source et le second comme point de montage, et ne trouve
+  rien ; un chemin par appel.
+- **Protection lecture seule active** (17 déc. 2026) : tout ce qui est écrit
+  (fichier installé, réglage) va dans la surcouche en RAM et disparaît au
+  redémarrage ; `deploy-install.sh` v1.1 refuse donc d'installer. Ouvrir
+  l'écriture d'abord (`05_BUILD_AND_TEST.md`, T15).
+
 ## Fichiers et outils
 
 - **Fins de ligne Windows** : un script écrit sur le PC avec des CRLF casse

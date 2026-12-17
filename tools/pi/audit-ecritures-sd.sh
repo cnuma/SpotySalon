@@ -2,7 +2,7 @@
 # -----------------------------------------------------------------------------
 # Project   : SpotySalon - qui écrit sur la carte SD ? (T15, D-09)
 # File      : audit-ecritures-sd.sh   (outil ponctuel, rien n'est installé)
-# Version   : v1.1
+# Version   : v1.2
 # Signature : #cNumaProd
 # Usage     : copier dans /tmp (en RAM), puis
 #             sudo bash /tmp/audit-ecritures-sd.sh [durée_min]   (défaut 15)
@@ -14,7 +14,8 @@
 #             compte à rebours, écrivains par processus, fichiers modifiés ;
 #             v1.1 montages listés un par un (findmnt ne prend qu'un point),
 #             ligne effacée avant chaque point, Storage=volatile reconnu,
-#             dossiers modifiés listés aussi.
+#             dossiers modifiés listés aussi ; v1.2 si / est en overlay,
+#             les fichiers modifiés sont signalés en RAM (surcouche).
 # -----------------------------------------------------------------------------
 set -u
 DUR_MIN="${1:-15}"
@@ -131,7 +132,11 @@ titre "Processus qui ont écrit sur un disque pendant la mesure (Ko)"
 } | sort -rn | head -15
 echo "(les processus terminés pendant la mesure n'apparaissent pas)"
 
-titre "Fichiers (f) et dossiers (d) de la carte SD modifiés pendant la mesure"
+if [ "$(findmnt -n -o FSTYPE / 2>/dev/null)" = overlay ]; then
+  titre "Fichiers (f) et dossiers (d) modifiés pendant la mesure : / en overlay, donc en RAM, pas sur la carte"
+else
+  titre "Fichiers (f) et dossiers (d) de la carte SD modifiés pendant la mesure"
+fi
 find / /boot/firmware -xdev \( -type f -o -type d \) -newer "$REF" -printf '%y %p\n' 2>/dev/null | head -60
 echo
 echo "Fin. Rien n'a été modifié sur le Pi."
