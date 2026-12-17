@@ -2,7 +2,7 @@
 # -----------------------------------------------------------------------------
 # Project   : SpotySalon - qui écrit sur la carte SD ? (T15, D-09)
 # File      : audit-ecritures-sd.sh   (outil ponctuel, rien n'est installé)
-# Version   : v1.0
+# Version   : v1.1
 # Signature : #cNumaProd
 # Usage     : copier dans /tmp (en RAM), puis
 #             sudo bash /tmp/audit-ecritures-sd.sh [durée_min]   (défaut 15)
@@ -11,7 +11,10 @@
 # Sécurité  : lecture seule ; n'écrit que dans /tmp (RAM), jamais sur la
 #   carte SD. Ne touche à aucun service.
 # Changelog : v1.0 inventaire, mesure du compteur d'écriture de mmcblk0 avec
-#             compte à rebours, écrivains par processus, fichiers modifiés.
+#             compte à rebours, écrivains par processus, fichiers modifiés ;
+#             v1.1 montages listés un par un (findmnt ne prend qu'un point),
+#             ligne effacée avant chaque point, Storage=volatile reconnu,
+#             dossiers modifiés listés aussi.
 # -----------------------------------------------------------------------------
 set -u
 DUR_MIN="${1:-15}"
@@ -36,14 +39,21 @@ else
   echo "raspi-config absent"
 fi
 titre "Montages"
-findmnt -n -o TARGET,SOURCE,FSTYPE,OPTIONS / /boot/firmware /tmp 2>/dev/null
+for m in / /boot/firmware /tmp; do
+  findmnt -n -o TARGET,SOURCE,FSTYPE,OPTIONS "$m" 2>/dev/null || echo "$m : pas de montage à part"
+done
 titre "Échange (swap)"
 cat /proc/swaps
 printf 'dphys-swapfile : %s\n' "$(systemctl is-active dphys-swapfile 2>/dev/null)"
 titre "Journal"
-if [ -d /var/log/journal ]; then echo "/var/log/journal présent : journal sur la carte"
-else echo "pas de /var/log/journal : journal en RAM"; fi
-grep -hs '^Storage' /etc/systemd/journald.conf /etc/systemd/journald.conf.d/*.conf || true
+STORAGE="$(grep -hs '^Storage=' /etc/systemd/journald.conf /etc/systemd/journald.conf.d/*.conf | tail -n 1)"
+echo "${STORAGE:-Storage non réglé (auto)}"
+case "$STORAGE" in
+  Storage=volatile|Storage=none) echo "journal en RAM (ou absent)" ;;
+  Storage=persistent) echo "journal sur la carte" ;;
+  *) if [ -d /var/log/journal ]; then echo "auto + /var/log/journal présent : journal sur la carte"
+     else echo "auto sans /var/log/journal : journal en RAM"; fi ;;
+esac
 titre "Services et minuteries qui écrivent souvent"
 for u in rsyslog fake-hwclock systemd-timesyncd logrotate.timer apt-daily.timer \
          apt-daily-upgrade.timer man-db.timer e2scrub_all.timer fstrim.timer; do
@@ -80,7 +90,7 @@ while :; do
   KO=$(( (S - S0) / 2 ))
   N=$(( W - W0 ))
   if [ "$ECOULE" -ge "$PROCHAIN" ]; then
-    printf '\r%-100s\r' ''
+    printf '\r\033[K'
     printf 'point %02d:%02d  +%5d Ko depuis le point précédent | total %6d Ko en %4d écritures\n' \
       $((PROCHAIN / 60)) $((PROCHAIN % 60)) $(( (S - S_PREC) / 2 )) "$KO" "$N"
     S_PREC=$S
@@ -121,7 +131,7 @@ titre "Processus qui ont écrit sur un disque pendant la mesure (Ko)"
 } | sort -rn | head -15
 echo "(les processus terminés pendant la mesure n'apparaissent pas)"
 
-titre "Fichiers de la carte SD modifiés pendant la mesure"
-find / /boot/firmware -xdev -type f -newer "$REF" 2>/dev/null | head -60
+titre "Fichiers (f) et dossiers (d) de la carte SD modifiés pendant la mesure"
+find / /boot/firmware -xdev \( -type f -o -type d \) -newer "$REF" -printf '%y %p\n' 2>/dev/null | head -60
 echo
 echo "Fin. Rien n'a été modifié sur le Pi."

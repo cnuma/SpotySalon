@@ -56,6 +56,8 @@ n'a pas été relevé : le service de l'encodeur doit activer le pull-up.
 | 17 déc. 2026 | tension d'alimentation au multimètre, après réglage du potentiomètre du Mean Well | 5,18 V | propriétaire ; au bout du fil qui alimente la carte d'interface, donc avant fusible, transistor et nappe : le Pi reçoit moins (T08) |
 | 17 déc. 2026, 20 h 06 | `vcgencmd measure_volts core` | 1,2750 V | — |
 | 17 déc. 2026 | mémoire (`free -h`) | 906 Mi au total, 762 Mi disponibles | Raspotify et écran actifs |
+| 17 déc. 2026 | écritures sur la carte SD (`audit-ecritures-sd.sh` v1.0, 15 min) | 232 Ko en 44 écritures, environ 925 Ko/h (16 Ko par minute, régulier) ; écrivain vu : `jbd2/mmcblk0p2` (journal ext4) ; fichier modifié : `/var/lib/systemd/timesync/clock` | en lecture, après T11 |
+| 17 déc. 2026 | inventaire des écrivains (même outil) | protection lecture seule inactive ; échange `/var/swap` de 512 Mo sur la carte (`dphys-swapfile` actif, 0 utilisé) ; journal `Storage=volatile` (en RAM) ; `rsyslog` inactif ; actifs : `fake-hwclock`, `systemd-timesyncd`, minuteries `logrotate`, `apt-daily`, `apt-daily-upgrade`, `man-db`, `e2scrub_all`, `fstrim` | — |
 
 Un problème d'alimentation a existé par le passé (symptôme non retrouvé). Le
 17 décembre, une sous-tension de 12 s a été relevée pendant un démarrage ; le
