@@ -24,8 +24,8 @@ vu (et l'heure, pour retrouver les journaux).
 | A5 | Pause, attendre 30 s, reprise | Icône pause, temps figé ; à la reprise ▶, temps juste | `fix/lcd-remise-en-service` | OK 17 déc. 2026 |
 | A6 | Avance rapide (curseur) dans le morceau | Temps restant recalé sur le téléphone | `fix/lcd-remise-en-service` | OK 17 déc. 2026 |
 | A7 | Morceau suivant, en lecture puis en pause | Titre changé ; temps restant = durée complète du nouveau morceau ; en pause, l'icône reste pause | `fix/lcd-remise-en-service` | OK 17 déc. 2026 |
-| A8 | `sudo reboot`, puis lancer un morceau | Splash 3 s, puis affichage normal dès le premier morceau ; `ls -ld /run/librespot` en `drwxr-xr-x` | `fix/lcd-remise-en-service` | à compléter 17 déc. 2026 : splash vu, avec `v1.4` et date 2025 (`/etc/cnuma-release` écrit à la main, T04) ; affichage après le premier morceau et droits de `/run/librespot` non encore rapportés |
-| A9 | `sudo systemctl restart raspotify` en cours de lecture, relancer | Affichage repris, `meta.env` toujours lisible par `cnuma` | `fix/lcd-remise-en-service` | à compléter 17 déc. 2026 : le son se coupe (normal) ; pendant l'arrêt, l'écran continue de décompter jusqu'à `-0:00` (librespot arrêté n'envoie pas `stopped`, T12) ; reprise après relance non encore rapportée |
+| A8 | `sudo reboot`, puis lancer un morceau | Splash 3 s, puis affichage normal dès le premier morceau ; `ls -ld /run/librespot` en `drwxr-xr-x` | `fix/lcd-remise-en-service` | OK 17 déc. 2026 : affichage normal au premier morceau, `drwxr-xr-x` ; le splash montre `v1.4` et une date 2025 (`/etc/cnuma-release` écrit à la main, T04) |
+| A9 | `sudo systemctl restart raspotify` en cours de lecture, relancer | Affichage repris, `meta.env` toujours lisible par `cnuma` | `fix/lcd-remise-en-service` | OK 17 déc. 2026 : affichage et compteurs justes à la relance, `meta.env` lisible par `cnuma` ; pendant l'arrêt, l'écran décompte jusqu'à `-0:00` (librespot arrêté n'envoie pas `stopped`, défaut suivi en T12, ne bloque pas) |
 | A10 | `systemctl is-enabled lcd-daemon` ; `systemctl is-active lcd-watcher` | `disabled` ; `active` | `fix/lcd-remise-en-service` | OK 17 déc. 2026 |
 
 ## C — Encodeur
@@ -52,3 +52,4 @@ vu (et l'heure, pour retrouver les journaux).
 | 17 déc. 2026 | `feature/encodeur` `6c4fce6` | C1 | OK : A/B = GPIO23/24, bouton = GPIO25 | C2, puis T06 |
 | 17 déc. 2026 | `fix/lcd-remise-en-service` `872bb6a` | A4, A5, A6, A7 | OK (retour du propriétaire) | A8, A9 |
 | 17 déc. 2026 | `fix/lcd-remise-en-service` `2ec812d` | A8, A9 | partiel (retour du propriétaire) : splash `v1.4` 2025 (T04) ; décompte jusqu'à `-0:00` pendant le redémarrage de Raspotify (T12) | compléter A8 et A9 |
+| 17 déc. 2026 | `fix/lcd-remise-en-service` `b170745` | A8, A9 | OK (retour du propriétaire) | fusion dans `main`, avec accord |
