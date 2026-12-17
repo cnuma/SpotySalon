@@ -74,7 +74,7 @@ vu (et l'heure, pour retrouver les journaux).
 | S8 | Après le redémarrage : splash, écran de repos, lancer un morceau, changer le volume | Comme A11, A1 et A3 ; musique normale | `feature/sd-lecture-seule` | OK 17 déc. 2026 (retour du propriétaire) |
 | S9 | Protection active : `tools\deploy.ps1 -Hote <HOTE_PI>` | `INSTALLATION REFUSÉE`, `RÉSULTAT : KO`, rien d'installé, `/etc/cnuma-release` inchangé | `feature/sd-lecture-seule` | OK 17 déc. 2026 |
 | S10 | Couper l'alimentation par le Nano en pleine lecture, puis rallumer | Le Pi redémarre normalement ; musique et écran comme S8 | `feature/sd-lecture-seule` | OK 17 déc. 2026 (retour du propriétaire) |
-| S11 | Cycle de mise à jour : ouvrir l'écriture, redémarrer, `deploy.ps1`, refermer, redémarrer | Déploiement OK protection inactive ; S6 de nouveau OK ensuite ; splash avec la nouvelle version | `feature/sd-lecture-seule` | OK 17 déc. 2026 (retour du propriétaire) |
+| S11 | Cycle de mise à jour : ouvrir l'écriture, redémarrer, `deploy.ps1`, refermer, redémarrer | Déploiement OK protection inactive ; S6 de nouveau OK ensuite ; splash avec la nouvelle version | `feature/sd-lecture-seule` (fusionnée avant correction) | KO 17 déc. 2026 : splash `v1.7.0 63939da` après le cycle, `/etc/cnuma-release` non réécrit, donc pas de déploiement réussi protection ouverte ; à diagnostiquer et refaire |
 
 ## Résultats
 
@@ -100,3 +100,5 @@ vu (et l'heure, pour retrouver les journaux).
 | 17 déc. 2026 | `feature/sd-lecture-seule` `fab1452` | S7 | OK : 0 Ko et 0 écriture sur la carte en 15 min de lecture ; `/var/lib/systemd/timesync/clock` modifié dans la surcouche en RAM (outil passé en v1.2 pour le dire) | S8, S9, S10, S11 |
 | 17 déc. 2026 | `feature/sd-lecture-seule` `e600bab` | S8, S9 | OK : écran et musique normaux avec la protection (retour du propriétaire) ; `deploy.ps1` refusé (`INSTALLATION REFUSÉE`, code 3), rien d'installé | S10, S11 |
 | 17 déc. 2026 | `feature/sd-lecture-seule` `e3aeb7d` | S10, S11 | OK (retour du propriétaire) : redémarrage normal après coupure par le Nano en pleine lecture ; cycle ouvrir l'écriture, déployer, refermer réussi ; S6 à S11 tous OK | fusion dans `main`, avec accord |
+| 17 déc. 2026 | `main` `8c45f9f` (1.9.0) | S11 | KO, corrige le OK précédent : splash `v1.7.0 63939da` (retour du propriétaire), version déployée inchangée ; la fusion a eu lieu sur un S11 non validé | diagnostic sur le Pi, puis S11 à refaire |
+| 17 déc. 2026 | `docs/correction-s11` `3e6bfdb` | relevé après S11 | `/etc/cnuma-release` : `v1.7.0`, `63939da`, `BUILD_DATE` 20:04:06 (déploiement de T04, aucun depuis) ; `/` en `overlay`, protections système et démarrage actives (comme S6) | S11 à refaire depuis `main` |
