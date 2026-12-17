@@ -188,6 +188,58 @@ scp tools/pi/audit-ecritures-sd.sh cnuma@<HOTE_PI>:/tmp/
 ssh -t cnuma@<HOTE_PI> "sudo bash /tmp/audit-ecritures-sd.sh 15"
 ```
 
+## Carte SD en lecture seule (T15, D-09)
+
+Activation, une seule fois. L'activation de la protection peut installer le
+paquet `overlayroot` et reconstruire l'image de démarrage (quelques minutes,
+accès internet nécessaire) ; le redémarrage coupe la musique.
+
+```bash
+# sur le Pi
+# 0) contrôle : les deux fonctions doivent exister (attendu : 2 ou plus)
+grep -cE '^(enable_overlayfs|enable_bootro)\(\)' /usr/bin/raspi-config
+# 1) écrivains inutiles en lecture seule
+sudo dphys-swapfile swapoff
+sudo dphys-swapfile uninstall
+sudo systemctl disable dphys-swapfile
+sudo systemctl disable apt-daily.timer apt-daily-upgrade.timer man-db.timer
+# 2) protection du système, puis de la partition de démarrage
+sudo raspi-config nonint enable_overlayfs
+sudo raspi-config nonint enable_bootro
+sudo reboot
+```
+
+Contrôle : `findmnt -n -o FSTYPE /` donne `overlay` ;
+`sudo raspi-config nonint get_overlay_now` donne `0` ; puis l'audit
+(`audit-ecritures-sd.sh`) doit montrer 0 Ko écrit.
+
+Mise à jour avec la protection (déploiement ou mise à jour du système) :
+
+```bash
+# sur le Pi : ouvrir l'écriture
+sudo raspi-config nonint disable_overlayfs
+sudo raspi-config nonint disable_bootro
+sudo reboot
+```
+
+Puis `tools\deploy.ps1 -Hote <HOTE_PI>` depuis le PC (ou `apt` sur le Pi).
+`deploy-install.sh` v1.1 refuse d'installer tant que `/` est en overlay
+(code 3) : un fichier installé dans la surcouche en RAM serait perdu au
+redémarrage. Ensuite :
+
+```bash
+# sur le Pi : refermer
+sudo raspi-config nonint enable_overlayfs
+sudo raspi-config nonint enable_bootro
+sudo reboot
+```
+
+Retour arrière complet : ouvrir l'écriture comme ci-dessus, puis
+`sudo systemctl enable dphys-swapfile apt-daily.timer apt-daily-upgrade.timer man-db.timer`
+et `sudo dphys-swapfile setup && sudo dphys-swapfile swapon`. Si le Pi ne
+redémarre plus après l'activation : retirer `overlayroot=tmpfs` de
+`cmdline.txt` sur la carte SD, depuis le PC.
+
 ## Tests sur le Pi
 
 ```bash

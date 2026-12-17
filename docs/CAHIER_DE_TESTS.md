@@ -69,6 +69,12 @@ vu (et l'heure, pour retrouver les journaux).
 | S3 | Après le redémarrage : splash, écran de repos, puis lancer un morceau | Comme A11 puis A1 : `SpotiPi - Salon`, puis morceau, volume et temps restant ; musique normale | `chore/tmp-ram` || OK 17 déc. 2026 (retour du propriétaire) |
 | S4 | Pendant la lecture : `df -h /tmp` ; `sudo sh -c 'ls -la /tmp/systemd-private-*raspotify*/tmp'` (le motif `*` doit être développé par root : les dossiers privés sont fermés à `cnuma`) | `/tmp` en `tmpfs` ; le `/tmp` privé de Raspotify est dans ce tmpfs | `chore/tmp-ram` | OK 17 déc. 2026 (dossier privé vide à la lecture, 7,1 Mo occupés dans le tmpfs) |
 | S5 | Passer au morceau suivant plusieurs fois, puis `df -h /tmp` | Occupation qui reste modeste (pas d'accumulation sans fin) | `chore/tmp-ram` | OK 17 déc. 2026 (7,1 Mo puis 6,8 Mo après plusieurs morceaux) |
+| S6 | Après l'activation (T15) : `findmnt -n -o FSTYPE /` ; `sudo raspi-config nonint get_overlay_now` ; `sudo raspi-config nonint get_bootro_now` ; `cat /proc/swaps` | `overlay` ; `0` ; `0` ; aucun fichier d'échange | `feature/sd-lecture-seule` | |
+| S7 | Musique en cours : `sudo bash /tmp/audit-ecritures-sd.sh 15` | 0 Ko écrit sur la carte | `feature/sd-lecture-seule` | |
+| S8 | Après le redémarrage : splash, écran de repos, lancer un morceau, changer le volume | Comme A11, A1 et A3 ; musique normale | `feature/sd-lecture-seule` | |
+| S9 | Protection active : `tools\deploy.ps1 -Hote <HOTE_PI>` | `INSTALLATION REFUSÉE`, `RÉSULTAT : KO`, rien d'installé, `/etc/cnuma-release` inchangé | `feature/sd-lecture-seule` | |
+| S10 | Couper l'alimentation par le Nano en pleine lecture, puis rallumer | Le Pi redémarre normalement ; musique et écran comme S8 | `feature/sd-lecture-seule` | |
+| S11 | Cycle de mise à jour : ouvrir l'écriture, redémarrer, `deploy.ps1`, refermer, redémarrer | Déploiement OK protection inactive ; S6 de nouveau OK ensuite ; splash avec la nouvelle version | `feature/sd-lecture-seule` | |
 
 ## Résultats
 

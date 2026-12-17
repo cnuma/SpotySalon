@@ -112,7 +112,7 @@ qui cite la précédente. Prochain numéro : D-09.
 
 ## D-09 — Carte SD écrite seulement lors des mises à jour
 
-- Date : 17 décembre 2026 — Statut : accepté (exigence) ; méthode à décider
+- Date : 17 décembre 2026 — Statut : accepté ; méthode A choisie le 17 déc. 2026
 - Contexte : l'Arduino Nano coupe l'alimentation du Pi brutalement, sans
   arrêt du système (R8) ; toute écriture en cours sur la carte SD peut alors
   l'abîmer. T11 a déjà mis `/tmp` en RAM.
@@ -127,3 +127,16 @@ qui cite la précédente. Prochain numéro : D-09.
   `tools/deploy.ps1` devra tenir compte du mode lecture seule (un fichier
   installé dans la surcouche en RAM serait perdu au redémarrage) ; T14
   (arrêt propre) regroupé dans T15.
+- Mesure avant choix (17 déc. 2026, `audit-ecritures-sd.sh`) : environ
+  925 Ko/h écrits en lecture, en continu (journal ext4, horloge de
+  `timesyncd`) ; écrivains possibles : échange sur la carte, minuteries.
+  Déplacer les écrivains un par un (B) ne garantit pas zéro.
+- Méthode retenue (propriétaire) : A. Système (`/`) et partition de
+  démarrage en lecture seule (`raspi-config` : `enable_overlayfs`,
+  `enable_bootro`) ; avant activation, échange désactivé et supprimé
+  (`dphys-swapfile`), minuteries `apt-daily`, `apt-daily-upgrade` et
+  `man-db` désactivées (elles rempliraient la RAM pour rien). Une mise à
+  jour désactive la protection, redémarre, installe, réactive et redémarre
+  (deux coupures de la musique) ; `deploy-install.sh` v1.1 refuse
+  d'installer quand `/` est en overlay. Les mises à jour du système se
+  font à la main, protection désactivée.
