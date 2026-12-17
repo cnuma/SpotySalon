@@ -1,0 +1,167 @@
+#!/usr/bin/env python3
+# -----------------------------------------------------------------------------
+# Project   : Spotify LCD Watcher (Raspberry Pi, HD44780 I²C)
+# File      : /usr/local/bin/lcd-watcher.py
+# Version   : v1.3  (2025-09-09)
+# Signature : #cNumaProd
+# Changelog : v1.0 base (scroll title/artist)
+#             v1.1 stable loop, no clear/flicker
+#             v1.2 right-aligned remaining time + persistent volume
+#             v1.3 2-col icons (play triangle 1-char + pause centred), fixed-width header
+# -----------------------------------------------------------------------------
+
+import os, time, hashlib
+from unidecode import unidecode
+from RPLCD.i2c import CharLCD
+
+# --- Settings ----------------------------------------------------------------
+STATE_DIR = "/run/librespot"
+RAW_FILE  = f"{STATE_DIR}/lcd_raw.txt"
+META_FILE = f"{STATE_DIR}/meta.env"
+
+COLS     = 16
+LCD_ADDR = 0x27      # set to 0x3f if your backpack is 0x3F
+LCD_BUS  = 1
+
+STEP_MS  = 500       # refresh / scroll tick
+IDLE_MS  = 900       # delay before starting scroll
+SPACER   = "   "     # gap between scroll loops
+
+# --- Utils -------------------------------------------------------------------
+def rf(p):
+    try:
+        return open(p,"r",encoding="utf-8",errors="ignore").read()
+    except:
+        return ""
+
+def sanitize(s): return unidecode((s or "").replace("\n"," ").strip())
+
+def ms_to_mmss(ms):
+    ms = max(0, int(ms))
+    m, s = divmod(ms//1000, 60)
+    return f"{m}:{s:02d}"
+
+def parse_meta(s):
+    d={}
+    for line in s.splitlines():
+        if "=" in line:
+            k,v=line.split("=",1); d[k.strip()]=v.strip()
+    for k,defv in [("TITLE",""),("ARTIST",""),("ALBUM",""),
+                   ("DURATION_MS","0"),("POSITION_MS","0"),
+                   ("STATE","unknown"),("UPDATED_TS","0"),("VOLUME","0")]:
+        d.setdefault(k,defv)
+    return d
+
+def estimate_pos(meta):
+    pos=int(meta.get("POSITION_MS","0") or 0)
+    dur=int(meta.get("DURATION_MS","0") or 0)
+    ts=int(meta.get("UPDATED_TS","0") or 0)
+    if meta.get("STATE")=="playing" and dur>0 and ts>0:
+        pos += max(0, int(time.time())-ts)*1000
+    if dur>0: pos=min(pos,dur)
+    return pos,dur
+
+def volume_percent(vol_raw):
+    try: v=int(vol_raw)
+    except: return 0
+    if v<=100:  return max(0,min(100,v))
+    if v<=1024: return max(0,min(100, round(v*100/1024)))
+    if v<=4096: return max(0,min(100, round(v*100/4096)))
+    if v<=65535:return max(0,min(100, round(v*100/65535)))
+    return max(0,min(100, round(v*100/65535)))
+
+def signature():
+    raw, meta = rf(RAW_FILE), rf(META_FILE)
+    return hashlib.sha1((raw+"\n--\n"+meta).encode("utf-8","ignore")).hexdigest(), raw, meta
+
+def make_cycle(text, width):
+    t = sanitize(text)
+    if len(t) <= width:
+        while True: yield t.ljust(width)[:width]
+    track = t + SPACER + t
+    span  = len(t) + len(SPACER)
+    while True:
+        for i in range(span):
+            yield track[i:i+width]
+
+# --- Main --------------------------------------------------------------------
+def main():
+    lcd = CharLCD(i2c_expander='PCF8574', address=LCD_ADDR, port=LCD_BUS,
+                  cols=COLS, rows=2, charmap='A02', auto_linebreaks=False)
+
+    # Custom glyphs
+    # ▶ Play : 1 char (triangle)
+    char_play_left = (
+        0b10000,
+        0b11000,
+        0b11100,
+        0b11110,
+        0b11100,
+        0b11000,
+        0b10000,
+        0b00000,
+    )
+    # ⏸ Pause : 2 chars, bars centered (2 px each) + 1 px inner gap
+    # left  -> cols 2-3 (0b00110)
+    # right -> cols 3-4 (0b01100)
+    char_pause_left  = tuple([0b00110]*8)
+    char_pause_right = tuple([0b01100]*8)
+
+    lcd.create_char(0, char_play_left)
+    lcd.create_char(2, char_pause_left)
+    lcd.create_char(3, char_pause_right)
+
+    last_sig = None
+    cur1 = cur2 = None
+    it2 = None
+    scroll_ready = 0
+
+    while True:
+        try:
+            s, raw, meta_s = signature()
+            meta = parse_meta(meta_s)
+            artist, title = meta.get("ARTIST",""), meta.get("TITLE","")
+            state = meta.get("STATE","unknown")
+            vol_pct = volume_percent(meta.get("VOLUME","0"))
+
+            # Line 1: "Vol:xxx " + icon (2 cols) + timer packed to far right (no trailing space)
+            pos, dur = estimate_pos(meta)
+            rem = max(0, dur - pos)
+            rem_txt = "-" + ms_to_mmss(rem) if dur > 0 else "--:--"
+
+            left = f"Vol:{vol_pct:03d} "       # fixed width (8 cols)
+            if state == "playing":
+                icon = "\x00 "                  # play = 1 char + space (2 cols)
+            elif state == "paused":
+                icon = "\x02\x03"               # pause = 2 chars
+            else:
+                icon = "  "                     # unknown = 2 spaces
+
+            base = (left + icon)
+            maxlen = COLS - len(rem_txt)        # leave room for right-most timer
+            base = base[:maxlen].ljust(maxlen)
+            line1 = base + rem_txt
+            if line1 != cur1:
+                lcd.cursor_pos=(0,0); lcd.write_string(line1); cur1=line1
+
+            # Line 2: "Artist - Title" scrolling
+            if s != last_sig:
+                last_sig = s
+                text = f"{artist} - {title}".strip(" -")
+                it2 = make_cycle(text, COLS)
+                scroll_ready = time.time() + (IDLE_MS/1000.0)
+                w2 = next(it2); lcd.cursor_pos=(1,0); lcd.write_string(w2); cur2=w2
+
+            if it2:
+                w2 = next(it2) if time.time() >= scroll_ready else cur2
+                if w2 and w2 != cur2:
+                    lcd.cursor_pos=(1,0); lcd.write_string(w2[:COLS]); cur2=w2
+
+            time.sleep(STEP_MS/1000.0)
+        except Exception:
+            time.sleep(0.2)
+            continue
+
+if __name__ == "__main__":
+    try: main()
+    except KeyboardInterrupt: pass

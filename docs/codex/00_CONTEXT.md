@@ -57,6 +57,7 @@ mesure après plusieurs jours de lecture reste à faire (T08).
 | Nom Spotify Connect | `SpotiPi - Salon` (`LIBRESPOT_NAME`) |
 | Configuration | `/etc/raspotify/conf` (lisible par root seulement) |
 | Volume | mixeur logiciel de librespot (`softvol`, valeur par défaut), volume initial 50 |
+| Tampon des morceaux | `TMPDIR=/tmp` : librespot télécharge chaque morceau dans `/tmp` ; carte SD ou RAM selon le montage de `/tmp`, à vérifier (T11) |
 | Autre librespot | `/usr/local/bin/librespot` 0.7.1, compilé à la main (nov. 2025), **non utilisé** par le service |
 | MPRIS / D-Bus | absent des deux librespot : pas de commande locale de la lecture |
 | Environnement Python de l'écran | `/opt/lcd-venv` (RPLCD 1.4.0, unidecode) |
@@ -91,6 +92,11 @@ dans `/etc/cnuma-release`.
 | `/etc/systemd/system/lcd-watcher.service` | service du watcher | inachevé (un commentaire seul), refusé par systemd |
 | `/usr/local/bin/lcd-splash.py`, `lcd-splash.service` | écran de démarrage | fonctionne |
 | `/usr/local/bin/lcd_daemon.py`, `lcd-daemon.service` | ancienne génération, lit `/run/nowplaying.json` que plus rien n'écrit | en échec (`User=pi` inexistant) |
-| `/usr/local/bin/lcd-marquee.py` | inconnu, non utilisé | présent |
-| `/etc/cnuma-release` | version affichée par le splash | présent, contenu à relever |
+| `/usr/local/bin/lcd-marquee.py` | variante plus ancienne du défilement : lit `lcd_cache.txt` / `lcd_raw.txt`, verrou `lcd.lock` partagé avec le hook, s'arrête au changement de morceau | présent, non utilisé |
+| `/etc/cnuma-release` | version affichée par le splash | `VERSION=v1.4`, `BUILD_DATE=2025-09-09T22:12:25+02:00` (écrit à la main) |
 | `/etc/asound.conf` | sortie par défaut vers le DAC | présent |
+| `/etc/raspotify/conf` | configuration de librespot | sans `LIBRESPOT_ONEVENT` |
+
+Ces fichiers, tels que trouvés, sont versionnés sous `rootfs/` (commit « état
+trouvé », T02). Le `lcd-watcher.service` d'origine (un commentaire seul) n'a
+pas été conservé : il avait déjà été remplacé lors de la remise en service.

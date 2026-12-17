@@ -1,0 +1,12 @@
+[Unit]
+Description=LCD 16x2 Now Playing daemon
+After=network-online.target
+
+[Service]
+ExecStart=/usr/bin/python3 /usr/local/bin/lcd_daemon.py
+Restart=always
+# Remplace "pi" si ton user est différent
+User=pi
+
+[Install]
+WantedBy=multi-user.target

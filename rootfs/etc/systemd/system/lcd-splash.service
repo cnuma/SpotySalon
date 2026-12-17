@@ -1,0 +1,11 @@
+[Unit]
+Description=LCD Boot Splash (#cNumaProd)
+After=network-online.target
+Before=lcd-watcher.service
+
+[Service]
+Type=oneshot
+ExecStart=/opt/lcd-venv/bin/python /usr/local/bin/lcd-splash.py
+
+[Install]
+WantedBy=multi-user.target

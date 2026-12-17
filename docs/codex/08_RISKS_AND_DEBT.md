@@ -13,6 +13,7 @@ dette introduite volontairement ajoute une ligne avant fusion.
 | R4 | Le hook bloque ou plante | Retard ou perte d'événements dans librespot | P2 : `exit 0`, verrou avec délai (`flock -w 2`) | Ouvert |
 | R5 | Fichier modifié à la main sur le Pi, absent du dépôt | Perte au prochain déploiement, divergence | P1 ; comparaison Pi/dépôt avant chaque déploiement | Ouvert |
 | R6 | Encodeur alimenté en 5 V (module type KY-040) | GPIO détruite | P6 ; vérifier le câblage avant d'activer (T05) | Ouvert |
+| R7 | Morceaux téléchargés dans `/tmp` (`TMPDIR=/tmp`) si `/tmp` est sur la carte SD | Usure de la carte SD | Vérifier le montage (T11) | Ouvert |
 
 ## Surfaces exposées
 
