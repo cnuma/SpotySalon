@@ -2,10 +2,16 @@
 # -----------------------------------------------------------------------------
 # Project   : Spotify LCD Hook for Librespot (Raspberry Pi)
 # File      : /usr/local/bin/spotify-event.sh
-# Version   : v1.3  (2025-09-09)
+# Version   : v1.4  (2026-12-17)
 # Signature : #cNumaProd
 # Changelog : v1.0 init; v1.1 meta.env stable; v1.2 volume & seek update;
 #             v1.3 polish logging + keep last good fields when partial events
+#             v1.4 fix remaining time: position no longer jumps back on events
+#                  without POSITION_MS (volume, preload...), reset to 0 on
+#                  track change; track_changed keeps pause state; artists
+#                  joined with ", "; atomic write + lock; debug log capped;
+#                  umask 022 so the watcher (user cnuma) can read /run/librespot
+# Called by  : librespot (raspotify) via LIBRESPOT_ONEVENT in /etc/raspotify/conf
 # -----------------------------------------------------------------------------
 
 set -u
@@ -16,15 +22,27 @@ LOG_FILE="$STATE_DIR/nowplaying.txt"
 CACHE_FILE="$STATE_DIR/lcd_cache.txt"
 RAW_FILE="$STATE_DIR/lcd_raw.txt"
 META_FILE="$STATE_DIR/meta.env"
+LOG_MAX_LINES=300
+# raspotify runs librespot with a strict umask (077): the LCD watcher (user
+# cnuma) could not read our files. Make dir + files world-readable.
+umask 022
 mkdir -p "$STATE_DIR"
+chmod 755 "$STATE_DIR" 2>/dev/null || true
 
-# --- Log compact (debug) -----------------------------------------------------
+# librespot can fire several events at once: serialise them
+exec 9>"$STATE_DIR/.lock"
+flock -w 2 9 || true
+
+# --- Log compact (debug), capped so /run (RAM) never fills -------------------
 {
   echo "ts=$(date -Is)"
   echo "event=$EVENT"
   env | grep -E '^(NAME|ARTISTS|ALBUM|DURATION_MS|POSITION_MS|PLAYER_EVENT|TRACK_ID|URI|VOLUME)=' || true
   echo "-----"
 } >> "$LOG_FILE"
+if [ "$(wc -l < "$LOG_FILE")" -gt $((LOG_MAX_LINES * 2)) ]; then
+  tail -n "$LOG_MAX_LINES" "$LOG_FILE" > "$LOG_FILE.tmp" && mv -f "$LOG_FILE.tmp" "$LOG_FILE"
+fi
 
 # --- Helpers -----------------------------------------------------------------
 fit() {
@@ -39,21 +57,39 @@ fit() {
   fi
 }
 get_meta(){ [ -f "$META_FILE" ] && grep -m1 -E "^$1=" "$META_FILE" | cut -d= -f2- || echo ""; }
+is_int(){ [[ "${1:-}" =~ ^[0-9]+$ ]]; }
 
 # --- Inputs from librespot ---------------------------------------------------
 TITLE="${NAME:-}"
-ARTIST="${ARTISTS:-}"
+ARTISTS_RAW="${ARTISTS:-}"
+ARTIST="${ARTISTS_RAW//$'\n'/, }"          # several artists -> "A, B"
 ALBUM="${ALBUM:-}"
 DUR_MS="${DURATION_MS:-}"
 POS_MS="${POSITION_MS:-}"
 VOL_RAW="${VOLUME:-}"
+NOW="$(date +%s)"
+
+# --- Previous values ---------------------------------------------------------
+OLD_TITLE="$(get_meta TITLE)"
+OLD_ARTIST="$(get_meta ARTIST)"
+OLD_ALBUM="$(get_meta ALBUM)"
+OLD_DUR="$(get_meta DURATION_MS)"
+OLD_POS="$(get_meta POSITION_MS)"
+OLD_VOL="$(get_meta VOLUME)"
+OLD_STATE="$(get_meta STATE)"
+OLD_TS="$(get_meta UPDATED_TS)"
 
 # Deduce STATE from event
 case "${EVENT:-}" in
-  track_changed|playing) STATE="playing" ;;
-  paused)                STATE="paused"  ;;
-  stopped)               STATE="stopped" ;;
-  *)                     STATE="$(get_meta STATE)"; [ -z "$STATE" ] && STATE="unknown" ;;
+  playing) STATE="playing" ;;
+  paused)  STATE="paused"  ;;
+  stopped) STATE="stopped" ;;
+  track_changed)
+    # a new track while paused stays paused; librespot sends playing/paused next
+    STATE="$OLD_STATE"
+    case "$STATE" in ""|unknown|stopped) STATE="playing" ;; esac
+    ;;
+  *)       STATE="${OLD_STATE:-unknown}" ;;
 esac
 
 # --- 1) Update display text only on real content changes ---------------------
@@ -68,22 +104,34 @@ case "${EVENT:-}" in
   ;;
 esac
 
-# --- 2) meta.env: always refresh position/volume/state -----------------------
-# keep previous values if new event is partial
-OLD_TITLE="$(get_meta TITLE)"
-OLD_ARTIST="$(get_meta ARTIST)"
-OLD_ALBUM="$(get_meta ALBUM)"
-OLD_DUR="$(get_meta DURATION_MS)"
-OLD_POS="$(get_meta POSITION_MS)"
-OLD_VOL="$(get_meta VOLUME)"
+# --- 2) Position: never let it jump back -------------------------------------
+if is_int "$POS_MS"; then
+  NEW_POS="$POS_MS"                                   # event gives the truth
+elif [ "${EVENT:-}" = "track_changed" ]; then
+  NEW_POS=0                                           # new track starts at 0
+elif [ "$OLD_STATE" = "playing" ] && is_int "$OLD_POS" && is_int "$OLD_TS"; then
+  NEW_POS=$(( OLD_POS + (NOW - OLD_TS) * 1000 ))      # carry on the estimate
+else
+  NEW_POS="${OLD_POS:-0}"
+fi
 
-NEW_TITLE="${TITLE:-$OLD_TITLE}"
-NEW_ARTIST="${ARTIST:-$OLD_ARTIST}"
-NEW_ALBUM="${ALBUM:-$OLD_ALBUM}"
-NEW_DUR="${DUR_MS:-$OLD_DUR}"
-NEW_POS="${POS_MS:-$OLD_POS}"
+# --- 3) Other fields: new track replaces everything, else keep last good ----
+if [ "${EVENT:-}" = "track_changed" ]; then
+  NEW_TITLE="$TITLE"; NEW_ARTIST="$ARTIST"; NEW_ALBUM="$ALBUM"
+  NEW_DUR="${DUR_MS:-0}"
+else
+  NEW_TITLE="${TITLE:-$OLD_TITLE}"
+  NEW_ARTIST="${ARTIST:-$OLD_ARTIST}"
+  NEW_ALBUM="${ALBUM:-$OLD_ALBUM}"
+  NEW_DUR="${DUR_MS:-$OLD_DUR}"
+fi
 NEW_VOL="${VOL_RAW:-$OLD_VOL}"
 
+if is_int "$NEW_DUR" && [ "$NEW_DUR" -gt 0 ] && [ "$NEW_POS" -gt "$NEW_DUR" ]; then
+  NEW_POS="$NEW_DUR"
+fi
+
+# --- 4) meta.env, written atomically (the watcher never reads half a file) ---
 {
   echo "TITLE=$(echo -n "$NEW_TITLE"  | tr '\n' ' ')"
   echo "ARTIST=$(echo -n "$NEW_ARTIST" | tr '\n' ' ')"
@@ -91,8 +139,8 @@ NEW_VOL="${VOL_RAW:-$OLD_VOL}"
   echo "DURATION_MS=${NEW_DUR:-0}"
   echo "POSITION_MS=${NEW_POS:-0}"
   echo "STATE=${STATE}"
-  echo "UPDATED_TS=$(date +%s)"
+  echo "UPDATED_TS=${NOW}"
   echo "VOLUME=${NEW_VOL:-0}"
-} > "$META_FILE"
+} > "$META_FILE.tmp" && chmod 644 "$META_FILE.tmp" && mv -f "$META_FILE.tmp" "$META_FILE"
 
 exit 0

@@ -211,3 +211,4 @@ LIBRESPOT_QUIET=
 # See https://github.com/dtcooper/raspotify/discussions/567
 # And https://www.kernel.org/doc/html/latest/filesystems/tmpfs.html
 TMPDIR=/tmp
+LIBRESPOT_ONEVENT=/usr/local/bin/spotify-event.sh

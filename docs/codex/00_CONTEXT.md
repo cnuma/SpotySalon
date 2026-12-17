@@ -9,8 +9,8 @@ les fichiers installés ; les décisions sont dans `02_DECISIONS.md`.
 - **Objectif :** écouter Spotify sur l'ampli hi-fi du salon, qui n'a pas de
   réseau, en pilotant la lecture depuis le téléphone (Spotify Connect).
 - **Fonctions :** lecture Spotify Connect ; écran LCD (morceau, artiste,
-  volume, temps restant, état) ; encodeur rotatif (volume, bouton
-  pause/lecture : câblé, pas encore actif).
+  volume, temps restant, état). L'encodeur rotatif est câblé mais non activé
+  (D-06) : volume et pause se règlent au téléphone.
 - **Origine :** le même boîtier tournait sous Volumio (dépôt
   `cnuma/volumioCase`, 2021-2022, code Python 2 interrogeant l'API Volumio,
   obsolète).
@@ -24,16 +24,20 @@ les fichiers installés ; les décisions sont dans `02_DECISIONS.md`.
 | DAC | USB, carte ALSA n° 1 « D10s » (modèle exact à confirmer), mixeur matériel `'D10s '` | `aplay -l`, `amixer -c 1 scontrols` |
 | Sortie par défaut | `hw:1,0` (`/etc/asound.conf`) | fichier |
 | Écran | LCD 16×2 HD44780, interface I2C PCF8574, adresse `0x27`, bus 1 | `i2cdetect -y 1` |
-| Encodeur | rotatif + bouton poussoir, câblé ; **GPIO inconnus** (T05) | propriétaire |
+| Encodeur | rotatif + bouton poussoir, câblé ; brochage relevé le 17 déc. 2026 (ci-dessous) ; alimentation du module (broche « + » éventuelle, 3,3 V ou 5 V) à vérifier (P6) | propriétaire, `find-encoder-pins.sh` |
 
 ### Brochage GPIO
 
 | GPIO | Usage | Source |
 |---|---|---|
 | 2 (SDA), 3 (SCL) | I2C bus 1 : écran | `i2cdetect` |
-| ? | encodeur A | à identifier (T05) |
-| ? | encodeur B | à identifier (T05) |
-| ? | bouton de l'encodeur | à identifier (T05) |
+| 23, 24 | encodeur, voies A et B (laquelle est A : indifférent, le sens se règle dans le logiciel) | `find-encoder-pins.sh`, 17 déc. 2026 |
+| 25 | bouton de l'encodeur (appui central) | idem, confirmé par le propriétaire |
+
+Relevé du 17 déc. 2026, résistances de tirage internes activées : les trois
+broches sont à 1 au repos et passent à 0 quand on tourne ou appuie (contacts
+vers la masse, actifs à l'état bas). Sans tirage interne, leur niveau au repos
+n'a pas été relevé : le service de l'encodeur doit activer le pull-up.
 
 ### Mesures
 
@@ -84,6 +88,19 @@ Au démarrage, `lcd-splash.service` affiche 3 s `#cNumaProd` et la version lue
 dans `/etc/cnuma-release`.
 
 ## 5. Fichiers sur le Pi
+
+État après la remise en service du 17 décembre 2026 (T03) :
+
+| Fichier | Rôle | État |
+|---|---|---|
+| `/usr/local/bin/spotify-event.sh` | hook librespot | v1.4, appelé par `LIBRESPOT_ONEVENT` |
+| `/etc/systemd/system/lcd-watcher.service` | service du watcher | actif, `User=cnuma`, Python de `/opt/lcd-venv` |
+| `/etc/systemd/system/lcd-daemon.service` | ancienne génération | désactivé (D-03), fichier conservé (T09) |
+| `/etc/raspotify/conf` | configuration de librespot | `LIBRESPOT_ONEVENT=/usr/local/bin/spotify-event.sh` ajouté en fin de fichier |
+
+Sauvegardes laissées sur le Pi : `spotify-event.sh.v1.3`, `/etc/raspotify/conf.bak`.
+
+État trouvé avant la remise en service :
 
 | Fichier | Rôle | État au 17 déc. 2026 (avant remise en service) |
 |---|---|---|

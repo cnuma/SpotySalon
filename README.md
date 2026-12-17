@@ -6,15 +6,15 @@ Boîtier maison qui rend un ampli hi-fi non connecté compatible Spotify Connect
   récepteur Spotify Connect ;
 - **DAC USB** (carte ALSA « D10s », modèle exact à confirmer) vers l'ampli ;
 - **écran LCD 16×2** (I2C) : morceau en cours, artiste, temps restant, volume ;
-- **encodeur rotatif avec bouton** : volume et pause/lecture (câblé, pas encore
-  actif).
+- **encodeur rotatif avec bouton** : câblé, non activé (D-06) ; volume et pause
+  se règlent au téléphone.
 
 Le boîtier succède au projet Volumio
 [`cnuma/volumioCase`](https://github.com/cnuma/volumioCase) (2021-2022).
 
 ## État
 
-Lecture et écran en service. Encodeur à remettre en route. Voir `docs/TODO.md`.
+Lecture et écran en service. Voir `docs/TODO.md`.
 
 ## Documentation
 

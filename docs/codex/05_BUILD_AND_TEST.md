@@ -43,6 +43,36 @@ avec `sudo install` sur le Pi, en gardant une sauvegarde de chaque fichier
 remplacé. Toute procédure donnée dans la conversation est reportée ici ou dans
 le README de la fonction (G11).
 
+## Installation de la chaîne d'affichage (T03)
+
+Procédure appliquée le 17 décembre 2026, à rejouer sur un Pi réinstallé
+(prérequis : I2C activé, `/opt/lcd-venv` avec RPLCD et unidecode, utilisateur
+`cnuma` dans le groupe `i2c`).
+
+```powershell
+# sur le PC, depuis la racine du dépôt
+scp rootfs/usr/local/bin/spotify-event.sh rootfs/etc/systemd/system/lcd-watcher.service cnuma@<HOTE_PI>:~
+```
+
+```bash
+# sur le Pi
+sudo cp /usr/local/bin/spotify-event.sh /usr/local/bin/spotify-event.sh.v1.3
+sudo cp /etc/raspotify/conf /etc/raspotify/conf.bak
+sudo install -m 755 ~/spotify-event.sh /usr/local/bin/spotify-event.sh
+sudo install -m 644 ~/lcd-watcher.service /etc/systemd/system/lcd-watcher.service
+sudo grep -q '^LIBRESPOT_ONEVENT=' /etc/raspotify/conf \
+  || echo 'LIBRESPOT_ONEVENT=/usr/local/bin/spotify-event.sh' | sudo tee -a /etc/raspotify/conf
+sudo systemctl disable --now lcd-daemon
+sudo systemctl daemon-reload
+sudo systemctl enable --now lcd-watcher
+sudo systemctl restart raspotify
+# si /run/librespot a été créé par un hook antérieur à la v1.4 :
+sudo chmod 755 /run/librespot; sudo chmod 644 /run/librespot/*
+```
+
+Contrôle : lancer un morceau sur `SpotiPi - Salon`, puis
+`cat /run/librespot/meta.env` et les tests A du cahier.
+
 ## Tests sur le Pi
 
 ```bash

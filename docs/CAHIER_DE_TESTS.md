@@ -13,6 +13,28 @@ vu (et l'heure, pour retrouver les journaux).
 - **Rapport :** donner les codes KO (par exemple « A3 KO : … ») ; les tests non
   faits restent vides.
 
+## A — Affichage LCD (chaîne hook → watcher)
+
+| Code | Action | Attendu | Bloque la fusion de | OK / KO, date |
+|---|---|---|---|---|
+| A1 | Lancer un morceau depuis le téléphone | Ligne 2 : `Artiste - Titre` qui défile | `fix/lcd-remise-en-service` (fusionnée) | OK 17 déc. 2026 |
+| A2 | Laisser jouer, comparer au téléphone | Ligne 1 : ▶ et temps restant qui décroît, cohérent avec le téléphone | `fix/lcd-remise-en-service` (fusionnée) | OK 17 déc. 2026 |
+| A3 | Changer le volume depuis le téléphone | `Vol:` suit en moins d'une seconde | `fix/lcd-remise-en-service` (fusionnée) | OK 17 déc. 2026 |
+| A4 | Changer le volume pendant la lecture, puis comparer le temps restant au téléphone | Le temps restant ne recule pas (défaut de la v1.3) | `fix/lcd-remise-en-service` (fusionnée) | OK 17 déc. 2026 |
+| A5 | Pause, attendre 30 s, reprise | Icône pause, temps figé ; à la reprise ▶, temps juste | `fix/lcd-remise-en-service` (fusionnée) | OK 17 déc. 2026 |
+| A6 | Avance rapide (curseur) dans le morceau | Temps restant recalé sur le téléphone | `fix/lcd-remise-en-service` (fusionnée) | OK 17 déc. 2026 |
+| A7 | Morceau suivant, en lecture puis en pause | Titre changé ; temps restant = durée complète du nouveau morceau ; en pause, l'icône reste pause | `fix/lcd-remise-en-service` (fusionnée) | OK 17 déc. 2026 |
+| A8 | `sudo reboot`, puis lancer un morceau | Splash 3 s, puis affichage normal dès le premier morceau ; `ls -ld /run/librespot` en `drwxr-xr-x` | `fix/lcd-remise-en-service` (fusionnée) | OK 17 déc. 2026 : affichage normal au premier morceau, `drwxr-xr-x` ; le splash montre `v1.4` et une date 2025 (`/etc/cnuma-release` écrit à la main, T04) |
+| A9 | `sudo systemctl restart raspotify` en cours de lecture, relancer | Affichage repris, `meta.env` toujours lisible par `cnuma` | `fix/lcd-remise-en-service` (fusionnée) | OK 17 déc. 2026 : affichage et compteurs justes à la relance, `meta.env` lisible par `cnuma` ; pendant l'arrêt, l'écran décompte jusqu'à `-0:00` (librespot arrêté n'envoie pas `stopped`, défaut suivi en T12, ne bloque pas) |
+| A10 | `systemctl is-enabled lcd-daemon` ; `systemctl is-active lcd-watcher` | `disabled` ; `active` | `fix/lcd-remise-en-service` (fusionnée) | OK 17 déc. 2026 |
+
+## C — Encodeur
+
+| Code | Action | Attendu | Bloque la fusion de | OK / KO, date |
+|---|---|---|---|---|
+| C1 | `sudo bash tools/pi/find-encoder-pins.sh 30`, tourner dans les deux sens puis appuyer | Deux GPIO alternent en tournant, un troisième change à l'appui | — | OK 17 déc. 2026 : GPIO23/24 en rotation, GPIO25 à l'appui |
+| C2 | Vérifier la broche « + » du module encodeur (s'il en a une) | Reliée au 3,3 V ou absente, jamais au 5 V (P6) ; recommandé tant que le module reste câblé, même inactif (D-06) | — | |
+
 ## E — Alimentation
 
 | Code | Action | Attendu | Bloque la fusion de | OK / KO, date |
@@ -25,3 +47,9 @@ vu (et l'heure, pour retrouver les journaux).
 | Date | Version / branche | Partie | Résultat | Suite |
 |---|---|---|---|---|
 | 17 déc. 2026 | état trouvé | E1 | OK | E2 dans quelques jours (T08) |
+| 17 déc. 2026 | `fix/lcd-remise-en-service` (installé à la main) | A1, A2, A3 | OK (retour du propriétaire) | A4 à A10 |
+| 17 déc. 2026 | `fix/lcd-remise-en-service` `dd1905a` | A10 ; conformité Pi/dépôt (P1) : `sha256sum` des 7 fichiers installés identique à `rootfs/` ; `systemd-analyze verify lcd-watcher.service` sans erreur | OK | A4 à A9 |
+| 17 déc. 2026 | `feature/encodeur` `6c4fce6` | C1 | OK : A/B = GPIO23/24, bouton = GPIO25 | C2, puis T06 |
+| 17 déc. 2026 | `fix/lcd-remise-en-service` `872bb6a` | A4, A5, A6, A7 | OK (retour du propriétaire) | A8, A9 |
+| 17 déc. 2026 | `fix/lcd-remise-en-service` `2ec812d` | A8, A9 | partiel (retour du propriétaire) : splash `v1.4` 2025 (T04) ; décompte jusqu'à `-0:00` pendant le redémarrage de Raspotify (T12) | compléter A8 et A9 |
+| 17 déc. 2026 | `fix/lcd-remise-en-service` `b170745` | A8, A9 | OK (retour du propriétaire) | fusion dans `main`, avec accord |

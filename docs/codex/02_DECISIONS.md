@@ -3,7 +3,7 @@
 Format : contexte, décision, options étudiées, justification, conséquences,
 date, statut (proposé, accepté, remplacé, abandonné). Une décision acceptée
 ne se modifie pas en silence : elle est remplacée par une nouvelle décision
-qui cite la précédente. Prochain numéro : D-06.
+qui cite la précédente. Prochain numéro : D-09.
 
 ## D-01 — Raspotify comme seul lecteur
 
@@ -53,3 +53,54 @@ qui cite la précédente. Prochain numéro : D-06.
   tests) sont lancées par le propriétaire, par copier-coller.
 - Options étudiées : accès SSH direct de l'agent par clé.
 - Justification : pas de nouvel accès au Pi à créer ni à protéger.
+
+## D-06 — Encodeur rotatif non activé
+
+- Date : 17 décembre 2026 — Statut : accepté
+- Contexte : librespot n'a pas de commande locale (pas de MPRIS) ; piloter
+  volume et pause depuis l'encodeur demandait l'API Web de Spotify (jeton
+  sur le Pi) ou un volume local indépendant du téléphone.
+- Décision : l'encodeur n'est pas activé. Le volume et la pause se règlent au
+  téléphone (99 % de l'usage, selon le propriétaire). Le bouton reste en place
+  pour l'esthétique, ou sera retiré plus tard.
+- Options étudiées : A API Web de Spotify (recommandée si besoin un jour) ;
+  B mixeur matériel du DAC, sans pause ; C changer de récepteur (spotifyd).
+- Conséquences : T06 et T07 abandonnés ; le brochage relevé (GPIO23/24/25,
+  `00_CONTEXT.md` § 2) et `tools/pi/find-encoder-pins.sh` sont conservés pour
+  une reprise éventuelle ; tant que le module reste câblé, le contrôle C2
+  (pas de 5 V sur les GPIO, P6) reste recommandé.
+
+## D-07 — Écran de repos : message d'attente puis rétroéclairage éteint
+
+- Date : 17 décembre 2026 — Statut : remplacé par D-08 (avant toute mise en œuvre)
+- Contexte : quand la lecture passe sur un autre appareil, librespot envoie
+  `session_disconnected` puis `stopped` (relevé du 17 déc. 2026). Le hook
+  garde le dernier morceau et le watcher n'a pas d'écran « rien en cours » :
+  le dernier `Artiste - Titre` défile sans fin, temps figé. Au démarrage,
+  l'écran affiche `Vol:000 --:--` (T10).
+- Décision : à l'arrêt (`stopped`, `session_disconnected`) et au démarrage,
+  l'écran affiche un message d'attente, puis le rétroéclairage s'éteint après
+  N minutes ; il se rallume au prochain morceau. La pause garde l'affichage
+  du morceau (A5). Texte du message et valeur de N : à confirmer par le
+  propriétaire.
+- Options étudiées : A message d'attente seul ; C écran éteint tout de suite
+  (on ne voit plus que le boîtier est en marche).
+- Conséquences : hook et watcher modifiés sur une branche dédiée (T12) ;
+  rétroéclairage pilotable par le PCF8574 à vérifier sur le Pi.
+
+## D-08 — Écran de repos : nom de l'appareil seul, toujours allumé
+
+- Date : 17 décembre 2026 — Statut : accepté
+- Contexte : celui de D-07, qu'elle remplace.
+- Décision : à l'arrêt (`stopped`, `session_disconnected`) et au démarrage,
+  l'écran affiche seulement `SpotiPi - Salon` (ni volume, ni temps, ni
+  défilement) ; le rétroéclairage reste toujours allumé. Le morceau
+  réapparaît au prochain `playing` / `track_changed`. La pause garde
+  l'affichage du morceau (A5).
+- Options étudiées : D-07 (message, puis rétroéclairage éteint après N
+  minutes) ; message `En attente` en plus du nom.
+- Justification (propriétaire) : on voit bien qu'il est en attente puisque
+  rien ne bouge ; écran toujours allumé.
+- Conséquences : hook et watcher modifiés sur `fix/lcd-ecran-repos` (T12),
+  après la fusion de `fix/lcd-remise-en-service` ; pas de gestion du
+  rétroéclairage.
