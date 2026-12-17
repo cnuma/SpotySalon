@@ -61,3 +61,4 @@ vu (et l'heure, pour retrouver les journaux).
 | 17 déc. 2026 | `fix/lcd-remise-en-service` `b170745` | A8, A9 | OK (retour du propriétaire) | fusion dans `main`, avec accord |
 | 17 déc. 2026 | `fix/lcd-ecran-repos` `c0aa513` (installé à la main) | A16, A15, A12 | OK (retour du propriétaire) | A13, A14, A11 |
 | 17 déc. 2026 | `fix/lcd-ecran-repos` `8fe4c63` (installé à la main) | A13, A14, A11 | OK (retour du propriétaire) ; conformité Pi/dépôt (`sha256sum`) non encore rapportée | fusion dans `main`, avec accord |
+| 17 déc. 2026 | `main` `79a5557` (1.6.0) | conformité Pi/dépôt (P1) : `sha256sum` du hook v1.5 et du watcher v1.4 installés identique à `rootfs/` | OK | — |
