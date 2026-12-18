@@ -29,6 +29,14 @@ n'en recopie aucun. Un piège qui ne vaut plus est barré, avec sa date.
   aucun événement (`stopped` absent) ; `meta.env` reste en `STATE=playing`
   et le watcher décompte jusqu'à `-0:00` (T12).
 
+- **DJ de Spotify non pris en charge** (18 déc. 2026) : avec la playlist DJ
+  (`automix.mode: radio`), librespot 0.8.0 ne charge pas la suite
+  (`Invalid state { the provided context has no tracks }`, puis
+  `failed filling up next_track`) : la lecture s'arrête au changement de
+  morceau, librespot reste vivant ; il faut ramener la lecture sur le
+  téléphone puis la renvoyer. Aucun problème avec une playlist ordinaire
+  (propriétaire). Ce n'est pas une panne du boîtier (T22).
+
 ## Écran
 
 - **Utilisateur `pi` inexistant** (17 déc. 2026) : une unité copiée d'un

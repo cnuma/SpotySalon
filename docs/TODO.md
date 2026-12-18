@@ -6,7 +6,7 @@ Liste unique du reste à faire (G14).
   dépendances (décider avant de coder, le matériel avant le code). Un changement
   d'ordre se décide avec le propriétaire.
 - **Numéro :** la colonne « N° » identifie le sujet (`T01`, `T02`…). Il ne change
-  jamais et n'est jamais réattribué (prochain : `T22`). Les documents citent ce
+  jamais et n'est jamais réattribué (prochain : `T23`). Les documents citent ce
   numéro, jamais l'ordre.
 - **Tests :** ils sont dans `docs/CAHIER_DE_TESTS.md` (G13).
 - **Fini :** une ligne terminée passe dans l'historique, en bas, avec sa date.
@@ -24,6 +24,7 @@ Liste unique du reste à faire (G14).
 | 7 | T19 | 18 déc. 2026 | Lancer une « radio » Spotify (ou une liste de lecture) par un simple appui sur un bouton | T17 | — | Librespot n'a aucune commande locale (pas de MPRIS, `00_CONTEXT.md` § 3) : passer probablement par l'API web de Spotify (jeton, compte Premium), à étudier ; nouvelle surface réseau et secret à garder hors du dépôt (G9). |
 | 8 | T20 | 18 déc. 2026 | Écouter des radios en direct par leur flux internet (par exemple France Inter, France Culture), lancées par un bouton | T17 | — | Il faut un second lecteur sur le Pi : partage du DAC `hw:1,0` avec librespot à résoudre (P2), affichage de la station sur l'écran. |
 | 9 | T21 | 18 déc. 2026 | BP5 (JP1-2) : défaut de connectique connu du propriétaire ; LED (D10, J3-5) éteinte, ligne parasitée sans appui (`00_CONTEXT.md` § 2) | — | — | Pas bloquant (propriétaire) ; à réparer avant que le Pi lise les boutons (T17), sinon BP5 se déclencherait seul. |
+| 10 | T22 | 18 déc. 2026 | DJ de Spotify : la lecture s'arrête au changement de morceau avec librespot 0.8.0 (`09_PIEGES.md`) ; voir si une version plus récente de Raspotify / librespot le prend en charge | — | — | Gêne d'usage, contournable (playlist ordinaire) ; mise à jour de Raspotify protection ouverte, à décider avec le propriétaire |
 
 ## Historique
 
