@@ -36,6 +36,13 @@ n'en recopie aucun. Un piège qui ne vaut plus est barré, avec sa date.
   morceau, librespot reste vivant ; il faut ramener la lecture sur le
   téléphone puis la renvoyer. Aucun problème avec une playlist ordinaire
   (propriétaire). Ce n'est pas une panne du boîtier (T22).
+- **DAC occupé au démarrage d'une lecture : librespot s'arrête** (18 déc.
+  2026, T20) : DAC tenu par un autre programme (`aplay` de silence),
+  lecture lancée du téléphone : `snd_pcm_open` « Device or resource busy »,
+  `PlayerInternal poll: Invalid PlayerState`, librespot sort en erreur et
+  systemd relance Raspotify 12 s plus tard ; le téléphone perd l'appareil.
+  En pause, librespot libère bien le DAC (`hw_params` : `closed`). Tout
+  second lecteur passe donc par le mélangeur `dmix` (D-20).
 
 ## Écran
 

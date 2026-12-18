@@ -389,3 +389,35 @@ qui cite la précédente. Prochain numéro : D-20.
   sûre par renommage, puis vidage du cache avant le retour en lecture
   seule, qui libère la couche ; l'alternance de deux fichiers sans
   suppression n'est pas nécessaire.
+
+## D-20 — Radios : lecteur `mpg123`, DAC partagé par `dmix`, précisions de D-17
+
+- Date : 18 décembre 2026 — Statut : accepté pour le lecteur et les
+  précisions ; `dmix` en essai (adopté seulement si l'essai réussit)
+- Contexte : T20. Relevés du 18 déc. 2026 : librespot libère le DAC en
+  pause (`closed`), mais si le DAC est occupé quand une lecture Spotify
+  démarre, librespot s'arrête en erreur et systemd le relance 12 s plus
+  tard (`09_PIEGES.md`) ; aucun lecteur installé ; `mpv` : 95 paquets,
+  133 Mo et 6 bibliothèques mises à jour, `mpg123` : 9 paquets, 4 Mo ;
+  France Inter et France Culture existent en AAC 192 kbit/s et en MP3
+  128 kbit/s (`…-midfi.mp3`), 48 kHz, sans titre ICY (`icy-metaint`
+  absent).
+- Décision (propriétaire) :
+  - lecteur **`mpg123`** (MP3 seulement) ; la page de réglage refusera un
+    lien non MP3 ; les liens de BP2 et BP3 passent en `…-midfi.mp3` ; le
+    titre en cours est affiché quand le flux le fournit ;
+  - DAC partagé par le mélangeur ALSA **`dmix`** à 44,1 kHz (fréquence de
+    Spotify), pour librespot comme pour la radio : l'alternance simple est
+    exclue (P2). Essai d'abord, protection active (modification en RAM,
+    annulée au redémarrage) ;
+  - un appui sur le bouton de la station en cours **arrête** la radio ;
+  - Spotify **en pause** : un appui radio est **autorisé** ; la radio
+    s'arrête quand Spotify reprend.
+- Options étudiées : `mpv` (tous formats, mais lourd et mise à jour de
+  bibliothèques partagées) ; alternance simple sur `hw:1,0` sans
+  mélangeur (plante Raspotify) ; appui sur la station en cours sans effet ;
+  radio refusée tant que Spotify est en pause.
+- Conséquences : `mpg123` installé une fois, protection ouverte ;
+  `/etc/asound.conf` versionné et installé par une procédure à la main
+  (hors `deploy.ps1` : il coupe le son) ; la radio est convertie à
+  44,1 kHz par `mpg123`.
