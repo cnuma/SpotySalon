@@ -1,7 +1,7 @@
 // -----------------------------------------------------------------------------
 // Projet    : SpotySalon - programme de l'Arduino Nano (carte d'interface)
 // Fichier   : nano/spotysalon-nano/spotysalon-nano.ino
-// Version   : v1.6  (2026-12-18)
+// Version   : v1.7  (2026-12-18)
 // Signature : #cNumaProd
 // Journal   : v1.0 réécriture complète (T16, D-10) : Pi alimenté dès la mise
 //             sous tension, chenillard, attente du Pi, veille (LED M/A qui
@@ -30,6 +30,8 @@
 //             extinction une à une de M/A vers BP5, puis l'état demandé
 //             (veille : M/A respire) (propriétaire). Pause noire de 400 ms
 //             autour de la mise sous tension du Pi (appel de courant).
+//             v1.7 extinction de fin vers la gauche : de BP5 vers M/A, qui
+//             s'éteint en dernier puis respire (propriétaire).
 // Carte     : Arduino Nano, clone CH340, ATmega168 (Nano d'origine) ; IDE :
 //             « Arduino Nano », processeur « ATmega168 ». Compile aussi pour
 //             un ATmega328P (« ATmega328P (Old Bootloader) »).
@@ -335,7 +337,7 @@ void afficher() {
       chenillard(t);
       break;
     case FIN_ATTENTE: {
-      // montée à 100 %, plein, puis extinction une à une de M/A vers BP5
+      // montée à 100 %, plein, puis extinction une à une de BP5 vers M/A
       unsigned long debutVague = MONTEE_MS + PLEIN_MS;
       if (t >= debutVague + (NB_LED - 1) * VAGUE_PAS_MS + VAGUE_FONDU_MS) {
         toutesLeds(0);
@@ -349,7 +351,7 @@ void afficher() {
           uint8_t monte = (uint8_t)(255UL * t / MONTEE_MS);
           niveau = niveauLed[i] > monte ? niveauLed[i] : monte;
         } else {
-          unsigned long debutLed = debutVague + i * VAGUE_PAS_MS;
+          unsigned long debutLed = debutVague + (NB_LED - 1 - i) * VAGUE_PAS_MS;
           if (t < debutLed) niveau = 255;
           else if (t < debutLed + VAGUE_FONDU_MS) niveau = 255 - (uint8_t)(255UL * (t - debutLed) / VAGUE_FONDU_MS);
           else niveau = 0;
@@ -385,7 +387,7 @@ void setup() {
     niveauLed[i] = 0;
   }
   Serial.begin(115200);
-  Serial.println(F("SpotySalon nano v1.6 #cNumaProd"));
+  Serial.println(F("SpotySalon nano v1.7 #cNumaProd"));
   Serial.print(F("Redémarrage :"));
   afficherCause(cause);
   Serial.println();
