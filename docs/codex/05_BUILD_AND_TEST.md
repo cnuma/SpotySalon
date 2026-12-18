@@ -399,6 +399,26 @@ démarrage remonte la couche en lecture seule ; les réglages sont déjà
 Sur le PC : `python tools/test_reglages.py . <dossier temporaire vide>`
 (page sur 127.0.0.1, sauvegarde sur une fausse couche).
 
+## Contrôle de la configuration de Raspotify (D-22)
+
+`/etc/raspotify/conf` est hors déploiement : il se modifie à la main sur le
+Pi (y toucher redémarre librespot et coupe la musique), puis le fichier du
+dépôt est mis à jour pour le suivre. Contrôles en lecture seule, sans
+afficher d'identifiant :
+
+```bash
+# sur le Pi : réglages actifs dans /etc (surcouche en RAM) et sur la carte
+sudo grep -nE '^#?LIBRESPOT_(BITRATE|FORMAT|DEVICE|ENABLE_VOLUME_NORMALISATION)=' \
+  /etc/raspotify/conf /media/root-ro/etc/raspotify/conf
+# paramètres réellement chargés par librespot depuis le dernier démarrage
+journalctl -u raspotify -b --no-pager | grep -iE 'bitrate|format|normalis|device' | tail -n 20
+```
+
+Attendu (D-22) : `LIBRESPOT_BITRATE=320`, `LIBRESPOT_FORMAT=S32`,
+`#LIBRESPOT_ENABLE_VOLUME_NORMALISATION=` et `#LIBRESPOT_DEVICE=`, identiques
+dans les deux fichiers. Si `/media/root-ro` diffère de `/etc`, la
+modification est restée en RAM et disparaîtra au redémarrage.
+
 ## Tests sur le Pi
 
 ```bash

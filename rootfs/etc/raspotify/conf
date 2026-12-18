@@ -103,10 +103,10 @@ LIBRESPOT_DISABLE_CREDENTIAL_CACHE=
 
 # Enables volume normalisation for librespot.
 # Plays all tracks at approximately the same apparent volume.
-LIBRESPOT_ENABLE_VOLUME_NORMALISATION=
+#LIBRESPOT_ENABLE_VOLUME_NORMALISATION=
 
 # Output format: F64, F32, S32, S24, S24_3, S16. Defaults to S16.
-#LIBRESPOT_FORMAT=S16
+LIBRESPOT_FORMAT=S32
 
 # Initial volume in % from 0-100. Default for softvol: 50. For the alsa mixer:
 # the current volume.

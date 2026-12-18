@@ -166,6 +166,18 @@ réglage ».
 | W11 | Enregistrer pendant une lecture Spotify | Musique jamais coupée (P2) | `feature/page-web` (fusionnée) || OK 18 déc. 2026 (retour du propriétaire) : musique jamais coupée |
 | W12 | Remettre 15 min, Enregistrer ; `ps -o pid,%cpu,rss,etime,args -C python3` (G6) | `reglages-web` : charge quasi nulle au repos, quelques Mo | `feature/page-web` (fusionnée) || OK 18 déc. 2026 (retour du propriétaire) ; chiffres de charge non rapportés (G6, à relever) |
 
+## Q — Qualité audio Spotify (D-22)
+
+Configuration modifiée à la main sur le Pi (hors déploiement). Contrôles en
+lecture seule : `05_BUILD_AND_TEST.md`, « Contrôle de la configuration de
+Raspotify ».
+
+| Code | Action | Attendu | Bloque la fusion de | OK / KO, date |
+|---|---|---|---|---|
+| Q1 | `journalctl -u raspotify` depuis le dernier démarrage, puis la copie `/media/root-ro/etc/raspotify/conf` | Paramètres chargés : `BITRATE=320`, `FORMAT=S32`, pas de normalisation, pas de `LIBRESPOT_DEVICE` ; même chose dans la copie de la carte | `docs/audio-spotify` | OK 18 déc. 2026 (autre session) : librespot démarré à 22:49:03, après la modification |
+| Q2 | Spotify à 80–100 %, ampli plus bas pour retrouver le niveau habituel ; comparer au CD au même niveau d'écoute | Passages forts sans écrasement ; écart avec le CD jugé acceptable par le propriétaire | `docs/audio-spotify` (D-22 acceptée) | OK 18 déc. 2026 (retour du propriétaire) ; proportion des gains non relevée |
+| Q3 | `sudo reboot`, puis refaire Q1 | Mêmes paramètres chargés après le redémarrage | — | |
+
 ## Résultats
 
 | Date | Version / branche | Partie | Résultat | Suite |
@@ -223,3 +235,4 @@ réglage ».
 | 18 déc. 2026 | `feature/page-web` `0718fd8` (Pi en `f129605`) | W8 | OK (retour du propriétaire) : valeur invalide refusée par message, réglages inchangés | W5 téléphone, ampli par BP2, W9 à W12, `deploy.ps1 -Verifier` |
 | 18 déc. 2026 | `feature/page-web` `f84957d` (Pi en `f129605`) | W5, W9 à W12 | OK (retour du propriétaire) ; W12 : chiffres de `ps` non rapportés | ampli par BP2 hors du trajet infrarouge, `deploy.ps1 -Verifier`, puis fusion dans `main` en 1.14.0 |
 | 18 déc. 2026 | `feature/page-web` `6d6c7ed` (Pi en `f129605`) | conformité (P1) ; ampli par BP2 | `deploy.ps1 -Verifier` : 11 fichiers conformes, protection active ; ampli allumé par un réveil sur BP2 (retour du propriétaire) : l'échec précédent venait sans doute de l'infrarouge masqué ; W1 à W12 OK | fusion dans `main` en 1.14.0 ; chiffres G6 de `reglages-web` à relever |
+| 18 déc. 2026 | `docs/audio-spotify` `dc23b2f` (config modifiée à la main sur le Pi) | Q1, Q2 | Q1 OK (autre session) ; Q2 OK (retour du propriétaire) : D-22 acceptée | Q3 (après redémarrage) ; relevé de la config pour confirmer le dépôt |
