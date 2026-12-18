@@ -2,12 +2,13 @@
 # -----------------------------------------------------------------------------
 # Projet    : SpotySalon
 # Fichier   : tools/test_facade.py (lancé sur le PC, jamais installé)
-# Version   : v1.2  (2026-12-18)
+# Version   : v1.3  (2026-12-18)
 # Signature : #cNumaProd
 # Journal   : v1.0 logique de facade.py simulée (faux GPIO, faux meta.env) et
 #             CRC comparé à nano/README.md (T16, test F1)
 #             v1.1 veille après 15 min sans lecture (T24, D-14)
 #             v1.2 boutons BP2 à BP4 : réveil, surbrillance, fichier bouton (T17, D-18)
+#             v1.3 délai de veille lu dans le fichier de réglages (T18, D-19)
 # Usage     : python tools/test_facade.py . <dossier temporaire vide>
 # -----------------------------------------------------------------------------
 import sys, os, importlib.util, time
@@ -15,6 +16,8 @@ racine, tmp = sys.argv[1], sys.argv[2]
 os.makedirs(tmp + "/run", exist_ok=True); os.makedirs(tmp + "/rl", exist_ok=True)
 os.environ["FACADE_RUN_DIR"] = tmp + "/run"
 os.environ["FACADE_META"] = tmp + "/rl/meta.env"
+os.environ["FACADE_REGLAGES"] = tmp + "/reglages.json"
+os.environ.pop("FACADE_INACTIVITE_S", None)
 spec = importlib.util.spec_from_file_location("facade", racine + "/rootfs/usr/local/bin/facade.py")
 f = importlib.util.module_from_spec(spec); spec.loader.exec_module(f)
 ok = True
@@ -121,5 +124,28 @@ for _ in range(4): fa.passe()
 verif("BP2 et BP4 ensemble : deux appuis comptés, marche", fa.etat == "marche" and "APPUIS=6" in lire_bp())
 n = len(L.trames); fa.dernier_niveau = 0; fa.passe()
 verif("rappel périodique : niveau puis surbrillance", L.trames[n:n+2] == [(2,50),(3,fa.surbrillance)])
+# --- v1.3 : délai lu dans le fichier de réglages (T18, D-19) ---
+import json as _json
+def reglages(contenu):
+    open(tmp+"/reglages.json","w",encoding="utf-8").write(contenu)
+    t = time.time() + len(L.trames)        # date de fichier toujours différente
+    os.utime(tmp+"/reglages.json", (t, t))
+    fa.dernier_reglages = 0; fa.passe()
+verif("sans fichier : 15 min", fa.inactivite == 900)
+reglages(_json.dumps({"veille": 5}))
+verif("fichier veille 5 : délai 5 min, relu sans redémarrage", fa.inactivite == 300)
+open(tmp+"/rl/meta.env","w").write("STATE=paused\n"); fa.dernier_meta = 0; fa.passe()
+fa.derniere_activite = il_y_a(301); fa.passe()
+verif("pause depuis 5 min avec délai 5 min : veille", fa.etat == "veille")
+appui(2)
+reglages(_json.dumps({"veille": "jamais"}))
+verif("fichier « jamais » : pas de délai", fa.inactivite is None)
+fa.derniere_activite = il_y_a(10 * 3600); fa.passe()
+verif("« jamais » : reste en marche après 10 h sans lecture", fa.etat == "marche")
+for mauvais in ('{"veille": 3}', '{"veille": 121}', '{"veille": true}', '{"veille": "15"}', '[1]', 'pas du json'):
+    reglages('{"veille": 60}'); reglages(mauvais)
+    verif(f"fichier invalide {mauvais!r} : 15 min", fa.inactivite == 900)
+os.remove(tmp+"/reglages.json"); fa.dernier_reglages = 0; fa.passe()
+verif("fichier supprimé : 15 min", fa.inactivite == 900)
 print("RESULTAT", "OK" if ok else "KO")
 sys.exit(0 if ok else 1)

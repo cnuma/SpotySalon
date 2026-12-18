@@ -384,8 +384,8 @@ qui cite la précédente. Prochain numéro : D-20.
 - Options étudiées : port 8080 ; règle `sudo` permettant à la page de
   lancer la copie ; pas d'option « jamais ».
 - Conséquences : fichier de réglages `/etc/spotysalon/reglages.json`, jamais
-  écrasé par le déploiement ; `facade.py` le relit quand il change. Méthode
-  d'écriture sans suppression dans la couche réelle à fixer après l'essai
-  de vidage du cache (`09_PIEGES.md`) : renommage si le vidage libère la
-  couche, sinon deux fichiers écrits en alternance, sur place, avec numéro
-  et somme de contrôle.
+  écrasé par le déploiement ; `facade.py` le relit quand il change.
+  Méthode d'écriture (essai du 18 déc. 2026, `09_PIEGES.md`) : écriture
+  sûre par renommage, puis vidage du cache avant le retour en lecture
+  seule, qui libère la couche ; l'alternance de deux fichiers sans
+  suppression n'est pas nécessaire.

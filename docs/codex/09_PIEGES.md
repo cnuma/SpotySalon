@@ -80,9 +80,10 @@ n'en recopie aucun. Un piège qui ne vaut plus est barré, avec sa date.
   `/media/root-ro` un fichier déjà lu par `/` (la surcouche garde une
   référence à l'ancien fichier), `remount,ro` refuse (« mount point is
   busy ») et la couche reste en écriture. Même risque pour une écriture
-  atomique par renommage, qui supprime l'ancien fichier. Hypothèse à
-  vérifier : vider le cache des répertoires (`echo 2 >
-  /proc/sys/vm/drop_caches`) libère la référence ; sinon, redémarrer
+  atomique par renommage, qui supprime l'ancien fichier. Vérifié le même
+  jour : vider le cache des répertoires (`sync`, puis `echo 2 >
+  /proc/sys/vm/drop_caches`) libère la référence, et `remount,ro` passe ;
+  `reglages.py` le fait avant chaque refermeture. Sinon, redémarrer
   referme la couche.
 
 ## Fichiers et outils

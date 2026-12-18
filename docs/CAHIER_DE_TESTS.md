@@ -145,6 +145,27 @@ infrarouge en place (T23).
 | B8 | Réveil par BP2, puis rien pendant 15 min | Veille, ampli éteint, surbrillance effacée (D-14) | — (comme V6, logique vérifiée par B1) | |
 | B9 | Pendant une lecture : `ps -o pid,%cpu,rss,etime,args -p "$(systemctl show -p MainPID --value facade)"` (G6) | Charge proche de la v1.1 (6,6 % d'un cœur, 8,5 Mo) | `feature/boutons` (fusionnée) || OK 18 déc. 2026 : 7,9 % d'un cœur en moyenne sur 4 min 33 après le redémarrage, 8,5 Mo (v1.1 : 6,6 % sur 47 min) ; à relire sur une plus longue durée |
 
+## W — Page de réglage (T18, D-15, D-16, D-19)
+
+`reglages.py` v1.0, ses trois unités et `facade.py` v1.3 depuis
+`feature/page-web`. Commandes de contrôle : `05_BUILD_AND_TEST.md`, « Page de
+réglage ».
+
+| Code | Action | Attendu | Bloque la fusion de | OK / KO, date |
+|---|---|---|---|---|
+| W1 | Sur le PC : `python tools/test_reglages.py . <dossier temporaire>` | `RESULTAT OK` (39 contrôles : valeurs, page, origine, sauvegarde, carte restée ouverte) | `feature/page-web` | OK 18 déc. 2026 (PC) ; contre-épreuves : sans contrôle de l'origine, ou sans détection de la carte restée ouverte, la simulation échoue |
+| W2 | Sur le PC : `python tools/test_facade.py . <dossier temporaire>` | `RESULTAT OK` (46 contrôles, dont 12 pour le délai lu dans le fichier) | `feature/page-web` | OK 18 déc. 2026 (PC) |
+| W3 | Sur le PC : `deploy.ps1 -Simulation`, puis `install.sh install` dans une racine factice (`ROOT=…`, `SYSTEMCTL=echo`), deux fois | 11 fichiers installés ; `reglages-web` et `reglages-sauver.path` activés et redémarrés, pas `reglages-sauver.service` ; `/etc/spotysalon` non créé ; 2ᵉ passe : rien ne change | `feature/page-web` | OK 18 déc. 2026 (PC) |
+| W4 | Après le déploiement, sur le Pi : `systemctl status reglages-web reglages-sauver.path`, `ss -ltnp \| grep ':80 '` ; `journalctl -u facade -b -n 5` | Les deux actifs ; écoute sur le port 80 (IPv4 et IPv6) ; `facade` : `délai de veille : 15 min` | `feature/page-web` | |
+| W5 | `http://raspotify.local` depuis le PC, puis depuis le téléphone | Page « SpotySalon : réglages » : 15 min, trois boutons vides, volume 50 | `feature/page-web` | |
+| W6 | Régler 5 min et une station sur BP2 (par exemple France Inter), Enregistrer | « Enregistrement en cours », puis message vert « enregistré sur la carte (veille : 5 min) » ; `findmnt -n -o OPTIONS /media/root-ro` : `ro,relatime` ; journal de `facade` : `délai de veille : 5 min` | `feature/page-web` | |
+| W7 | Après W6 : `sudo reboot`, puis rouvrir la page | Valeurs de W6 conservées ; `facade` au démarrage : `délai de veille : 5 min` | `feature/page-web` | |
+| W8 | Saisir 3 min, ou un lien `ftp://…`, ou un nom sans lien, Enregistrer | Refusé, message en rouge, valeurs précédentes conservées (rien d'écrit) | `feature/page-web` | |
+| W9 | Délai 5 min : lecture puis pause, attendre 5 min | Veille, ampli éteint (D-14 avec le délai réglé) | `feature/page-web` | |
+| W10 | Cocher « Jamais », Enregistrer ; pause plus de 5 min | `facade` : `délai de veille : jamais` ; reste en marche | `feature/page-web` | |
+| W11 | Enregistrer pendant une lecture Spotify | Musique jamais coupée (P2) | `feature/page-web` | |
+| W12 | Remettre 15 min, Enregistrer ; `ps -o pid,%cpu,rss,etime,args -C python3` (G6) | `reglages-web` : charge quasi nulle au repos, quelques Mo | `feature/page-web` | |
+
 ## Résultats
 
 | Date | Version / branche | Partie | Résultat | Suite |

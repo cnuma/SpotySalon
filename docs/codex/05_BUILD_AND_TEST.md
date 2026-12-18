@@ -362,6 +362,43 @@ sudo rm /run/systemd/system/facade.service.d/test.conf
 sudo systemctl daemon-reload && sudo systemctl restart facade
 ```
 
+## Page de réglage (T18, D-15, D-16, D-19)
+
+Installée par `deploy.ps1` (v1.2), protection ouverte comme pour tout
+déploiement : `reglages.py`, `reglages-web.service`,
+`reglages-sauver.service`, `reglages-sauver.path`. `deploy-install.sh`
+v1.3 active `reglages-web` et `reglages-sauver.path` et les redémarre s'ils
+ont changé ; `reglages-sauver.service` n'est lancé que par le `.path`.
+`/etc/spotysalon/reglages.json` n'est jamais déployé : sans lui, 15 min et
+stations vides.
+
+```bash
+# sur le Pi : état de la page et du dernier enregistrement
+systemctl status reglages-web reglages-sauver.path --no-pager -n 5
+ss -ltnp | grep ':80 '
+journalctl -u reglages-web -u reglages-sauver -b --no-pager -n 30
+cat /run/reglages-sauver/resultat
+cat /etc/spotysalon/reglages.json
+findmnt -n -o OPTIONS /media/root-ro     # attendu : ro,relatime
+```
+
+Enregistrement, protection active : demande déposée en RAM par la page
+(`/run/reglages-web/demande.json`), puis `reglages-sauver` (root) la
+revérifie, remonte `/media/root-ro` en écriture, écrit
+`/etc/spotysalon/reglages.json` (temporaire, `fsync`, renommage), vide le
+cache (`echo 2 > /proc/sys/vm/drop_caches`, sinon la couche refuse de
+repasser en lecture seule : `09_PIEGES.md`), la remonte en lecture seule
+et vérifie, puis écrit la même copie sous `/`. Protection inactive : copie
+sous `/` seulement.
+
+Si la page annonce « la carte est restée ouverte en écriture » :
+`findmnt -n -o OPTIONS /media/root-ro` ; si `rw`, `sudo reboot` (le
+démarrage remonte la couche en lecture seule ; les réglages sont déjà
+écrits).
+
+Sur le PC : `python tools/test_reglages.py . <dossier temporaire vide>`
+(page sur 127.0.0.1, sauvegarde sur une fausse couche).
+
 ## Tests sur le Pi
 
 ```bash
