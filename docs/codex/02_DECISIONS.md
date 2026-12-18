@@ -258,8 +258,14 @@ qui cite la précédente. Prochain numéro : D-18 (D-14 est sur
   (D-14) ; pour chaque bouton radio, le nom de la station et l'adresse de
   son flux (par exemple les liens de fluxradios.com) ; le volume de la radio
   (D-17). **Sans mot de passe** pour commencer : « on verra à l'usage ».
+  Accès par le nom local `raspotify.local` (mDNS, déjà publié par le Pi :
+  répond depuis le PC le 18 déc. 2026), jamais depuis l'extérieur de la
+  maison.
 - Options étudiées : page protégée par un mot de passe ; aucun service web
-  (fichier de réglages modifié par SSH).
+  (fichier de réglages modifié par SSH) ; adresse DDNS (écartée : il
+  faudrait ouvrir un port de la box, la page sans mot de passe et SSH
+  seraient exposés à internet ; un accès à distance passerait plutôt par un
+  réseau privé, VPN, sujet non ouvert).
 - Conséquences : nouvelle surface réseau, inscrite dans
   `08_RISKS_AND_DEBT.md` avant la fusion de T18 ; `facade.py` lit le délai
   dans le fichier de réglages, avec 15 min par défaut si le fichier manque
