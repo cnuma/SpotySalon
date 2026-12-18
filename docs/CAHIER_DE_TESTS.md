@@ -136,14 +136,14 @@ infrarouge en place (T23).
 | Code | Action | Attendu | Bloque la fusion de | OK / KO, date |
 |---|---|---|---|---|
 | B1 | Sur le PC : `python tools/test_facade.py . <dossier temporaire>` | `RESULTAT OK` (34 contrôles, dont 11 pour les boutons) | `feature/boutons` | OK 18 déc. 2026 (PC) ; contre-épreuve : sans remise à zéro du délai par un appui, le contrôle correspondant échoue |
-| B2 | Boîtier en veille : appui sur BP2 | Marche : écran, ampli allumé sur VID3, LED de BP2 en surbrillance ; journal `bouton BP2` puis `marche (bouton BP2)` ; fichier `BOUTON=2` | `feature/boutons` | |
-| B3 | En marche : appui sur BP3, puis sur BP4 | La surbrillance passe sur BP3 puis sur BP4 ; pas de nouveau réveil, ampli inchangé ; `APPUIS` augmente de 1 à chaque appui | `feature/boutons` | |
-| B4 | Appui maintenu 5 s sur BP2 | Un seul appui compté (`APPUIS` + 1) | `feature/boutons` | |
-| B5 | Retour en veille par M/A, puis réveil par M/A | En veille : LED de veille seule ; au réveil : aucun bouton en surbrillance | `feature/boutons` | |
-| B6 | Lecture Spotify en cours : appui sur BP3 | Musique jamais coupée ni interrompue, surbrillance sur BP3 (le refus des radios viendra avec T20) | `feature/boutons` | |
-| B7 | Appui sur BP1, puis sur BP5 | Aucun effet côté Pi (pas de ligne `bouton` au journal) ; LED inchangées | `feature/boutons` | |
+| B2 | Boîtier en veille : appui sur BP2 | Marche : écran, ampli allumé sur VID3, LED de BP2 en surbrillance ; journal `bouton BP2` puis `marche (bouton BP2)` ; fichier `BOUTON=2` | `feature/boutons` || OK 18 déc. 2026 (retour du propriétaire) |
+| B3 | En marche : appui sur BP3, puis sur BP4 | La surbrillance passe sur BP3 puis sur BP4 ; pas de nouveau réveil, ampli inchangé ; `APPUIS` augmente de 1 à chaque appui | `feature/boutons` || OK 18 déc. 2026 (retour du propriétaire) |
+| B4 | Appui maintenu 5 s sur BP2 | Un seul appui compté (`APPUIS` + 1) | `feature/boutons` || OK 18 déc. 2026 (retour du propriétaire) |
+| B5 | Retour en veille par M/A, puis réveil par M/A | En veille : LED de veille seule ; au réveil : aucun bouton en surbrillance | `feature/boutons` || OK 18 déc. 2026 (retour du propriétaire) |
+| B6 | Lecture Spotify en cours : appui sur BP3 | Musique jamais coupée ni interrompue, surbrillance sur BP3 (le refus des radios viendra avec T20) | `feature/boutons` || OK 18 déc. 2026 (retour du propriétaire) |
+| B7 | Appui sur BP1, puis sur BP5 | Aucun effet côté Pi (pas de ligne `bouton` au journal) ; LED inchangées | `feature/boutons` || OK 18 déc. 2026 (retour du propriétaire) |
 | B8 | Réveil par BP2, puis rien pendant 15 min | Veille, ampli éteint, surbrillance effacée (D-14) | — (comme V6, logique vérifiée par B1) | |
-| B9 | Pendant une lecture : `ps -o pid,%cpu,rss,etime,args -p "$(systemctl show -p MainPID --value facade)"` (G6) | Charge proche de la v1.1 (6,6 % d'un cœur, 8,5 Mo) | `feature/boutons` | |
+| B9 | Pendant une lecture : `ps -o pid,%cpu,rss,etime,args -p "$(systemctl show -p MainPID --value facade)"` (G6) | Charge proche de la v1.1 (6,6 % d'un cœur, 8,5 Mo) | `feature/boutons` || OK 18 déc. 2026 : 7,9 % d'un cœur en moyenne sur 4 min 33 après le redémarrage, 8,5 Mo (v1.1 : 6,6 % sur 47 min) ; à relire sur une plus longue durée |
 
 ## Résultats
 
@@ -193,3 +193,4 @@ infrarouge en place (T23).
 | 18 déc. 2026 | `feature/veille-auto` `3f3e378` (Pi en `7d22854`) | V5 | OK (retour du propriétaire) : ampli rallumé sur VID3 après une veille automatique ; V1, V3 à V6 OK (V6 sur PC), V2 facultatif | fusion dans `main` en 1.12.0 ; redéploiement (`/etc/cnuma-release`) groupé avec le prochain déploiement de code |
 | 18 déc. 2026 | `main` `92b9a6e` (Pi en `7d22854`) | lecture de BP2 à BP4 par le Pi (avant T17) | OK : SPI désactivé ; GPIO9, 10, 22 à `lo` au repos ; BP2 → GPIO9, BP3 → GPIO10, BP4 → GPIO22, chacun seul (`00_CONTEXT.md` § 2) | T17 sur `feature/boutons` |
 | 18 déc. 2026 | `feature/boutons` `e25b832` | déploiement de `facade.py` v1.2 ; conformité (P1) | OK : protection ouverte, seul `facade.py` installé (sauvegarde `/var/backups/spotysalon/20261218-171114`), `facade` redémarré, `/etc/cnuma-release` `v1.12.0 e25b832` ; après fermeture : `/` en `overlay`, `deploy.ps1 -Verifier` : 7 fichiers conformes | journal de `facade` après redémarrage, `findmnt /media/root-ro` (T18), B2 à B7, B9 |
+| 18 déc. 2026 | `feature/boutons` `55c3f1d` (Pi en `e25b832`) | B2 à B7, B9 | B2 à B7 OK (retour du propriétaire) ; B9 : `facade.py` v1.2 (PID 507) 7,9 %, 8,5 Mo sur 4 min 33 | journal de `facade` au démarrage et `findmnt /media/root-ro` non rapportés (le second pour T18) ; fusion dans `main` en 1.13.0, avec accord |
