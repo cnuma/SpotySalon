@@ -2,11 +2,12 @@
 # -----------------------------------------------------------------------------
 # Projet    : SpotySalon
 # Fichier   : tools/test_facade.py (lancé sur le PC, jamais installé)
-# Version   : v1.1  (2026-12-18)
+# Version   : v1.2  (2026-12-18)
 # Signature : #cNumaProd
 # Journal   : v1.0 logique de facade.py simulée (faux GPIO, faux meta.env) et
 #             CRC comparé à nano/README.md (T16, test F1)
 #             v1.1 veille après 15 min sans lecture (T24, D-14)
+#             v1.2 boutons BP2 à BP4 : réveil, surbrillance, fichier bouton (T17, D-18)
 # Usage     : python tools/test_facade.py . <dossier temporaire vide>
 # -----------------------------------------------------------------------------
 import sys, os, importlib.util, time
@@ -23,14 +24,15 @@ verif("CRC ETAT 1 = 0x12 (README)", f.crc8((1,1)) == 0x12)
 verif("CRC ETAT 0 = 0x15 (README)", f.crc8((1,0)) == 0x15)
 bits = f.trame_bits(1,1); verif("trame 24 bits 01 01 12", int("".join(map(str,bits)),2) == 0x010112)
 class Faux:
-    def __init__(s): s.appui=False; s.trames=[]
+    def __init__(s): s.appui=False; s.trames=[]; s.bp={2:False,3:False,4:False}
     def ma_appuye(s): return s.appui
+    def boutons_appuyes(s): return dict(s.bp)
     def envoyer(s,c,v): s.trames.append((c,v))
 open(tmp+"/rl/meta.env","w").write("STATE=stopped\n")
 L = Faux(); fa = f.Facade(L)
 lire = lambda: open(tmp+"/run/etat").read()
 verif("démarrage en veille", "ETAT=veille" in lire())
-fa.passe(); verif("niveau puis état envoyés", L.trames[:2] == [(2,50),(1,0)])
+fa.passe(); verif("niveau, surbrillance (aucune) puis état envoyés", L.trames[:3] == [(2,50),(3,255),(1,0)])
 L.appui=True
 for _ in range(2): fa.passe()
 verif("rebond de 2 passes ignoré", fa.etat == "veille")
@@ -86,5 +88,38 @@ fa.derniere_activite = il_y_a(f.INACTIVITE_S + 1); fa.passe()
 verif("M/A sans lecture depuis 15 min : veille", fa.etat == "veille")
 fa.passe()
 verif("en veille : rien ne change", fa.etat == "veille")
+# --- v1.2 : boutons BP2 à BP4 (T17, D-18) ---
+verif("boutons lus : BP2 GPIO9, BP3 GPIO10, BP4 GPIO22", f.BOUTONS == {2:9, 3:10, 4:22})
+lire_bp = lambda: open(tmp+"/run/bouton").read()
+def appui(n, passes=4):
+    L.bp[n]=True
+    for _ in range(passes): fa.passe()
+    L.bp[n]=False
+    for _ in range(4): fa.passe()
+L.bp[2]=True
+for _ in range(2): fa.passe()
+L.bp[2]=False
+for _ in range(4): fa.passe()
+verif("rebond de 2 passes sur BP2 ignoré", fa.etat == "veille" and not os.path.exists(tmp+"/run/bouton"))
+r = fa.reveils; n = len(L.trames); appui(2)
+verif("BP2 en veille -> marche (réveil, donc ampli)", fa.etat == "marche" and fa.reveils == r+1 and "ETAT=marche" in lire())
+verif("BP2 : surbrillance 2 puis ETAT 1", L.trames[n:n+2] == [(3,2),(1,1)])
+verif("BP2 : fichier bouton BOUTON=2 APPUIS=1", "BOUTON=2" in lire_bp() and "APPUIS=1" in lire_bp())
+n = len(L.trames); appui(3)
+verif("BP3 en marche : surbrillance 3, pas de nouveau réveil", L.trames[n:] == [(3,3)] and fa.reveils == r+1)
+verif("BP3 : fichier bouton BOUTON=3 APPUIS=2", "BOUTON=3" in lire_bp() and "APPUIS=2" in lire_bp())
+n = len(L.trames); appui(4, passes=200)
+verif("BP4 maintenu longtemps : un seul appui", L.trames[n:] == [(3,4)] and "APPUIS=3" in lire_bp())
+fa.derniere_activite = il_y_a(f.INACTIVITE_S - 60); appui(4)
+verif("appui en marche : le délai de veille repart", fa.etat == "marche" and time.monotonic() - fa.derniere_activite < 5)
+fa.derniere_activite = il_y_a(f.INACTIVITE_S + 1); n = len(L.trames); fa.passe()
+verif("veille automatique : surbrillance effacée puis ETAT 0", fa.etat == "veille" and L.trames[n:] == [(3,255),(1,0)] and fa.surbrillance == 255)
+L.bp[2]=True; L.bp[4]=True
+for _ in range(4): fa.passe()
+L.bp[2]=False; L.bp[4]=False
+for _ in range(4): fa.passe()
+verif("BP2 et BP4 ensemble : deux appuis comptés, marche", fa.etat == "marche" and "APPUIS=6" in lire_bp())
+n = len(L.trames); fa.dernier_niveau = 0; fa.passe()
+verif("rappel périodique : niveau puis surbrillance", L.trames[n:n+2] == [(2,50),(3,fa.surbrillance)])
 print("RESULTAT", "OK" if ok else "KO")
 sys.exit(0 if ok else 1)

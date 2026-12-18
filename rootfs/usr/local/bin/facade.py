@@ -2,7 +2,7 @@
 # -----------------------------------------------------------------------------
 # Project   : SpotySalon - face avant : veille / marche, liaison Pi -> Nano
 # File      : /usr/local/bin/facade.py
-# Version   : v1.1  (2026-12-18)
+# Version   : v1.2  (2026-12-18)
 # Signature : #cNumaProd
 # Changelog : v1.0 état veille / marche tenu par le Pi (D-10, D-12) : bouton
 #                  M/A (GPIO17), passage en marche quand une lecture démarre,
@@ -11,9 +11,12 @@
 #           v1.1 retour en veille après 15 min sans lecture (T24, D-14) :
 #                pause, arrêt ou librespot absent ; le Nano éteint alors
 #                l'ampli (D-13)
+#           v1.2 boutons BP2, BP3, BP4 (GPIO9, 10, 22 ; T17, D-18) : un appui
+#                réveille le boîtier (donc l'ampli), met la LED du bouton
+#                en surbrillance et s'inscrit dans /run/spotysalon/bouton
 # -----------------------------------------------------------------------------
-# Seul propriétaire de GPIO17 et GPIO11 (G2). Python du système : il faut
-# python3-libgpiod (API v1), absent de /opt/lcd-venv. Ne touche jamais à
+# Seul propriétaire de GPIO17, GPIO11, GPIO9, GPIO10 et GPIO22 (G2). Python du
+# système : il faut python3-libgpiod (API v1), absent de /opt/lcd-venv. Ne touche jamais à
 # raspotify.service (P2) ; une panne de ce service laisse la musique jouer.
 
 import os, sys, time
@@ -27,8 +30,13 @@ except ImportError:                      # simulation sur le PC
 CHIP        = "gpiochip0"
 GPIO_MA     = 17          # JP1-1, bouton M/A (pont 10 k / 20 k : appui = 1)
 GPIO_LIEN   = 11          # JP1-6, ligne de BP1 vers l'entrée A7 du Nano
+# Boutons radio (D-17, D-18) : numéro du bouton = index de sa LED sur le Nano.
+# BP1 (GPIO11) porte la liaison, BP5 (GPIO27) est en défaut (T21) : non lus.
+BOUTONS     = {2: 9, 3: 10, 4: 22}   # BPn -> GPIO (pont 10 k / 20 k : appui = 1)
+SANS_SURBRILLANCE = 255
 RUN_DIR     = os.environ.get("FACADE_RUN_DIR", "/run/spotysalon")
 ETAT_FILE   = f"{RUN_DIR}/etat"
+BOUTON_FILE = f"{RUN_DIR}/bouton"
 META_FILE   = os.environ.get("FACADE_META", "/run/librespot/meta.env")
 
 PAS_S          = 0.02     # boucle principale (G1 : sommeil entre les passes)
@@ -66,7 +74,7 @@ def attendre_jusqu_a(t):
 
 
 class Lignes:
-    """GPIO17 en entrée ; GPIO11 en entrée au repos, en sortie pour une trame."""
+    """GPIO17 et boutons en entrée ; GPIO11 en entrée au repos, en sortie pour une trame."""
 
     def __init__(self):
         self.chip = gpiod.Chip(CHIP)
@@ -74,9 +82,17 @@ class Lignes:
         self.ma.request(consumer="facade", type=gpiod.LINE_REQ_DIR_IN)
         self.lien = self.chip.get_line(GPIO_LIEN)
         self.lien.request(consumer="facade", type=gpiod.LINE_REQ_DIR_IN)
+        self.boutons = {}
+        for n, gpio in BOUTONS.items():
+            ligne = self.chip.get_line(gpio)
+            ligne.request(consumer="facade", type=gpiod.LINE_REQ_DIR_IN)
+            self.boutons[n] = ligne
 
     def ma_appuye(self):
         return self.ma.get_value() == 1
+
+    def boutons_appuyes(self):
+        return {n: ligne.get_value() == 1 for n, ligne in self.boutons.items()}
 
     def envoyer(self, cmd, val):
         bits = trame_bits(cmd, val)
@@ -134,6 +150,34 @@ def ecrire_etat(etat, reveils):
     os.replace(tmp, ETAT_FILE)
 
 
+def ecrire_bouton(n, appuis):
+    """Dernier appui, pour le lecteur de radios (T20) ; écriture atomique (P3)."""
+    os.makedirs(RUN_DIR, exist_ok=True)
+    tmp = f"{BOUTON_FILE}.tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        f.write(f"BOUTON={n}\nAPPUIS={appuis}\nUPDATED_TS={int(time.time())}\n")
+    os.replace(tmp, BOUTON_FILE)
+
+
+class Antirebond:
+    """Vrai une seule fois par appui validé (ANTIREBOND passes stables)."""
+
+    def __init__(self):
+        self.stable = 0
+        self.appui_en_cours = False
+
+    def appui_valide(self, appuye):
+        if appuye == self.appui_en_cours:
+            self.stable = 0
+            return False
+        self.stable += 1
+        if self.stable < ANTIREBOND:
+            return False
+        self.appui_en_cours = appuye
+        self.stable = 0
+        return appuye
+
+
 class Facade:
     def __init__(self, lignes):
         self.lignes = lignes
@@ -146,6 +190,9 @@ class Facade:
         self.dernier_vivant = 0.0
         self.dernier_niveau = 0.0
         self.derniere_activite = time.monotonic()  # lecture en cours ou passage en marche
+        self.boutons = {n: Antirebond() for n in BOUTONS}
+        self.appuis = 0
+        self.surbrillance = SANS_SURBRILLANCE
         ecrire_etat(self.etat, self.reveils)
 
     def changer(self, etat, cause):
@@ -157,7 +204,23 @@ class Facade:
             self.derniere_activite = time.monotonic()
         ecrire_etat(self.etat, self.reveils)
         print(f"{etat} ({cause})", flush=True)
+        if etat == "veille":
+            self.surbrillance = SANS_SURBRILLANCE   # rien de mis en avant au réveil suivant
+            self.envoyer_surbrillance()
         self.envoyer_etat()
+
+    def envoyer_surbrillance(self):
+        self.lignes.envoyer(CMD_SURBRILLANCE, self.surbrillance)
+
+    def bouton(self, n):
+        """Appui validé sur BPn : réveil (D-18), surbrillance, trace pour T20."""
+        self.appuis += 1
+        ecrire_bouton(n, self.appuis)
+        print(f"bouton BP{n}", flush=True)
+        self.surbrillance = n
+        self.envoyer_surbrillance()
+        self.derniere_activite = time.monotonic()  # D-14 : le délai repart
+        self.changer("marche", f"bouton BP{n}")
 
     def envoyer_etat(self):
         self.lignes.envoyer(CMD_ETAT, 1 if self.etat == "marche" else 0)
@@ -178,6 +241,11 @@ class Facade:
         else:
             self.stable = 0
 
+        # Boutons radio : chacun son antirebond, un appui maintenu compte une fois
+        for n, appuye in self.lignes.boutons_appuyes().items():
+            if self.boutons[n].appui_valide(appuye):
+                self.bouton(n)
+
         # Lecture lancée depuis le téléphone : passage en marche (D-10)
         if maintenant - self.dernier_meta >= META_PERIODE_S:
             self.dernier_meta = maintenant
@@ -193,10 +261,12 @@ class Facade:
                 and maintenant - self.derniere_activite >= INACTIVITE_S):
             self.changer("veille", f"{INACTIVITE_S / 60:g} min sans lecture")
 
-        # Nano : niveau des LED de temps en temps, état toutes les 2 s
+        # Nano : niveau et surbrillance de temps en temps (perdus si le Nano
+        # redémarre), état toutes les 2 s
         if maintenant - self.dernier_niveau >= NIVEAU_PERIODE_S:
             self.dernier_niveau = maintenant
             self.lignes.envoyer(CMD_NIVEAU, NIVEAU_MARCHE)
+            self.envoyer_surbrillance()
         if maintenant - self.dernier_vivant >= VIVANT_S:
             self.envoyer_etat()
 
