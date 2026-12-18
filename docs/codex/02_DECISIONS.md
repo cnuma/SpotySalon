@@ -219,3 +219,28 @@ qui cite la précédente. Prochain numéro : D-13.
   `ETAT=veille` dans `/run/spotysalon/etat` ; `lcd-watcher` v1.5 éteint
   l'écran en veille et affiche le splash au premier réveil (repère
   `/run/spotysalon/splash_vu`, en RAM).
+
+## D-13 — Ampli allumé et éteint par infrarouge, depuis le Nano
+
+- Date : 18 décembre 2026 — Statut : accepté
+- Contexte : le boîtier est relié à un ampli Harman Kardon ancien, à
+  télécommande infrarouge ; il faut l'allumer et le mettre sur l'entrée du
+  DAC quand on lance une lecture. Codes du propriétaire : constructeur
+  `8070`, mise en marche `C03F`, entrée VID3 `CE31`, arrêt `C03F` puis
+  `9F60`.
+- Décision (propriétaire) : une LED infrarouge sur **D4 du Nano**. À chaque
+  passage en marche (lecture lancée du téléphone ou M/A), mise en marche
+  puis VID3 ; au retour en veille par M/A, arrêt de l'ampli.
+- Raisons du Nano plutôt que le Pi : le Nano reçoit déjà l'état veille /
+  marche (D-10) ; porteuse à 38 kHz régulière (pas de système
+  d'exploitation) ; aucun changement sur le Pi (ni `config.txt`, ni paquet,
+  ni protection à ouvrir) ; seul propriétaire de la LED (G2). Sur le Pi, il
+  fallait GPIO18, la superposition `pwm-ir-tx`, `ir-ctl` et un fil de plus
+  par la nappe.
+- Conséquences : le Nano n'envoie un code que si le dernier ordre change
+  (rien au démarrage en veille) ; un redémarrage du Pi ou de `facade` en
+  marche éteint l'ampli (retour en veille, D-12) ; un ampli éteint à sa
+  télécommande n'est pas rallumé par une nouvelle lecture tant que le
+  boîtier reste en marche (`nano/README.md`). `C03F` est supposé être une
+  mise en marche, pas une bascule (la procédure d'arrêt du propriétaire
+  commence par lui) : test I5.

@@ -95,6 +95,24 @@ vu (et l'heure, pour retrouver les journaux).
 | F13 | Nano v1.9, câble USB débranché : couper le secteur 10 s, remettre | Chenillard (un aller-retour), bref noir, Pi qui démarre, pendant tout le démarrage du Pi, M/A qui respire sans à-coup et vague douce sur BP1 à BP5 ; puis toutes les LED à 100 %, extinction une à une de BP5 vers M/A (vers la gauche), puis M/A qui respire ; un seul démarrage du Pi | `feature/nano-veille` | OK 18 déc. 2026 (retour du propriétaire) |
 | F14 | Nano v1.9 : `sudo systemctl stop facade`, attendre 10 s, `sudo systemctl start facade` | Après 7 s environ, M/A qui respire et vague douce sur BP1 à BP5 ; au redémarrage de `facade`, fin propre (toutes à 100 %, extinction vers la gauche), puis l'état (veille : M/A respire ; marche : LED à niveau réduit) ; musique jamais coupée | `feature/nano-veille` | OK 18 déc. 2026 (retour du propriétaire) |
 
+## I — Ampli par infrarouge (T23, D-13)
+
+Nano v1.10 téléversé (`05_BUILD_AND_TEST.md`, câble USB débranché ensuite),
+LED montée sur D4 et tournée vers la fenêtre infrarouge de l'ampli. Le Pi
+n'est pas modifié.
+
+| Code | Action | Attendu | Bloque la fusion de | OK / KO, date |
+|---|---|---|---|---|
+| I1 | Sur le PC : compilation pour l'ATmega168 (`05_BUILD_AND_TEST.md`) | Sans erreur ; 7 694 octets de programme, 344 de mémoire vive | `feature/ir-ampli` | OK 18 déc. 2026 (PC) |
+| I2 | Boîtier en marche : regarder la LED avec la caméra d'un téléphone (souvent la caméra avant ; celle de l'iPhone arrière filtre l'infrarouge) et appuyer sur M/A | La LED clignote brièvement (violet à l'écran) | `feature/ir-ampli` | |
+| I3 | Ampli éteint, boîtier en veille : lancer une lecture sur `SpotiPi - Salon` | L'ampli s'allume, passe sur VID3 dans les 6 s, musique entendue ; noter le délai | `feature/ir-ampli` | |
+| I4 | Ampli éteint, boîtier en veille : appui sur M/A | Comme I3 (ampli allumé sur VID3) | `feature/ir-ampli` | |
+| I5 | Ampli allumé sur une autre entrée, boîtier en veille : lancer une lecture | L'ampli **reste allumé** (`C03F` n'est pas une bascule) et passe sur VID3 | `feature/ir-ampli` | |
+| I6 | Boîtier en marche, ampli allumé : appui sur M/A | Boîtier en veille, l'ampli s'éteint | `feature/ir-ampli` | |
+| I7 | Ampli allumé : couper le secteur du boîtier 10 s, remettre | Démarrage normal (F13), boîtier en veille, **aucun code envoyé** : l'ampli reste allumé | `feature/ir-ampli` | |
+| I8 | En marche : pause, reprise, changement de morceau, avance rapide | Aucun code envoyé, ampli inchangé, musique jamais coupée (P2) | `feature/ir-ampli` | |
+| I9 | En marche, ampli allumé : `sudo systemctl restart facade` | Boîtier en veille (D-12), l'ampli s'éteint (conséquence de D-13) ; musique non coupée par le Pi | `feature/ir-ampli` | |
+
 ## Résultats
 
 | Date | Version / branche | Partie | Résultat | Suite |

@@ -97,6 +97,13 @@ n'en recopie aucun. Un piège qui ne vaut plus est barré, avec sa date.
   328). Le programme v1.2 alimente le Pi à la fin du chenillard, environ 3 s
   après la mise sous tension : démarrage seul confirmé (F2). Pour un test de
   mise sous tension, débrancher l'USB : branché, le PC garde le Nano alimenté.
+- **IRremote émet sur D3, prise par la LED de BP1** (18 déc. 2026) : sur
+  l'ATmega168/328, la bibliothèque produit la porteuse par le Timer2 sur D3,
+  qui cadence aussi la LED de M/A (D11). Le programme v1.10 produit la
+  porteuse lui-même sur D4, par une boucle de durée fixe : sa durée dépend du
+  code machine produit par le compilateur (28 cycles de boucle relevés au
+  désassemblage, qui faisaient 36,4 kHz au lieu de 38 avant correction) ;
+  la recompter après un changement d'avr-gcc (`05_BUILD_AND_TEST.md`).
 - **Ouvrir le port série redémarre le Nano** (DTR), donc coupe le Pi (R9) :
   le moniteur de l'IDE le fait ; `System.IO.Ports.SerialPort` avec
   `DtrEnable` à faux, non.

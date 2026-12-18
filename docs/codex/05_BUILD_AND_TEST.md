@@ -318,7 +318,19 @@ $cli = "$env:LOCALAPPDATA\Programs\Arduino IDE\resources\app\lib\backend\resourc
 ```
 
 Sur l'ATmega168, v1.5 occupe 5 422 octets sur 14 336 et 273 octets de
-mémoire vive sur 1 024 (compilation du 18 déc. 2026).
+mémoire vive sur 1 024 ; v1.10 (infrarouge) 7 694 octets et 344 octets
+(compilations du 18 déc. 2026).
+
+Contrôle de la porteuse infrarouge (v1.10), sans appareil de mesure :
+désassembler `salveIr` et compter les cycles d'un tour de boucle (attendu
+421, soit 38,0 kHz à 16 MHz) :
+
+```powershell
+$cli = "$env:LOCALAPPDATA\Programs\Arduino IDE\resources\app\lib\backend\resources\arduino-cli.exe"
+& $cli compile --fqbn arduino:avr:nano:cpu=atmega168 --output-dir transfert\nano-build nano\spotysalon-nano
+$gcc = Get-ChildItem "$env:LOCALAPPDATA\Arduino15\packages\arduino\tools\avr-gcc" -Directory | Select-Object -Last 1
+& "$($gcc.FullName)\bin\avr-objdump.exe" -d transfert\nano-build\spotysalon-nano.ino.elf | Select-String -Context 0,40 '<_Z7salveIrj>:'
+```
 
 Attendu à la mise sous tension : chenillard, puis double clignotement de
 M/A tant que le service du Pi n'envoie rien. Le port série peut être lu sans
