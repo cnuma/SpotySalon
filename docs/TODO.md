@@ -6,7 +6,7 @@ Liste unique du reste à faire (G14).
   dépendances (décider avant de coder, le matériel avant le code). Un changement
   d'ordre se décide avec le propriétaire.
 - **Numéro :** la colonne « N° » identifie le sujet (`T01`, `T02`…). Il ne change
-  jamais et n'est jamais réattribué (prochain : `T26` ; `T24` est sur `feature/veille-auto`). Les documents citent ce
+  jamais et n'est jamais réattribué (prochain : `T30` ; `T24` est sur `feature/veille-auto`, `T26` laissé à `docs/decisions-web-radios`). Les documents citent ce
   numéro, jamais l'ordre.
 - **Tests :** ils sont dans `docs/CAHIER_DE_TESTS.md` (G13).
 - **Fini :** une ligne terminée passe dans l'historique, en bas, avec sa date.
@@ -25,6 +25,9 @@ Liste unique du reste à faire (G14).
 | 8 | T20 | 18 déc. 2026 | Écouter des radios en direct par leur flux internet (par exemple France Inter, France Culture), lancées par un bouton | T17 | — | Il faut un second lecteur sur le Pi : partage du DAC `hw:1,0` avec librespot à résoudre (P2), affichage de la station sur l'écran. |
 | 9 | T21 | 18 déc. 2026 | BP5 (JP1-2) : défaut de connectique connu du propriétaire ; LED (D10, J3-5) éteinte, ligne parasitée sans appui (`00_CONTEXT.md` § 2) | — | — | Pas bloquant (propriétaire) ; à réparer avant que le Pi lise les boutons (T17), sinon BP5 se déclencherait seul. |
 | 10 | T22 | 18 déc. 2026 | DJ de Spotify : la lecture s'arrête au changement de morceau avec librespot 0.8.0 (`09_PIEGES.md`) ; voir si une version plus récente de Raspotify / librespot le prend en charge | — | — | Gêne d'usage, contournable (playlist ordinaire) ; mise à jour de Raspotify protection ouverte, à décider avec le propriétaire |
+| 11 | T27 | 18 déc. 2026 | Réinstallation complète écrite et vérifiée : les étapes « à écrire » de `docs/technique/05_EXPLOITATION.md` (Raspberry Pi OS, nom d'hôte et utilisateur, I2C et groupes, paquet Raspotify, `/opt/lcd-venv`, `python3-libgpiod`), à partir d'un relevé en lecture seule sur le Pi (paquets installés, `config.txt`, groupes, environnement Python) ; décider d'une sauvegarde de la carte SD (image complète ou non) | — | — | Remonté par T25 : aujourd'hui, une carte SD perdue obligerait à reconstituer ces étapes de mémoire. Place à confirmer avec le propriétaire. |
+| 12 | T28 | 18 déc. 2026 | Relevés sur le boîtier : conformité de la carte d'interface au schéma de 2022 ; modèle de l'ampli ; DAC branché sur le hub ; résistances de tirage du module I2C du LCD (P6) ; console série sur GPIO14/15 ; accès réel aux GPIO libres depuis la carte d'interface ; durée du démarrage du Pi jusqu'à la première trame | — | — | Remonté par T25 (`02_MATERIEL.md`, `04_FONCTIONNEMENT.md`, `06_EVOLUTION.md`, « à confirmer ») ; à faire avant de câbler une évolution (T13, T17). Résultats dans `00_CONTEXT.md` § 2 et le référentiel. |
+| 13 | T29 | 18 déc. 2026 | Corrections : phrase sur D3 et la porteuse infrarouge de `nano/README.md`, ambiguë ; le hook écrit encore `lcd_cache.txt`, que plus rien ne lit (avec le ménage T09) ; compteur de `02_DECISIONS.md` (« prochain : D-13 » sur `main`), corrigé sur `docs/decisions-web-radios` : à vérifier à sa fusion | — | — | Remonté par T25 ; petites corrections, sans effet sur le fonctionnement. |
 
 ## Historique
 

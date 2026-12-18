@@ -145,6 +145,8 @@ série avec DTR redémarre le Nano, donc coupe le Pi (R9).
 
 ## Points à confirmer
 
+Relevés regroupés dans T28.
+
 | Point | Où le noter |
 |---|---|
 | Conformité de la carte réelle au schéma de 2022 | `00_CONTEXT.md` § 2 |
