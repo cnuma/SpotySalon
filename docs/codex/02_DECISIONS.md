@@ -3,7 +3,7 @@
 Format : contexte, décision, options étudiées, justification, conséquences,
 date, statut (proposé, accepté, remplacé, abandonné). Une décision acceptée
 ne se modifie pas en silence : elle est remplacée par une nouvelle décision
-qui cite la précédente. Prochain numéro : D-11.
+qui cite la précédente. Prochain numéro : D-12.
 
 ## D-01 — Raspotify comme seul lecteur
 
@@ -181,5 +181,23 @@ qui cite la précédente. Prochain numéro : D-11.
   M/A sur JP1-1 (A0, GPIO17), sa LED sur D10 ; BP5 (JP1-2) en défaut, à
   écarter de la liaison. Ligne de la liaison proposée : JP1-6 (BP1, A7,
   GPIO11).
-- À établir avant de coder : comportement d'une lecture lancée du téléphone en veille, maintien ou non
-  d'une coupure du Pi.
+- Réponses du propriétaire (18 déc. 2026) : une lecture lancée du téléphone
+  en veille fait passer en marche ; aucune coupure du Pi par le bouton (une
+  coupure électrique du boîtier suffit en cas de blocage) ; LED : chenillard
+  gauche → droite → gauche à la mise sous tension, M/A en double
+  clignotement tant que le Pi n'a pas parlé, M/A qui respire en veille,
+  toutes les LED à niveau réduit en marche (pièce sombre, 20 à 30 %), et un
+  bouton en surbrillance (radio lancée, plus tard) : le niveau de marche et
+  la surbrillance sont commandés par le Pi dès la v1.0 du Nano
+  (`nano/README.md`).
+
+## D-11 — Écran noir en veille
+
+- Date : 18 décembre 2026 — Statut : accepté
+- Contexte : D-10 introduit l'état veille. D-08 affiche `SpotiPi - Salon`,
+  rétroéclairage allumé, quand rien ne joue.
+- Décision (propriétaire) : en veille, l'écran est noir (rétroéclairage
+  éteint, rien d'affiché). D-08 reste valable en marche, quand rien ne joue.
+- Conséquences : `lcd-watcher` (seul propriétaire de l'écran, P4) lit l'état
+  veille / marche écrit en RAM par le service du Pi qui lit M/A ; une
+  lecture lancée du téléphone fait passer en marche (D-10).

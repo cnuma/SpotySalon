@@ -302,6 +302,21 @@ Compilation de contrôle sur le PC, sans Nano branché :
 & "$env:LOCALAPPDATA\Programs\Arduino IDE\resources\app\lib\backend\resources\arduino-cli.exe" compile --fqbn arduino:avr:nano:cpu=atmega328old tools\nano\diag-boutons
 ```
 
+3) Programme permanent (`nano/spotysalon-nano`, protocole dans
+`nano/README.md`) : compiler puis téléverser, depuis la racine du dépôt (le
+moniteur série de l'IDE doit être fermé) :
+
+```powershell
+$cli = "$env:LOCALAPPDATA\Programs\Arduino IDE\resources\app\lib\backend\resources\arduino-cli.exe"
+& $cli compile --fqbn arduino:avr:nano:cpu=atmega328old --upload -p COMn nano\spotysalon-nano
+```
+
+Attendu à la mise sous tension : chenillard, puis double clignotement de
+M/A tant que le service du Pi n'envoie rien. Le port série peut être lu sans
+redémarrer le Nano si le programme qui l'ouvre laisse DTR inactif (par
+exemple `System.IO.Ports.SerialPort` de PowerShell, `DtrEnable` à faux, sa
+valeur par défaut) ; le moniteur de l'IDE, lui, le redémarre.
+
 ## Tests sur le Pi
 
 ```bash
