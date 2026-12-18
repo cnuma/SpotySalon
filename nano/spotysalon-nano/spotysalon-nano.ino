@@ -1,7 +1,7 @@
 // -----------------------------------------------------------------------------
 // Projet    : SpotySalon - programme de l'Arduino Nano (carte d'interface)
 // Fichier   : nano/spotysalon-nano/spotysalon-nano.ino
-// Version   : v1.8  (2026-12-18)
+// Version   : v1.9  (2026-12-18)
 // Signature : #cNumaProd
 // Journal   : v1.0 réécriture complète (T16, D-10) : Pi alimenté dès la mise
 //             sous tension, chenillard, attente du Pi, veille (LED M/A qui
@@ -35,6 +35,10 @@
 //             v1.8 attente du Pi : M/A respire, le chenillard tourne sur
 //             BP1 à BP5 (propriétaire) ; le premier aller-retour, avant la
 //             mise sous tension du Pi, garde les six LED.
+//             v1.9 attente du Pi : vague douce sur BP1 à BP5 (chaque LED
+//             respire, décalée de sa voisine) au lieu du chenillard
+//             (propriétaire) ; M/A n'est plus écrite deux fois par tour
+//             (0 puis son niveau), cause des à-coups de sa respiration.
 // Carte     : Arduino Nano, clone CH340, ATmega168 (Nano d'origine) ; IDE :
 //             « Arduino Nano », processeur « ATmega168 ». Compile aussi pour
 //             un ATmega328P (« ATmega328P (Old Bootloader) »).
@@ -77,6 +81,9 @@ const unsigned long MONTEE_MS = 300;           // fin : montée en fondu à 100 
 const unsigned long PLEIN_MS = 500;            // fin : toutes à 100 %
 const unsigned long VAGUE_PAS_MS = 120;        // fin : décalage d'une LED à l'autre
 const unsigned long VAGUE_FONDU_MS = 200;      // fin : extinction de chaque LED
+const unsigned long PERIODE_ONDE_MS = 3000;    // attente : respiration de chaque LED
+const unsigned long DECALAGE_ONDE_MS = 400;    // attente : retard d'une LED sur sa voisine de gauche
+const uint8_t ONDE_MIN = 4, ONDE_MAX = 180;    // niveaux perçus
 const unsigned long DELAI_SILENCE_MS = 7000;   // sans trame : retour en attente
 const unsigned long PERIODE_RESPIRATION_MS = 4000;
 const uint8_t RESPIRATION_MIN = 8, RESPIRATION_MAX = 150;  // niveaux perçus
@@ -323,7 +330,17 @@ void chenillard(unsigned long t, uint8_t premiere) {
     uint8_t i = positionTete(pas - j, premiere);
     if (n > niveau[i]) niveau[i] = n;
   }
-  for (uint8_t i = 0; i < NB_LED; i++) ecrireLed(i, niveau[i]);
+  for (uint8_t i = premiere; i < NB_LED; i++) ecrireLed(i, niveau[i]);
+}
+
+// Vague douce : LED i respire avec un retard de i décalages (vers la droite),
+// courbe adoucie (smoothstep) pour des sommets et des creux sans à-coup.
+uint8_t onde(unsigned long t, uint8_t i) {
+  unsigned long p = (t + (NB_LED - i) * DECALAGE_ONDE_MS) % PERIODE_ONDE_MS;
+  unsigned long demi = PERIODE_ONDE_MS / 2;
+  uint32_t x = (uint32_t)(p < demi ? p : PERIODE_ONDE_MS - p) * 1000UL / demi;  // 0..1000
+  uint32_t lisse = x * x * (3000UL - 2UL * x) / 1000000UL;                         // 0..1000
+  return ONDE_MIN + (uint8_t)((ONDE_MAX - ONDE_MIN) * lisse / 1000UL);
 }
 
 // Affichage des LED selon l'état (appelé à chaque tour).
@@ -348,7 +365,7 @@ void afficher() {
       break;
     }
     case ATTENTE_PI:
-      chenillard(t, 1);                 // BP1 à BP5
+      for (uint8_t i = 1; i < NB_LED; i++) ecrireLed(i, onde(t, i));  // BP1 à BP5
       ecrireLed(LED_MA, respiration(t));
       break;
     case FIN_ATTENTE: {
@@ -398,7 +415,7 @@ void setup() {
     niveauLed[i] = 0;
   }
   Serial.begin(115200);
-  Serial.println(F("SpotySalon nano v1.8 #cNumaProd"));
+  Serial.println(F("SpotySalon nano v1.9 #cNumaProd"));
   Serial.print(F("Redémarrage :"));
   afficherCause(cause);
   Serial.println();
