@@ -123,7 +123,7 @@ infrarouge en place (T23).
 | V1 | Sur le PC : `python tools/test_facade.py . <dossier temporaire>` | `RESULTAT OK` (23 contrôles, dont 9 pour la veille automatique) | `feature/veille-auto` | OK 18 déc. 2026 (PC) |
 | V2 | Délai réduit à 1 min (procédure de `05_BUILD_AND_TEST.md`), lecture en cours puis pause | 1 min après la pause : écran noir, M/A qui respire, l'ampli s'éteint ; `journalctl -u facade` : `veille (1 min sans lecture)` ; puis délai remis à 15 min | `feature/veille-auto` | |
 | V3 | Délai de 15 min : une lecture continue de plus de 15 min (album) | Reste en marche, ampli allumé, musique jamais coupée | `feature/veille-auto` | |
-| V4 | Délai de 15 min : mettre en pause, attendre 15 min | Veille, ampli éteint, vers 15 min après la pause | `feature/veille-auto` | |
+| V4 | Délai de 15 min : mettre en pause, attendre 15 min | Veille, ampli éteint, vers 15 min après la pause | `feature/veille-auto` | OK 18 déc. 2026 (retour du propriétaire) : ampli et écran coupés après 15 min de pause |
 | V5 | Après V4 : relancer la lecture depuis le téléphone | Marche, ampli rallumé sur VID3, musique | `feature/veille-auto` | |
 | V6 | Délai de 15 min : appui sur M/A sans lancer de lecture, attendre 15 min | Veille, ampli éteint | `feature/veille-auto` | |
 
@@ -166,3 +166,4 @@ infrarouge en place (T23).
 | 18 déc. 2026 | `feature/ir-ampli` `d2e1517` (Nano v1.10) | émission continue de 45 s (`i0000`, 180 émissions) ; I2, I4 | 180 émissions sur 180 confirmées par le Nano ; I4 OK (retour du propriétaire) : l'ampli s'allume et passe sur VID3, donc carte, constructeur `80 70` et ordre des bits (poids faible d'abord) bons ; I2 OK par I4 | I6, I3, I5, I7 à I9 |
 | 18 déc. 2026 | `feature/ir-ampli` `ac76506` (Nano v1.10) | I5 à I9 | OK (retour du propriétaire) : `C03F` est bien une mise en marche (ampli déjà allumé : il reste allumé) ; I3 non rapporté | I3, puis fusion dans `main`, avec accord |
 | 18 déc. 2026 | `feature/veille-auto` `7d22854` (déployé à 15:37) | V2 | non concluant : le délai de 60 s et son retrait collés ensemble (bloc de SPS-R018), délai revenu à 15 min une seconde après (15:41:50 / 15:41:51) ; déploiement conforme (`v1.10.0 7d22854`, `facade.py` v1.1), pause vue (`STATE=paused`) ; protection lecture seule encore ouverte (`ext4`) | V4 (pause depuis 15:43, veille attendue vers 15:58), V2 en deux blocs, refermer la protection |
+| 18 déc. 2026 | `feature/veille-auto` `76b18b0` (Pi en `7d22854`) | V4 | OK (retour du propriétaire) : pause depuis 15:43, veille vers 15:58, ampli éteint et écran noir | V5, V3, V6, V2 (facultatif), refermer la protection |
