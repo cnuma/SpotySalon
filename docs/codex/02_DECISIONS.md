@@ -3,7 +3,7 @@
 Format : contexte, décision, options étudiées, justification, conséquences,
 date, statut (proposé, accepté, remplacé, abandonné). Une décision acceptée
 ne se modifie pas en silence : elle est remplacée par une nouvelle décision
-qui cite la précédente. Prochain numéro : D-13.
+qui cite la précédente. Prochain numéro : D-18.
 
 ## D-01 — Raspotify comme seul lecteur
 
@@ -259,3 +259,82 @@ qui cite la précédente. Prochain numéro : D-13.
   délai repart à chaque passage en marche et tant qu'une lecture est en
   cours. Réglable pour les tests par la variable d'environnement
   `FACADE_INACTIVITE_S` (secondes), sans modifier le fichier installé.
+
+## D-15 — Page web de réglage sur le Pi
+
+- Date : 18 décembre 2026 — Statut : accepté
+- Contexte : le délai de veille automatique est figé à 15 min (D-14) ;
+  les boutons BP1 à BP5 ne servent plus depuis Volumio ; le propriétaire
+  veut lancer des radios en direct sans passer par le téléphone (T20).
+- Décision (propriétaire) : un service web sur le Pi, joignable depuis le
+  réseau de la maison, permet de régler : le délai de retour en veille
+  (D-14) ; pour chaque bouton radio, le nom de la station et l'adresse de
+  son flux (par exemple les liens de fluxradios.com) ; le volume de la radio
+  (D-17). **Sans mot de passe** pour commencer : « on verra à l'usage ».
+  Accès par le nom local `raspotify.local` (mDNS, déjà publié par le Pi :
+  répond depuis le PC le 18 déc. 2026), jamais depuis l'extérieur de la
+  maison.
+- Options étudiées : page protégée par un mot de passe ; aucun service web
+  (fichier de réglages modifié par SSH) ; adresse DDNS (écartée : il
+  faudrait ouvrir un port de la box, la page sans mot de passe et SSH
+  seraient exposés à internet ; un accès à distance passerait plutôt par un
+  réseau privé, VPN, sujet non ouvert).
+- Conséquences : nouvelle surface réseau, inscrite dans
+  `08_RISKS_AND_DEBT.md` avant la fusion de T18 ; `facade.py` lit le délai
+  dans le fichier de réglages, avec 15 min par défaut si le fichier manque
+  ou est illisible. Mise en œuvre envisagée, à confirmer dans T18 : Python
+  du système, bibliothèque standard seulement (aucun paquet à installer),
+  port à choisir.
+
+## D-16 — Réglages écrits sur la carte SD au moment de l'enregistrement (complète D-09)
+
+- Date : 18 décembre 2026 — Statut : accepté
+- Contexte : avec D-09, tout ce qui est écrit en usage normal va dans la
+  surcouche en RAM et disparaît au redémarrage ; les réglages de D-15
+  seraient perdus.
+- Décision (propriétaire, option A) : quand on clique sur « Enregistrer »
+  dans la page web, le service rouvre brièvement en écriture la couche
+  réelle de la carte (sous la surcouche en RAM), y écrit le fichier de
+  réglages, force l'écriture, puis la referme en lecture seule ; il met à
+  jour la même copie dans la surcouche. C'est le seul écart admis à D-09 :
+  des écritures rares, de quelques Ko, déclenchées par le propriétaire.
+- Options étudiées : B partition dédiée aux réglages, hors protection
+  (propre, mais repartitionnement de la carte, lourd et risqué) ; C
+  réglages gardés en RAM seulement (perdus à chaque coupure).
+- Conséquences : à vérifier sur le Pi avant tout code : point de montage de
+  la couche réelle avec `overlayroot` (`/media/root-ro` attendu) et droits
+  nécessaires pour la remonter (root : le service, ou un petit programme
+  d'aide, en a besoin). Écriture atomique (fichier temporaire, `fsync`,
+  renommage) pour qu'une coupure pendant l'écriture (R8) laisse l'ancien
+  fichier intact. Le déploiement (`deploy.ps1`) ne doit jamais écraser ce
+  fichier. Ligne au registre des risques avant la fusion de T18.
+
+## D-17 — Radios en direct : trois boutons, Spotify prioritaire, volume par la page web
+
+- Date : 18 décembre 2026 — Statut : accepté
+- Contexte : T17 (lecture des boutons par le Pi) et T20 (radios en direct).
+  Le Pi ne peut pas lire BP1 : sa ligne (GPIO11) porte la liaison Pi → Nano
+  (D-10) ; BP5 est en défaut (T21). Librespot n'a aucune commande locale :
+  le Pi ne sait pas mettre Spotify en pause (D-06).
+- Décision (propriétaire) :
+  - **trois boutons radio dans un premier temps : BP2 (GPIO9), BP3
+    (GPIO10), BP4 (GPIO22)** ; BP5 (GPIO27) s'y ajoutera après sa
+    réparation (T21) ; BP1 n'est pas utilisé tant que sa ligne sert à la
+    liaison (un retour de BP1 par le Nano est écarté pour l'instant) ;
+  - **Spotify prioritaire** : un appui sur un bouton radio pendant une
+    lecture Spotify est **refusé** (message à l'écran) ; une lecture
+    Spotify lancée du téléphone pendant une radio arrête la radio ;
+  - **volume de la radio réglé dans la page web** (D-15) ; par l'encodeur
+    rotatif ensuite, une fois la radio validée (décision à venir, qui
+    remplacera D-06 en partie).
+- Options étudiées : cinq boutons (retour de BP1 par le Nano) ; radio et
+  Spotify mélangés ; volume par l'encodeur dès le départ.
+- Conséquences, à étudier dans T20 : un second lecteur sur le Pi (`mpv`
+  envisagé) ; partage du DAC `hw:1,0` avec librespot sans couper Spotify
+  (mélangeur ALSA `dmix` envisagé : il touche la chaîne audio, à tester
+  avant tout, P2) ; un appui radio fait passer en marche (écran, ampli
+  allumé, D-10, D-13) ; une radio qui joue compte comme une lecture pour la
+  veille automatique (D-14) ; la station est affichée par `lcd-watcher`,
+  seul propriétaire de l'écran (P4). À préciser au début de T20 : effet
+  d'un appui sur le bouton de la station en cours (arrêt ou rien), et
+  Spotify en pause (radio autorisée, puis arrêtée si Spotify reprend).
