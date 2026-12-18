@@ -3,11 +3,12 @@
 # Project   : SpotySalon - essai du mélangeur dmix : Spotify et radio sur le
 #             même DAC (T20, D-20)
 # File      : essai-dmix.sh   (outil ponctuel, rien n'est installé sur la carte)
-# Version   : v1.0
+# Version   : v1.1
 # Signature : #cNumaProd
 # Usage     : copier dans /tmp (en RAM), puis, protection lecture seule active :
 #             bash /tmp/essai-dmix.sh [lien_mp3]
 #             GAIN=8000 bash /tmp/essai-dmix.sh     # radio plus basse
+#             SEUL_C=1 bash /tmp/essai-dmix.sh      # étape C seule
 #   Le script s'arrête à chaque étape et dit quoi faire au téléphone.
 # Sécurité  : refuse de tourner si / n'est pas en overlay : asound.conf
 #   modifié et mpg123 installé restent en RAM, et le prochain redémarrage
@@ -17,7 +18,9 @@
 #             Spotify seul, B radio par-dessus Spotify, C radio seule puis
 #             Spotify lancé du téléphone (le cas qui faisait planter
 #             librespot sans dmix, 09_PIEGES.md) ; bilan : erreurs du
-#             journal, librespot relancé ou non, charge.
+#             journal, librespot relancé ou non, charge ;
+#             v1.1 attente annoncée (l'étape B semblait bloquée),
+#             SEUL_C=1 pour ne refaire que l'étape C.
 # -----------------------------------------------------------------------------
 set -u
 
@@ -31,6 +34,7 @@ radio() {  # durée en s ; arrêt forcé au bout du temps
   timeout -s KILL "$1" mpg123 -q --rate 44100 -f "$GAIN" "$URL" >>"$LOG" 2>&1 &
 }
 pid_librespot() { systemctl show raspotify -p MainPID --value; }
+attendre() { echo "... la radio s'arrête seule dans $1 s, ne rien toucher"; wait 2>/dev/null; echo "... fin de la radio"; }
 
 echo "== 0. contrôles"
 if [ "$(findmnt -n -o FSTYPE /)" != overlay ]; then
@@ -87,17 +91,19 @@ debut="$(date '+%F %T')"
 pid0="$(pid_librespot)"
 echo "librespot : pid $pid0"
 
-echo
-echo "== A. Spotify seul, à travers le mélangeur"
-etape "Lancer un morceau sur SpotiPi - Salon et écouter 20 s (son normal ?)"
-cat "$STATUS/hw_params"
+if [ "${SEUL_C:-0}" != 1 ]; then
+  echo
+  echo "== A. Spotify seul, à travers le mélangeur"
+  etape "Lancer un morceau sur SpotiPi - Salon et écouter 20 s (son normal ?)"
+  cat "$STATUS/hw_params"
 
-echo
-echo "== B. radio par-dessus Spotify, 20 s (les deux doivent s'entendre)"
-radio 20
-sleep 8
-ps -o pid,%cpu,rss,args -C mpg123,librespot
-wait 2>/dev/null
+  echo
+  echo "== B. radio par-dessus Spotify, 20 s (les deux doivent s'entendre)"
+  radio 20
+  sleep 8
+  ps -o pid,%cpu,rss,args -C mpg123,librespot
+  attendre 12
+fi
 
 echo
 etape "Mettre Spotify en PAUSE"
@@ -106,7 +112,7 @@ radio 45
 sleep 4
 grep owner_pid "$STATUS/status"
 etape "Pendant la radio, relancer Spotify depuis le téléphone, attendre 15 s"
-wait 2>/dev/null
+attendre "moins de 40"
 
 echo
 echo "== D. bilan"
