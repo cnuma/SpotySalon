@@ -38,7 +38,7 @@ les fichiers installés ; les décisions sont dans `02_DECISIONS.md`.
 | 2 (SDA), 3 (SCL) | I2C bus 1 : écran | `i2cdetect` |
 | 23, 24 | encodeur, voies A et B (laquelle est A : indifférent, le sens se règle dans le logiciel) | `find-encoder-pins.sh`, 17 déc. 2026 |
 | 25 | bouton de l'encodeur (appui central) | idem, confirmé par le propriétaire |
-| 17, 27, 22, 10, 9, 11 | boutons de la face avant JP1-1 à JP1-6, à travers les ponts 10 k / 20 k ; inutilisés depuis Volumio ; correspondance avec la face avant ci-dessous | schéma du 21 mars 2022, `diag-boutons` le 18 déc. 2026 |
+| 17, 27, 22, 10, 9, 11 | boutons de la face avant JP1-1 à JP1-6, à travers les ponts 10 k / 20 k ; correspondance avec la face avant ci-dessous ; lus par `facade.py` : GPIO17 (M/A) et, depuis v1.2 (T17, D-18), GPIO9, 10, 22 (BP2 à BP4) ; GPIO11 porte la liaison vers le Nano ; GPIO27 (BP5, en défaut) non lu | schéma du 21 mars 2022, `diag-boutons` le 18 déc. 2026 |
 
 Relevé du 17 déc. 2026, résistances de tirage internes activées : les trois
 broches sont à 1 au repos et passent à 0 quand on tourne ou appuie (contacts
@@ -95,6 +95,12 @@ qui capte des parasites. Côté Pi (18 déc. 2026), rien ne pilote ces broches :
 `config.txt` n'a aucune ligne qui les concerne ; le rappel interne vers la
 masse sur GPIO27 (`pinctrl set 27 pd`) ne fait pas cesser les impulsions
 (134 détections en 5 s) : le parasite vient du câblage de BP5.
+
+Lecture par le Pi (18 déc. 2026, `pinctrl`, relevé toutes les 0,5 s) :
+`dtparam=spi=on` commenté dans `config.txt`, aucun `/dev/spidev` ; GPIO9,
+10 et 22 à `lo` au repos ; un appui sur BP2 met GPIO9 à 1, BP3 GPIO10, BP4
+GPIO22, les deux autres restant à 0 : le niveau du pont (environ 3,4 V,
+calcul) est bien lu comme un 1.
 
 Conséquences : SPI0 (GPIO10, 9, 11) est pris par les boutons 4 à 6 (T13 :
 passer par SPI1) ; l'encodeur ne reçoit aucun 5 V (P6 satisfait pour J2) ;
@@ -170,7 +176,9 @@ Veille / marche (D-10 à D-12, T16, fusionnée dans `main` en 1.10.0 ;
 fichiers installés le 18 déc. 2026 depuis `0f66210`, conformes au dépôt d'après `deploy.ps1 -Verifier`) : `facade.py` (`facade.service`, Python du système, `python3-libgpiod`
 1.6.3) lit M/A sur GPIO17, passe en marche quand une lecture démarre, écrit
 `ETAT=veille|marche` dans `/run/spotysalon/etat` et envoie l'état au Nano sur
-GPIO11 (`nano/README.md`) ; `lcd-watcher` v1.5 éteint l'écran en veille et
+GPIO11 (`nano/README.md`) ; v1.2 (T17, D-18, branche `feature/boutons`) :
+lit aussi BP2 à BP4, un appui réveille le boîtier, met la LED du bouton en
+surbrillance et s'inscrit dans `/run/spotysalon/bouton` ; `lcd-watcher` v1.5 éteint l'écran en veille et
 affiche le splash au premier réveil ; `lcd-splash` v1.2 ne fait plus que
 éteindre l'écran tôt au démarrage. Nano v1.10 (T23, D-13, fusionnée dans
 `main` en 1.11.0) : au passage en marche, il allume l'ampli par
