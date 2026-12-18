@@ -1,0 +1,434 @@
+// -----------------------------------------------------------------------------
+// Projet    : SpotySalon - programme de l'Arduino Nano (carte d'interface)
+// Fichier   : nano/spotysalon-nano/spotysalon-nano.ino
+// Version   : v1.9  (2026-12-18)
+// Signature : #cNumaProd
+// Journal   : v1.0 réécriture complète (T16, D-10) : Pi alimenté dès la mise
+//             sous tension, chenillard, attente du Pi, veille (LED M/A qui
+//             respire), marche (LED à niveau réduit, surbrillance d'un
+//             bouton), réception des ordres du Pi sur la ligne de BP1.
+//             v1.1 chenillard plus lent avec traînée en fondu (propriétaire) ;
+//             niveau de marche par défaut 50 (rapport cyclique 10/255, celui
+//             du programme d'origine).
+//             v1.2 Pi alimenté à la fin du chenillard (environ 3 s après la
+//             mise sous tension) au lieu de la première instruction : le
+//             Nano restait bloqué à la mise sous tension ; cause du dernier
+//             redémarrage (MCUSR) écrite sur le port série.
+//             v1.3 mise sous tension progressive du Pi (impulsions de plus
+//             en plus longues sur D2 pendant 400 ms) : le chenillard se
+//             jouait deux fois (Nano redémarré par l'appel de courant) ;
+//             commande de test d (état interne et LED).
+//             v1.4 rampe retirée (chenillard -> Pi en 9 s au lieu de 0,4 s,
+//             transistor à moitié ouvert) ; cause de chaque redémarrage
+//             gardée en EEPROM (16 derniers) : commandes r (relire), z
+//             (effacer), pour comprendre les redémarrages en boucle sans
+//             USB.
+//             v1.5 LED de M/A sur D11 et de BP5 sur D10 (inversées au relevé)
+//             v1.6 attente du Pi : chenillard en boucle au lieu du double
+//             clignotement de M/A (démarrage et Pi silencieux) ; au premier
+//             ordre d'état, fin propre : toutes les LED à 100 %, puis
+//             extinction une à une de M/A vers BP5, puis l'état demandé
+//             (veille : M/A respire) (propriétaire). Pause noire de 400 ms
+//             autour de la mise sous tension du Pi (appel de courant).
+//             v1.7 extinction de fin vers la gauche : de BP5 vers M/A, qui
+//             s'éteint en dernier puis respire (propriétaire).
+//             v1.8 attente du Pi : M/A respire, le chenillard tourne sur
+//             BP1 à BP5 (propriétaire) ; le premier aller-retour, avant la
+//             mise sous tension du Pi, garde les six LED.
+//             v1.9 attente du Pi : vague douce sur BP1 à BP5 (chaque LED
+//             respire, décalée de sa voisine) au lieu du chenillard
+//             (propriétaire) ; M/A n'est plus écrite deux fois par tour
+//             (0 puis son niveau), cause des à-coups de sa respiration.
+// Carte     : Arduino Nano, clone CH340, ATmega168 (Nano d'origine) ; IDE :
+//             « Arduino Nano », processeur « ATmega168 ». Compile aussi pour
+//             un ATmega328P (« ATmega328P (Old Bootloader) »).
+// Protocole : nano/README.md (impulsions sur JP1-6 / A7, trames de 3 octets,
+//             CRC-8). Le Nano ne lit aucun bouton : le Pi tient l'état (G2).
+// Port série: 115200 bauds, journal des états et des trames ; commandes de
+//             test équivalentes aux trames (e0, e1, n64, s2, s255, h).
+// Attention : un redémarrage du Nano (téléversement, ouverture du port série
+//             avec DTR) fait retomber D2 : le Pi est coupé quelques secondes.
+// -----------------------------------------------------------------------------
+
+#include <EEPROM.h>
+
+// --- Brochage (docs/codex/00_CONTEXT.md § 2, relevé du 18 déc. 2026) ---------
+const uint8_t BROCHE_PI = 2;      // D2 -> Q7 -> IRF4905 : 1 = Pi alimenté
+const uint8_t BROCHE_LIEN = A7;   // JP1-6 (BP1), entrée analogique seulement
+const uint8_t NB_LED = 6;
+// Index = bouton de gauche à droite : 0 M/A, 1 BP1 ... 5 BP5
+const uint8_t LEDS[NB_LED] = {11, 3, 5, 6, 9, 10};
+const uint8_t LED_MA = 0;
+
+// --- Protocole (nano/README.md) -----------------------------------------------
+const int SEUIL_HAUT = 300;       // sur 1023 : Pi à 3,3 V ~ 650
+const int SEUIL_BOUTON = 900;     // appui humain au +5V ~ 1023
+const unsigned long DEBUT_MIN_US = 9000, DEBUT_MAX_US = 16000;
+const unsigned long BIT_MIN_US = 1000, BIT_SEUIL_US = 4000, BIT_MAX_US = 8000;
+const unsigned long BLANC_MAX_US = 6000;   // bas entre deux impulsions
+const uint8_t NB_BITS = 24;                // commande, valeur, CRC-8
+
+const uint8_t CMD_ETAT = 0x01;            // 0 veille, 1 marche
+const uint8_t CMD_NIVEAU = 0x02;          // niveau perçu des LED en marche
+const uint8_t CMD_SURBRILLANCE = 0x03;    // index 0..5, 255 = aucune
+
+// --- Comportement -------------------------------------------------------------
+const unsigned long PAS_CHENILLARD_MS = 160;   // avance de la tête
+const unsigned long TRAINEE_MS = 480;          // extinction en fondu derrière la tête
+const uint8_t PAS_ALLER_RETOUR = 2 * (NB_LED - 1);  // M/A -> BP5 -> M/A : 10 pas
+const unsigned long NOIR_PI_MS = 400;          // LED éteintes, Pi alimenté au milieu
+const unsigned long MONTEE_MS = 300;           // fin : montée en fondu à 100 %
+const unsigned long PLEIN_MS = 500;            // fin : toutes à 100 %
+const unsigned long VAGUE_PAS_MS = 120;        // fin : décalage d'une LED à l'autre
+const unsigned long VAGUE_FONDU_MS = 200;      // fin : extinction de chaque LED
+const unsigned long PERIODE_ONDE_MS = 3000;    // attente : respiration de chaque LED
+const unsigned long DECALAGE_ONDE_MS = 400;    // attente : retard d'une LED sur sa voisine de gauche
+const uint8_t ONDE_MIN = 4, ONDE_MAX = 180;    // niveaux perçus
+const unsigned long DELAI_SILENCE_MS = 7000;   // sans trame : retour en attente
+const unsigned long PERIODE_RESPIRATION_MS = 4000;
+const uint8_t RESPIRATION_MIN = 8, RESPIRATION_MAX = 150;  // niveaux perçus
+const uint8_t NIVEAU_DEFAUT = 50;              // rapport cyclique 10/255 (origine)
+
+enum Etat : uint8_t { CHENILLARD, ATTENTE_PI, FIN_ATTENTE, VEILLE, MARCHE };
+// Journal des redémarrages en EEPROM : octets 0..15 = MCUSR, 16 = prochain
+const uint8_t EE_NB = 16, EE_INDEX = 16;
+
+Etat etat = CHENILLARD;
+uint8_t niveauMarche = NIVEAU_DEFAUT;
+uint8_t surbrillance = 255;
+unsigned long debutEtatMs = 0;
+unsigned long derniereTrameMs = 0;
+bool piAlimente = false;
+Etat etatVise = VEILLE;            // état demandé par le Pi, appliqué après la fin
+uint8_t niveauLed[NB_LED];         // dernier niveau perçu écrit (départ de la fin)
+
+// Réception
+bool haut = false;
+bool enTrame = false;
+unsigned long frontUs = 0;
+uint32_t trame = 0;
+uint8_t nbBits = 0;
+
+void noterRedemarrage(uint8_t cause) {
+  uint8_t i = EEPROM.read(EE_INDEX);
+  if (i >= EE_NB) i = 0;
+  EEPROM.update(i, cause);
+  EEPROM.update(EE_INDEX, (uint8_t)((i + 1) % EE_NB));
+}
+
+void afficherCause(uint8_t cause) {
+  if (cause == 0xFF) { Serial.print(F(" (vide)")); return; }
+  if (cause & _BV(PORF)) Serial.print(F(" mise sous tension"));
+  if (cause & _BV(EXTRF)) Serial.print(F(" reset"));
+  if (cause & _BV(BORF)) Serial.print(F(" chute de tension"));
+  if (cause & _BV(WDRF)) Serial.print(F(" chien de garde"));
+  if ((cause & 0x0F) == 0) Serial.print(F(" inconnue (effacée par le chargeur)"));
+}
+
+const char *nomEtat(Etat e) {
+  switch (e) {
+    case CHENILLARD: return "chenillard";
+    case ATTENTE_PI: return "attente du Pi";
+    case FIN_ATTENTE: return "fin de l'attente";
+    case VEILLE: return "veille";
+    default: return "marche";
+  }
+}
+
+// Niveau perçu (0..255) -> rapport cyclique, correction approchée de l'oeil.
+uint8_t pwmPercu(uint8_t niveau) {
+  return (uint8_t)(((uint16_t)niveau * niveau + 254) / 255);
+}
+
+void ecrireLed(uint8_t i, uint8_t niveau) {
+  niveauLed[i] = niveau;
+  analogWrite(LEDS[i], pwmPercu(niveau));
+}
+
+void toutesLeds(uint8_t niveau) {
+  for (uint8_t i = 0; i < NB_LED; i++) ecrireLed(i, niveau);
+}
+
+void changerEtat(Etat e) {
+  if (e == etat) return;
+  etat = e;
+  debutEtatMs = millis();
+  Serial.print(F("ETAT "));
+  Serial.println(nomEtat(e));
+}
+
+uint8_t crc8(uint8_t a, uint8_t b) {          // polynôme 0x07, valeur initiale 0
+  uint8_t crc = 0;
+  uint8_t octets[2] = {a, b};
+  for (uint8_t k = 0; k < 2; k++) {
+    crc ^= octets[k];
+    for (uint8_t i = 0; i < 8; i++) {
+      crc = (crc & 0x80) ? (uint8_t)((crc << 1) ^ 0x07) : (uint8_t)(crc << 1);
+    }
+  }
+  return crc;
+}
+
+// Ordre reçu (trame valide ou commande de test du port série).
+void appliquer(uint8_t cmd, uint8_t val, bool parLien) {
+  derniereTrameMs = millis();
+  Serial.print(parLien ? F("TRAME ") : F("TEST  "));
+  Serial.print(cmd);
+  Serial.print(' ');
+  Serial.println(val);
+  if (cmd == CMD_ETAT) {
+    Etat demande = val ? MARCHE : VEILLE;
+    if (etat == ATTENTE_PI) {
+      etatVise = demande;
+      changerEtat(FIN_ATTENTE);
+    } else if (etat == FIN_ATTENTE) {
+      etatVise = demande;
+    } else if (etat != CHENILLARD) {
+      changerEtat(demande);
+    }
+  } else if (cmd == CMD_NIVEAU) {
+    niveauMarche = val;
+  } else if (cmd == CMD_SURBRILLANCE) {
+    surbrillance = (val < NB_LED) ? val : 255;
+  }
+}
+
+void abandonner() {
+  enTrame = false;
+  nbBits = 0;
+  trame = 0;
+}
+
+// Échantillonne la ligne et décode les impulsions (non bloquant).
+void recevoir() {
+  int v = analogRead(BROCHE_LIEN);
+  unsigned long maintenant = micros();
+  if (v >= SEUIL_BOUTON) {          // appui humain sur BP1 : rien à décoder
+    abandonner();
+    haut = false;
+    return;
+  }
+  bool niveauHaut = v >= SEUIL_HAUT;
+  if (niveauHaut && !haut) {        // front montant
+    if (enTrame && maintenant - frontUs > BLANC_MAX_US) abandonner();
+    haut = true;
+    frontUs = maintenant;
+  } else if (!niveauHaut && haut) { // front descendant
+    unsigned long duree = maintenant - frontUs;
+    haut = false;
+    frontUs = maintenant;
+    if (duree >= DEBUT_MIN_US && duree <= DEBUT_MAX_US) {
+      enTrame = true;
+      nbBits = 0;
+      trame = 0;
+    } else if (enTrame && duree >= BIT_MIN_US && duree <= BIT_MAX_US) {
+      trame = (trame << 1) | (duree >= BIT_SEUIL_US ? 1 : 0);
+      if (++nbBits == NB_BITS) {
+        uint8_t cmd = (uint8_t)(trame >> 16);
+        uint8_t val = (uint8_t)(trame >> 8);
+        uint8_t crc = (uint8_t)trame;
+        if (crc == crc8(cmd, val)) {
+          appliquer(cmd, val, true);
+        } else {
+          Serial.println(F("TRAME rejetée (CRC)"));
+        }
+        abandonner();
+      }
+    } else {
+      abandonner();
+    }
+  } else if (haut && maintenant - frontUs > DEBUT_MAX_US) {
+    abandonner();                   // trop long pour le Pi : parasite
+  } else if (!haut && enTrame && maintenant - frontUs > BLANC_MAX_US) {
+    abandonner();
+  }
+}
+
+// Commandes de test : e0 / e1, n<niveau>, s<index>, h.
+void lireTest() {
+  static char ligne[12];
+  static uint8_t n = 0;
+  while (Serial.available()) {
+    char c = Serial.read();
+    if (c == '\n' || c == '\r') {
+      if (n == 0) continue;
+      ligne[n] = '\0';
+      int val = atoi(ligne + 1);
+      if (ligne[0] == 'e') appliquer(CMD_ETAT, val ? 1 : 0, false);
+      else if (ligne[0] == 'n') appliquer(CMD_NIVEAU, (uint8_t)constrain(val, 0, 255), false);
+      else if (ligne[0] == 's') appliquer(CMD_SURBRILLANCE, (uint8_t)constrain(val, 0, 255), false);
+      else if (ligne[0] == 'd') {
+        Serial.print(F("etat="));
+        Serial.print((uint8_t)etat);
+        Serial.print(F(" depuis_ms="));
+        Serial.print(millis() - debutEtatMs);
+        Serial.print(F(" derniere_trame_ms="));
+        Serial.print(millis() - derniereTrameMs);
+        Serial.print(F(" D2="));
+        Serial.print(digitalRead(BROCHE_PI));
+        Serial.print(F(" OCR1B="));
+        Serial.print(OCR1B);
+        Serial.print(F(" TCCR1A="));
+        Serial.println(TCCR1A, HEX);
+      }
+      else if (ligne[0] == 'r') {
+        uint8_t i = EEPROM.read(EE_INDEX);
+        if (i >= EE_NB) i = 0;
+        Serial.println(F("Redémarrages, du plus ancien au plus récent :"));
+        for (uint8_t k = 0; k < EE_NB; k++) {
+          uint8_t c = EEPROM.read((i + k) % EE_NB);
+          Serial.print(F("  0x"));
+          Serial.print(c, HEX);
+          afficherCause(c);
+          Serial.println();
+        }
+      }
+      else if (ligne[0] == 'z') {
+        for (uint8_t k = 0; k <= EE_INDEX; k++) EEPROM.update(k, k == EE_INDEX ? 0 : 0xFF);
+        Serial.println(F("Journal des redémarrages effacé"));
+      }
+      else if (ligne[0] == 'h') {
+        Serial.print(F("ETAT "));
+        Serial.print(nomEtat(etat));
+        Serial.print(F(", niveau "));
+        Serial.print(niveauMarche);
+        Serial.print(F(", surbrillance "));
+        Serial.println(surbrillance);
+      }
+      n = 0;
+    } else if (n < sizeof(ligne) - 1) {
+      ligne[n++] = c;
+    }
+  }
+}
+
+// Chenillard aller-retour M/A -> BP5 -> M/A en boucle ; chaque LED s'éteint
+// en fondu pendant TRAINEE_MS après le passage de la tête.
+// premiere : index de la première LED du chenillard (0 : les six, 1 : BP1 à BP5).
+uint8_t positionTete(unsigned long pas, uint8_t premiere) {
+  uint8_t nb = NB_LED - premiere;
+  uint8_t ar = 2 * (nb - 1);
+  uint8_t p = pas % ar;
+  return premiere + (p < nb ? p : ar - p);
+}
+
+// Respiration (triangle sur le niveau perçu), départ au minimum.
+uint8_t respiration(unsigned long t) {
+  unsigned long p = t % PERIODE_RESPIRATION_MS;
+  unsigned long demi = PERIODE_RESPIRATION_MS / 2;
+  unsigned long x = p < demi ? p : PERIODE_RESPIRATION_MS - p;
+  return RESPIRATION_MIN + (uint8_t)((RESPIRATION_MAX - RESPIRATION_MIN) * x / demi);
+}
+
+void chenillard(unsigned long t, uint8_t premiere) {
+  unsigned long pas = t / PAS_CHENILLARD_MS;
+  uint8_t niveau[NB_LED] = {0};
+  for (unsigned long j = 0; j * PAS_CHENILLARD_MS < TRAINEE_MS + PAS_CHENILLARD_MS && j <= pas; j++) {
+    unsigned long depuis = t - (pas - j) * PAS_CHENILLARD_MS;
+    if (depuis >= TRAINEE_MS) continue;
+    uint8_t n = 255 - (uint8_t)(255UL * depuis / TRAINEE_MS);
+    uint8_t i = positionTete(pas - j, premiere);
+    if (n > niveau[i]) niveau[i] = n;
+  }
+  for (uint8_t i = premiere; i < NB_LED; i++) ecrireLed(i, niveau[i]);
+}
+
+// Vague douce : LED i respire avec un retard de i décalages (vers la droite),
+// courbe adoucie (smoothstep) pour des sommets et des creux sans à-coup.
+uint8_t onde(unsigned long t, uint8_t i) {
+  unsigned long p = (t + (NB_LED - i) * DECALAGE_ONDE_MS) % PERIODE_ONDE_MS;
+  unsigned long demi = PERIODE_ONDE_MS / 2;
+  uint32_t x = (uint32_t)(p < demi ? p : PERIODE_ONDE_MS - p) * 1000UL / demi;  // 0..1000
+  uint32_t lisse = x * x * (3000UL - 2UL * x) / 1000000UL;                         // 0..1000
+  return ONDE_MIN + (uint8_t)((ONDE_MAX - ONDE_MIN) * lisse / 1000UL);
+}
+
+// Affichage des LED selon l'état (appelé à chaque tour).
+void afficher() {
+  unsigned long t = millis() - debutEtatMs;
+  switch (etat) {
+    case CHENILLARD: {
+      // un aller-retour, puis noir : le Pi est alimenté au milieu du noir
+      // (appel de courant, 09_PIEGES.md), puis le chenillard reprend en boucle
+      unsigned long passe = (PAS_ALLER_RETOUR + 1UL) * PAS_CHENILLARD_MS + TRAINEE_MS;
+      if (t < passe) {
+        chenillard(t, 0);
+      } else {
+        toutesLeds(0);
+        if (!piAlimente && t >= passe + NOIR_PI_MS / 2) {
+          digitalWrite(BROCHE_PI, HIGH);
+          piAlimente = true;
+          Serial.println(F("Pi alimenté"));
+        }
+        if (t >= passe + NOIR_PI_MS) changerEtat(ATTENTE_PI);
+      }
+      break;
+    }
+    case ATTENTE_PI:
+      for (uint8_t i = 1; i < NB_LED; i++) ecrireLed(i, onde(t, i));  // BP1 à BP5
+      ecrireLed(LED_MA, respiration(t));
+      break;
+    case FIN_ATTENTE: {
+      // montée à 100 %, plein, puis extinction une à une de BP5 vers M/A
+      unsigned long debutVague = MONTEE_MS + PLEIN_MS;
+      if (t >= debutVague + (NB_LED - 1) * VAGUE_PAS_MS + VAGUE_FONDU_MS) {
+        toutesLeds(0);
+        changerEtat(etatVise);
+        break;
+      }
+      for (uint8_t i = 0; i < NB_LED; i++) {
+        uint8_t niveau;
+        if (t < MONTEE_MS) {
+          // depuis le niveau courant, sans jamais redescendre
+          uint8_t monte = (uint8_t)(255UL * t / MONTEE_MS);
+          niveau = niveauLed[i] > monte ? niveauLed[i] : monte;
+        } else {
+          unsigned long debutLed = debutVague + (NB_LED - 1 - i) * VAGUE_PAS_MS;
+          if (t < debutLed) niveau = 255;
+          else if (t < debutLed + VAGUE_FONDU_MS) niveau = 255 - (uint8_t)(255UL * (t - debutLed) / VAGUE_FONDU_MS);
+          else niveau = 0;
+        }
+        ecrireLed(i, niveau);
+      }
+      break;
+    }
+    case VEILLE: {
+      uint8_t niveau = respiration(t);
+      for (uint8_t i = 0; i < NB_LED; i++) ecrireLed(i, i == LED_MA ? niveau : 0);
+      break;
+    }
+    case MARCHE:
+      for (uint8_t i = 0; i < NB_LED; i++) ecrireLed(i, i == surbrillance ? 255 : niveauMarche);
+      break;
+  }
+}
+
+void setup() {
+  uint8_t cause = MCUSR;            // cause du redémarrage, avant effacement
+  MCUSR = 0;
+  noterRedemarrage(cause);
+  pinMode(BROCHE_PI, OUTPUT);
+  digitalWrite(BROCHE_PI, LOW);     // Pi alimenté à la fin du chenillard (D-10)
+  for (uint8_t i = 0; i < NB_LED; i++) {
+    pinMode(LEDS[i], OUTPUT);
+    digitalWrite(LEDS[i], LOW);
+    niveauLed[i] = 0;
+  }
+  Serial.begin(115200);
+  Serial.println(F("SpotySalon nano v1.9 #cNumaProd"));
+  Serial.print(F("Redémarrage :"));
+  afficherCause(cause);
+  Serial.println();
+  debutEtatMs = millis();
+  Serial.println(F("ETAT chenillard"));
+}
+
+void loop() {
+  recevoir();
+  lireTest();
+  if ((etat == VEILLE || etat == MARCHE) && millis() - derniereTrameMs > DELAI_SILENCE_MS) {
+    Serial.println(F("Pi silencieux"));
+    changerEtat(ATTENTE_PI);
+  }
+  afficher();
+}

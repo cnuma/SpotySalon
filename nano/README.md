@@ -1,0 +1,66 @@
+# Programme de l'Arduino Nano (T16, D-10)
+
+`spotysalon-nano/spotysalon-nano.ino` : programme permanent du Nano de la
+carte d'interface, téléversé depuis le PC (`docs/codex/05_BUILD_AND_TEST.md`).
+`origine/` : image du programme d'origine (Nano 168), pour le retour arrière.
+
+## Rôle
+
+Le Nano alimente le Pi à la fin du chenillard, environ 3 s après la mise
+sous tension (v1.2 : alimenté dès la première instruction, le Nano restait
+bloqué), et affiche l'état sur les LED
+des boutons. Il ne lit aucun bouton : le Pi lit M/A et tient seul l'état
+veille / marche (G2) ; il l'envoie au Nano par la ligne de BP1.
+
+| État du Nano | Entrée | LED |
+|---|---|---|
+| chenillard | mise sous tension | tête qui va de M/A à BP5 puis revient (160 ms par pas), chaque LED s'éteignant en fondu en 480 ms derrière elle ; puis 400 ms éteintes, le Pi étant alimenté au milieu (v1.6) |
+| attente du Pi | fin du chenillard ; aucune trame valide depuis 7 s | M/A respire ; vague douce sur BP1 à BP5 : chaque LED respire en 3 s, 0,4 s après sa voisine de gauche (v1.9 ; v1.8 : chenillard sur BP1 à BP5 ; v1.6 et v1.7 : chenillard sur les six ; jusqu'à v1.5 : double clignotement de M/A) |
+| fin de l'attente | première trame `ETAT` reçue en attente | toutes montent à 100 % en 0,3 s, restent 0,5 s, puis s'éteignent une à une de BP5 vers M/A (120 ms d'écart, fondu de 0,2 s ; v1.6 : de M/A vers BP5) ; ensuite l'état demandé (v1.7) |
+| veille | trame `ETAT 0` | M/A respire (4 s), autres éteintes |
+| marche | trame `ETAT 1` | toutes au niveau de marche (défaut 50/255 perçu, soit un rapport cyclique de 10/255 comme le programme d'origine), le bouton en surbrillance à 255 |
+
+Index des LED (gauche → droite) : 0 M/A (D11), 1 BP1 (D3), 2 BP2 (D5),
+3 BP3 (D6), 4 BP4 (D9), 5 BP5 (D10, en défaut, T21). Le niveau demandé est un niveau perçu,
+corrigé pour l'oeil (rapport cyclique = niveau² / 255).
+
+## Liaison Pi → Nano
+
+Ligne JP1-6 (BP1) : sortie GPIO11 du Pi, entrée analogique A7 du Nano (à
+travers la résistance de 10 k du pont). Au repos, le Pi laisse GPIO11 en
+entrée (le pont tient la ligne à 0 V) ; il la passe en sortie le temps d'une
+trame, puis la rend.
+
+| Niveau lu par le Nano (sur 1023) | Sens |
+|---|---|
+| moins de 300 | repos (0 V) |
+| 300 à 899 | Pi à 3,3 V (environ 650) |
+| 900 et plus | appui sur BP1 (+5V) : réception abandonnée |
+
+Codage par durée des impulsions hautes, séparées par 2 ms à 0 V (au plus 6 ms) :
+
+| Symbole | Impulsion haute émise | Acceptée par le Nano |
+|---|---|---|
+| début | 12 ms | 9 à 16 ms |
+| bit 0 | 2 ms | 1 à 4 ms |
+| bit 1 | 6 ms | 4 à 8 ms |
+
+Trame : début, puis 24 bits, poids fort d'abord : commande, valeur, CRC-8
+(polynôme 0x07, valeur initiale 0, sur commande et valeur). Durée : 60 à
+200 ms selon les bits. Une trame invalide est ignorée ; le Pi répète l'état.
+
+| Commande | Valeur |
+|---|---|
+| `0x01` ETAT | 0 veille, 1 marche ; sert aussi de « Pi vivant », envoyée au moins toutes les 2 s |
+| `0x02` NIVEAU | niveau perçu des LED en marche (0 à 255) |
+| `0x03` SURBRILLANCE | index du bouton à mettre en avant (0 à 5), 255 = aucun ; prévu pour les radios (T19, T20) |
+
+Exemples : `ETAT 1` → `01 01 12` ; `ETAT 0` → `01 00 15`.
+
+## Port série (115200 bauds)
+
+Le Nano écrit ses changements d'état (`ETAT …`) et chaque trame reçue
+(`TRAME cmd val`, ou `TRAME rejetée (CRC)`). Commandes de test, terminées par
+Entrée, traitées comme une trame : `e0`, `e1`, `n<niveau>`, `s<index>`, et
+`h` (état courant). Ouvrir le moniteur série de l'IDE redémarre le Nano, donc
+coupe le Pi quelques secondes.

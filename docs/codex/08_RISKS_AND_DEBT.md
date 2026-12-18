@@ -15,6 +15,7 @@ dette introduite volontairement ajoute une ligne avant fusion.
 | R6 | Encodeur alimenté en 5 V (module type KY-040) | GPIO détruite, même encodeur inactif | P6 ; contrôle C2 tant que le module reste câblé (D-06) | Ouvert |
 | R7 | Morceaux téléchargés dans `/tmp` (`TMPDIR=/tmp`) si `/tmp` est sur la carte SD | Usure de la carte SD | `/tmp` en RAM par `tmp.mount` (T11, tests S1 à S5 OK le 17 déc. 2026) | Fermé (1.8.0) |
 | R8 | Coupure brutale de l'alimentation du Pi par l'Arduino Nano (IRF4905), sans arrêt du système | Carte SD ou système de fichiers abîmés si une écriture est en cours | Moins d'écritures depuis T11 ; carte SD écrite seulement lors des mises à jour (D-09, T15) | Ouvert |
+| R9 | Redémarrage du Nano (téléversement, port série ouvert avec DTR, plantage) : D2 retombe | Pi coupé quelques secondes, musique coupée | Protection lecture seule (D-09) ; pas de chien de garde sur le Nano ; lecture du port série sans DTR (`05_BUILD_AND_TEST.md`) | Ouvert |
 
 ## Surfaces exposées
 

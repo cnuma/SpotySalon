@@ -3,7 +3,7 @@
 Format : contexte, décision, options étudiées, justification, conséquences,
 date, statut (proposé, accepté, remplacé, abandonné). Une décision acceptée
 ne se modifie pas en silence : elle est remplacée par une nouvelle décision
-qui cite la précédente. Prochain numéro : D-09.
+qui cite la précédente. Prochain numéro : D-13.
 
 ## D-01 — Raspotify comme seul lecteur
 
@@ -140,3 +140,82 @@ qui cite la précédente. Prochain numéro : D-09.
   (deux coupures de la musique) ; `deploy-install.sh` v1.1 refuse
   d'installer quand `/` est en overlay. Les mises à jour du système se
   font à la main, protection désactivée.
+
+## D-10 — Le Pi toujours alimenté, veille tenue par le Pi, signalée au Nano par la ligne d'un bouton
+
+- Date : 18 décembre 2026 — Statut : accepté (principe)
+- Contexte : aujourd'hui seul le Nano est alimenté au démarrage et le bouton
+  marche/arrêt met le Pi sous tension : il faut attendre le démarrage du Pi
+  pour écouter Spotify. L'écran est alimenté et commandé par le Pi ; la LED
+  du bouton marche/arrêt, par le Nano. Le Nano et le Pi n'ont aucune liaison
+  entre eux, sauf les lignes des boutons qu'ils lisent tous les deux
+  (schéma du 21 mars 2022, `00_CONTEXT.md` § 2).
+- Décision (propriétaire) : le Nano met le Pi sous tension dès son propre
+  démarrage. Le bouton marche/arrêt ne coupe plus le Pi : il fait passer de
+  veille (écran noir, LED qui respire) à marche et inversement. Le Pi lit le
+  bouton et tient seul l'état (G2) ; il l'envoie au Nano en codes sur la
+  ligne d'un autre bouton, à une vitesse qu'un appui humain ne peut pas
+  produire.
+- Options étudiées : A le Nano et le Pi comptent chacun les appuis (désaccord
+  possible, par exemple après un appui pendant le démarrage du Pi) ; B le Pi
+  décide et prévient le Nano par une ligne de bouton (retenue) ; C fil
+  ajouté entre le Pi et le Nano (soudure). Variante du propriétaire : une
+  combinaison de boutons à 0 pour entrer en mode communication ; inutile, le
+  repos étant déjà à 0 et le Nano pouvant distinguer les niveaux.
+- Justification : aucune modification de la carte, un seul propriétaire de
+  l'état. Sur une ligne dont l'entrée du Nano est analogique, trois niveaux
+  se distinguent : repos 0 V, Pi environ 3,3 V, appui +5V (si le commun des
+  boutons est le +5V). Les entrées A6 et A7 ne savent que lire : JP1-5 ou
+  JP1-6 conviennent au sens Pi → Nano ; le bouton de cette ligne reste
+  utilisable. Côté Pi, la résistance de 10 k limite le courant à 0,5 mA au
+  plus en cas d'appui simultané.
+- Conséquences : nouveau programme du Nano (T16), versionné dans le dépôt
+  hors de `rootfs/` ; service du Pi qui lit le bouton marche/arrêt, commande
+  le rétroéclairage et envoie l'état ; message court avec somme de contrôle,
+  répété toutes les quelques secondes (« Pi vivant ») ; tant qu'aucun
+  message valable n'est reçu, le Nano montre un état « démarrage ». Un sens
+  Nano → Pi éventuel (A0 à A3) n'autorise jamais le Nano à forcer 0 V sur
+  une ligne (un appui mettrait le +5V sur sa sortie). R8 change de nature :
+  le Pi n'est plus coupé par le bouton.
+- Relevé du 18 déc. 2026 (`diag-boutons`) : commun des boutons au +5V ;
+  M/A sur JP1-1 (A0, GPIO17), sa LED sur D11 (D10 d'abord, inversion corrigée) ; BP5 (JP1-2) en défaut, à
+  écarter de la liaison. Ligne de la liaison proposée : JP1-6 (BP1, A7,
+  GPIO11).
+- Réponses du propriétaire (18 déc. 2026) : une lecture lancée du téléphone
+  en veille fait passer en marche ; aucune coupure du Pi par le bouton (une
+  coupure électrique du boîtier suffit en cas de blocage) ; LED : chenillard
+  gauche → droite → gauche à la mise sous tension, M/A en double
+  clignotement tant que le Pi n'a pas parlé, M/A qui respire en veille,
+  toutes les LED à niveau réduit en marche (pièce sombre, 20 à 30 %), et un
+  bouton en surbrillance (radio lancée, plus tard) : le niveau de marche et
+  la surbrillance sont commandés par le Pi dès la v1.0 du Nano
+  (`nano/README.md`).
+
+## D-11 — Écran noir en veille
+
+- Date : 18 décembre 2026 — Statut : accepté
+- Contexte : D-10 introduit l'état veille. D-08 affiche `SpotiPi - Salon`,
+  rétroéclairage allumé, quand rien ne joue.
+- Décision (propriétaire) : en veille, l'écran est noir (rétroéclairage
+  éteint, rien d'affiché). D-08 reste valable en marche, quand rien ne joue.
+- Conséquences : `lcd-watcher` (seul propriétaire de l'écran, P4) lit l'état
+  veille / marche écrit en RAM par le service du Pi qui lit M/A ; une
+  lecture lancée du téléphone fait passer en marche (D-10).
+## D-12 — Démarrage discret : veille dès la mise sous tension
+
+- Date : 18 décembre 2026 — Statut : accepté
+- Contexte : avec D-10, le Pi démarre avec le Nano ; le splash et
+  l'écran allumé au démarrage rendaient le boîtier « visible ».
+- Décision (propriétaire) : après une mise sous tension, le boîtier est en
+  veille : écran noir, pas de splash ; seuls un appui sur M/A ou une lecture
+  lancée depuis le téléphone le réveillent. Le splash (version, commit) est
+  affiché 3 s au premier réveil après une mise sous tension, puis plus
+  jusqu'à la coupure suivante.
+- Limite acceptée (propriétaire) : le PCF8574 du LCD démarre sorties à 1,
+  rétroéclairage allumé, jusqu'à ce que le Pi l'éteigne : quelques
+  secondes après une coupure du secteur.
+- Mise en œuvre : `lcd-splash.service` v1.2 lancé tôt (`sysinit.target`,
+  sans attendre le réseau) éteint le rétroéclairage ; `facade.py` écrit
+  `ETAT=veille` dans `/run/spotysalon/etat` ; `lcd-watcher` v1.5 éteint
+  l'écran en veille et affiche le splash au premier réveil (repère
+  `/run/spotysalon/splash_vu`, en RAM).

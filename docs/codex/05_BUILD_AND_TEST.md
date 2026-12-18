@@ -62,12 +62,16 @@ Sur le Pi, `deploy-install.sh` installe seulement les fichiers qui ont changé,
 sauvegarde chaque fichier remplacé dans
 `/var/backups/spotysalon/<date-heure>/`, recharge systemd si une unité a
 changé (`systemd-analyze verify` sur chaque unité), redémarre `lcd-watcher`
-si le watcher ou son unité a changé, contrôle le sha256 de chaque fichier
+si le watcher ou son unité a changé (et `facade` si le sien a changé, v1.2), contrôle le sha256 de chaque fichier
 installé, puis écrit `/etc/cnuma-release` seulement si tout est conforme. Il
 ne touche jamais à `raspotify.service` (P2) et ne lance pas le splash (G2).
 
 Fichiers déployés : `spotify-event.sh`, `lcd-watcher.py`, `lcd-splash.py`,
-`lcd-watcher.service`, `lcd-splash.service`. Restent hors déploiement, avec
+`facade.py`, `lcd-watcher.service`, `lcd-splash.service`, `facade.service`
+(`deploy.ps1` v1.1). `deploy-install.sh` v1.2 réactive chaque unité modifiée
+(`systemctl reenable`, selon sa section `[Install]` : `lcd-splash` passe de
+`multi-user.target` à `sysinit.target`) et redémarre `facade` si `facade.py`
+ou son unité a changé, avant `lcd-watcher`. Restent hors déploiement, avec
 une procédure à la main écrite ici : `/etc/raspotify/conf` et
 `/etc/asound.conf` (y toucher coupe le son), `tmp.mount` (exige un
 redémarrage du Pi, T11), et l'ancienne génération
@@ -253,6 +257,74 @@ Retour arrière complet : ouvrir l'écriture comme ci-dessus, puis
 et `sudo dphys-swapfile setup && sudo dphys-swapfile swapon`. Si le Pi ne
 redémarre plus après l'activation : retirer `overlayroot=tmpfs` de
 `cmdline.txt` sur la carte SD, depuis le PC.
+
+## Arduino Nano : sauvegarde et diagnostic (T16)
+
+Le Nano en place est le **Nano d'origine, clone CH340 à ATmega168** (19200
+bauds), programmé depuis le PC par l'IDE Arduino (carte « Arduino Nano »,
+processeur **« ATmega168 »**) ; il porte `nano/spotysalon-nano` depuis le
+18 déc. 2026, son programme d'origine est dans `nano/origine/`. Pour un
+clone ATmega328P à ancien chargeur (essayés hors de la carte) : processeur
+« ATmega328P (Old Bootloader) », 57600 bauds, `cpu=atmega328old` dans les
+commandes ci-dessous (avec « ATmega328P », le téléversement échoue en
+`not in sync`). Précautions :
+
+- brancher le câble USB **boîtier sous tension** : sinon le PC alimente le
+  réseau +5V de la carte (LED, et le Mean Well à l'envers par F1) ;
+- chaque ouverture du port série ou téléversement redémarre le Nano : D2
+  retombe et **le Pi est coupé** (protection lecture seule active, D-09) ;
+- baisser le volume de l'ampli (la masse du PC rejoint celle du boîtier).
+
+1) Sauvegarde du programme d'un Nano avant tout téléversement (le source
+est perdu ; seule l'image peut être relue). Fait le 18 déc. 2026 pour le
+Nano d'origine (ATmega168, `nano/origine/nano-origine.hex`) ; pour un
+ATmega328P à ancien chargeur : `-p atmega328p -b 57600`. Le numéro de port
+(`COMn`) se lit dans l'IDE, menu Outils > Port :
+
+```powershell
+# sur le PC, depuis la racine du dépôt
+$avr = Get-ChildItem "$env:LOCALAPPDATA\Arduino15\packages\arduino\tools\avrdude" -Directory | Select-Object -Last 1
+& "$($avr.FullName)\bin\avrdude.exe" -C "$($avr.FullName)\etc\avrdude.conf" -p atmega168 -c arduino -P COMn -b 19200 -U flash:r:transfert\nano-origine.hex:i
+```
+
+Si avrdude signale une signature différente (`0x1e940b` : ATmega168P ou
+168PA, marquage de la puce), remplacer `-p atmega168` par `-p atmega168p` ;
+en cas d'échec de synchronisation, essayer `-b 57600` puis `-b 115200`
+(chargeur remplacé sur certains clones). Retour au programme d'origine :
+même commande avec `-U flash:w:transfert\nano-origine.hex:i`.
+
+2) Diagnostic : ouvrir `tools/nano/diag-boutons/diag-boutons.ino` dans l'IDE,
+téléverser, ouvrir le moniteur série à 115200 bauds. Le Pi est alimenté en
+permanence (D2 à 1) ; la LED du bouton ne respire plus. Appuyer une fois sur
+chaque bouton, en notant lequel : le programme affiche la ligne JP1, l'entrée
+du Nano et la tension (attendu vers 5 000 mV si le commun est le +5V). Taper
+`1` à `6` puis Entrée allume la seule LED n : noter laquelle s'allume sur la
+face avant. Tant que le programme définitif n'est pas téléversé, le boîtier
+reste dans cet état (Pi toujours alimenté).
+
+Compilation de contrôle sur le PC, sans Nano branché :
+
+```powershell
+& "$env:LOCALAPPDATA\Programs\Arduino IDE\resources\app\lib\backend\resources\arduino-cli.exe" compile --fqbn arduino:avr:nano:cpu=atmega168 tools\nano\diag-boutons
+```
+
+3) Programme permanent (`nano/spotysalon-nano`, protocole dans
+`nano/README.md`) : compiler puis téléverser, depuis la racine du dépôt (le
+moniteur série de l'IDE doit être fermé) :
+
+```powershell
+$cli = "$env:LOCALAPPDATA\Programs\Arduino IDE\resources\app\lib\backend\resources\arduino-cli.exe"
+& $cli compile --fqbn arduino:avr:nano:cpu=atmega168 --upload -p COMn nano\spotysalon-nano
+```
+
+Sur l'ATmega168, v1.5 occupe 5 422 octets sur 14 336 et 273 octets de
+mémoire vive sur 1 024 (compilation du 18 déc. 2026).
+
+Attendu à la mise sous tension : chenillard, puis double clignotement de
+M/A tant que le service du Pi n'envoie rien. Le port série peut être lu sans
+redémarrer le Nano si le programme qui l'ouvre laisse DTR inactif (par
+exemple `System.IO.Ports.SerialPort` de PowerShell, `DtrEnable` à faux, sa
+valeur par défaut) ; le moniteur de l'IDE, lui, le redémarre.
 
 ## Tests sur le Pi
 

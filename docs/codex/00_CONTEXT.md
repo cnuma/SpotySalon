@@ -21,8 +21,8 @@ les fichiers installés ; les décisions sont dans `02_DECISIONS.md`.
 |---|---|---|
 | Carte | Raspberry Pi 3B | propriétaire |
 | Alimentation | Mean Well 5 A, sortie réglée à 5,18 V le 17 déc. 2026 (potentiomètre) ; alimente la carte d'interface et le hub USB | propriétaire |
-| Carte d'interface | « cNuma 2022/03 », faite par le propriétaire : fusibles 1 A et 3 A (« Raspberry »), Arduino Nano, transistor IRF4905 ; alimente le Pi par une nappe de 40 fils sur le connecteur GPIO (pas par le micro-USB) | photo et propriétaire, 17 déc. 2026 |
-| Arduino Nano (sur la carte d'interface) | pilote l'éclairage des boutons de la face avant (pour en décharger le Pi), alimente le rétroéclairage de l'écran LCD et met le Pi sous tension par l'IRF4905 ; relié au Pi par des transistors d'adaptation de tension (broches exactes non relevées) ; coupe l'alimentation du Pi brutalement, sans arrêt propre (R8) | propriétaire, 17 déc. 2026 |
+| Carte d'interface | « cNuma 2022/03 », faite par le propriétaire : fusibles 1 A et 3 A (« Raspberry »), Arduino Nano, transistor IRF4905 ; alimente le Pi par une nappe de 40 fils sur le connecteur GPIO (pas par le micro-USB) | photo et propriétaire, 17 déc. 2026 ; schéma ci-dessous |
+| Arduino Nano (sur la carte d'interface) | clone à puce CH340 (port série par USB), **ATmega168** (chargeur d'origine, 19200 bauds) : le Nano d'origine, remis en place par le propriétaire le 18 déc. 2026 et reprogrammé avec `nano/spotysalon-nano` (v1.2 puis v1.5) ; son programme d'origine n'y est plus, l'image est dans `nano/origine/`. Clones ATmega328P à ancien chargeur (57600 bauds, signature `1E 95 0F`) essayés le même jour, hors de la carte : le premier n'alimentait plus le Pi après le téléversement du programme v1.0 (D2 à 1 d'après le programme, Pi éteint ; Pi rallumé avec le Nano d'origine, donc chemin Q7 → IRF4905 → nappe bon), suspect (sortie D2), à ne pas réutiliser sans test ; le second ne démarre pas seul à la mise sous tension (F2). Le Nano pilote l'éclairage des boutons de la face avant (pour en décharger le Pi) et met le Pi sous tension par l'IRF4905 ; coupe l'alimentation du Pi brutalement, sans arrêt propre (R8). Source du programme d'origine non retrouvé (absent de `cnuma/volumioCase`), image sauvegardée dans `nano/origine/` : au démarrage, seul le Nano est alimenté, la LED du bouton marche/arrêt « respire », un appui met le Pi sous tension. Liaisons avec le Pi : voir « Carte d'interface » ci-dessous (le relevé du 17 déc. 2026, « transistors d'adaptation de tension », et le rétroéclairage du LCD fourni par le Nano ne sont pas confirmés par le schéma) | propriétaire, 17 et 18 déc. 2026 |
 | Hub USB | Waveshare USB-HUB-4U, alimenté directement par le Mean Well | photo et propriétaire, 17 déc. 2026 |
 | DAC | USB, Topping (logo sur la photo du 17 déc. 2026), carte ALSA n° 1 « D10s » : Topping D10s probable ; branché sur le hub à confirmer ; mixeur matériel `'D10s '` | `aplay -l`, `amixer -c 1 scontrols` |
 | Sortie par défaut | `hw:1,0` (`/etc/asound.conf`) | fichier |
@@ -36,11 +36,68 @@ les fichiers installés ; les décisions sont dans `02_DECISIONS.md`.
 | 2 (SDA), 3 (SCL) | I2C bus 1 : écran | `i2cdetect` |
 | 23, 24 | encodeur, voies A et B (laquelle est A : indifférent, le sens se règle dans le logiciel) | `find-encoder-pins.sh`, 17 déc. 2026 |
 | 25 | bouton de l'encodeur (appui central) | idem, confirmé par le propriétaire |
+| 17, 27, 22, 10, 9, 11 | boutons de la face avant JP1-1 à JP1-6, à travers les ponts 10 k / 20 k ; inutilisés depuis Volumio ; correspondance avec la face avant ci-dessous | schéma du 21 mars 2022, `diag-boutons` le 18 déc. 2026 |
 
 Relevé du 17 déc. 2026, résistances de tirage internes activées : les trois
 broches sont à 1 au repos et passent à 0 quand on tourne ou appuie (contacts
 vers la masse, actifs à l'état bas). Sans tirage interne, leur niveau au repos
 n'a pas été relevé : le service de l'encodeur doit activer le pull-up.
+
+### Carte d'interface (schéma du 21 mars 2022)
+
+Source : schéma EasyEDA « Volumio », feuille 1, rév. 1.0, du 21 mars 2022,
+fourni par le propriétaire le 18 déc. 2026 (image hors dépôt). Conformité de
+la carte réelle au schéma : à confirmer.
+
+| Repère | Liaison |
+|---|---|
+| J1 (alimentation) | F1 1 A → réseau « +5V » (Nano, LED, R7) ; F2 3 A → IRF4905 (Q9) → « 5V Raspberry » (Pi broches 2 et 4, LCD J4-1) |
+| Mise sous tension du Pi | Nano D2 → grille du 2N7000 Q7 ; Q7 passant tire la grille de l'IRF4905 à la masse (R7 10 k vers +5V sinon) : Pi alimenté. Aucune autre liaison Nano ↔ Pi que les lignes des boutons |
+| JP1 (6 boutons) | JP1-n → entrée du Nano (A0, A1, A2, A3, A6, A7) et, par 10 k puis 20 k vers la masse, point lu par le Pi (GPIO17, 27, 22, 10, 9, 11) ; l'autre côté des boutons est hors schéma : +5V selon le propriétaire, à mesurer |
+| J3 (LED des boutons, 8 broches) | J3-1 à 6 : drains des 2N7000 Q1 à Q6, grilles commandées par D3, D5, D6, D9, D10, D11 (les six sorties MLI du Nano), 10 k vers la masse ; J3-7 : +5V (commun des LED) ; J3-8 : 3V3 du Nano |
+| J2 (encodeur) | J2-1, 2, 3 → GPIO23, 24, 25, chacune avec 10 k vers le 3,3 V du Pi (R22, R24, R20) ; J2-4 masse ; J2-5 non reliée |
+| J4 (LCD) | J4-1 5V Raspberry, J4-2 masse, J4-3 SDA (GPIO2), J4-4 SCL (GPIO3) |
+
+Pont des boutons, bouton appuyé si l'autre côté est au +5V : la ligne JP1 est
+à +5V (le Nano lit environ 1023/1023) ; le Pi lit 5 × 20 / (10 + 20) =
+3,33 V, soit 3,45 V avec 5,18 V (calcul, non mesuré), un peu au-dessus de
+3,3 V mais sous le seuil de conduction des diodes de protection (environ
+3,6 V), courant négligeable. Si le Pi pilote son point à 3,3 V, la ligne du
+Nano monte à 3,3 V (environ 650/1023) ; un appui simultané fait passer au
+plus 0,5 mA dans la sortie du Pi, limités par la résistance de 10 k.
+
+Face avant, relevé du 18 déc. 2026 (`diag-boutons` v1.2, clone 328) : boutons
+de gauche à droite, M/A puis BP1 à BP5 (noms du propriétaire).
+
+| Bouton | Ligne | Nano | Pi | LED (sortie Nano, J3) |
+|---|---|---|---|---|
+| M/A | JP1-1 | A0 | GPIO17 | D11 (J3-6) |
+| BP1 | JP1-6 | A7 | GPIO11 | D3 (J3-1) |
+| BP2 | JP1-5 | A6 | GPIO9 | D5 (J3-2) |
+| BP3 | JP1-4 | A3 | GPIO10 | D6 (J3-3) |
+| BP4 | JP1-3 | A2 | GPIO22 | D9 (J3-4) |
+| BP5 | JP1-2 | A1 | GPIO27 | D10 (J3-5) : ne s'allume pas |
+
+LED de M/A et de BP5 corrigées le 18 déc. 2026 : le relevé du test des LED
+les avait inversées (D10 notée M/A) ; vérifié en faisant clignoter D10 seule
+(rien ne s'allume : c'est BP5, en défaut).
+
+Un appui donne 1023/1023 sur l'entrée du Nano (5 258 mV d'après sa référence
+interne, à 10 % près) : le commun des boutons est le +5V (mesure, confirme le
+propriétaire). Défaut sur BP5 (connectique, connu du propriétaire, T21) : sa
+LED ne s'allume pas et, sans appui, sa ligne reçoit des impulsions régulières
+d'environ 3,3 V (environ 27 détections par seconde, fréquence réelle non
+mesurée), qui montent à 5 V quand M/A est tenu : ligne mal tenue à la masse,
+qui capte des parasites. Côté Pi (18 déc. 2026), rien ne pilote ces broches :
+`pinctrl get` donne GPIO9, 10, 11, 17, 22 et 27 en entrée sans rappel, et
+`config.txt` n'a aucune ligne qui les concerne ; le rappel interne vers la
+masse sur GPIO27 (`pinctrl set 27 pd`) ne fait pas cesser les impulsions
+(134 détections en 5 s) : le parasite vient du câblage de BP5.
+
+Conséquences : SPI0 (GPIO10, 9, 11) est pris par les boutons 4 à 6 (T13 :
+passer par SPI1) ; l'encodeur ne reçoit aucun 5 V (P6 satisfait pour J2) ;
+le module I2C du LCD, alimenté en 5 V, peut tirer SDA et SCL au-dessus de
+3,3 V s'il a ses propres résistances de tirage (à vérifier).
 
 ### Mesures
 
@@ -107,7 +164,15 @@ ligne 1 `SpotiPi - Salon`, ligne 2 vide, rétroéclairage allumé. Le hook v1.5
 (`LIBRESPOT_PID`) ; le watcher vérifie qu'il existe toujours
 (`/proc/<pid>/comm`).
 
-Au démarrage, `lcd-splash.service` affiche 3 s `#cNumaProd` et, ligne 2, la
+Veille / marche (D-10 à D-12, T16, fusionnée dans `main` en 1.10.0 ;
+fichiers installés le 18 déc. 2026 depuis `0f66210`, conformes au dépôt d'après `deploy.ps1 -Verifier`) : `facade.py` (`facade.service`, Python du système, `python3-libgpiod`
+1.6.3) lit M/A sur GPIO17, passe en marche quand une lecture démarre, écrit
+`ETAT=veille|marche` dans `/run/spotysalon/etat` et envoie l'état au Nano sur
+GPIO11 (`nano/README.md`) ; `lcd-watcher` v1.5 éteint l'écran en veille et
+affiche le splash au premier réveil ; `lcd-splash` v1.2 ne fait plus que
+éteindre l'écran tôt au démarrage.
+
+Au démarrage (jusqu'à v1.9.0), `lcd-splash.service` affiche 3 s `#cNumaProd` et, ligne 2, la
 version et le commit déployé lus dans `/etc/cnuma-release` (par exemple `v1.7.0 63939da` ;
 `*` après le commit si des fichiers non commités ont été déployés). Ce fichier
 est écrit par `tools/deploy.ps1` (G5) ; `rootfs/etc/cnuma-release` est la
@@ -116,15 +181,18 @@ sans l'utiliser.
 
 ## 5. Fichiers sur le Pi
 
-État après la remise en service (T03), l'écran de repos (T12) et les outils de déploiement (T04), 17 décembre 2026 :
+État après la remise en service (T03), l'écran de repos (T12), les outils de déploiement (T04) et la face avant (T16, déployée le 18 déc. 2026) :
 
 | Fichier | Rôle | État |
 |---|---|---|
 | `/usr/local/bin/spotify-event.sh` | hook librespot | v1.5 (T12), appelé par `LIBRESPOT_ONEVENT` |
-| `/usr/local/bin/lcd-watcher.py` | affichage | v1.4 (T12), écran de repos |
-| `/usr/local/bin/lcd-splash.py` | écran de démarrage | v1.1 (T04), version et commit |
+| `/usr/local/bin/lcd-watcher.py` | affichage | v1.5 (T16), écran de repos, extinction en veille, splash au premier réveil |
+| `/usr/local/bin/lcd-splash.py` | écran de démarrage | v1.2 (T16), éteint l'écran tôt au démarrage |
+| `/usr/local/bin/facade.py` | face avant : M/A, état veille / marche, liaison vers le Nano | v1.0 (T16), Python du système |
 | `/etc/cnuma-release` | version déployée | écrit par `tools/deploy.ps1` (G5) |
 | `/etc/systemd/system/lcd-watcher.service` | service du watcher | actif, `User=cnuma`, Python de `/opt/lcd-venv` |
+| `/etc/systemd/system/lcd-splash.service` | service du splash | actif, rattaché à `sysinit.target` (T16) |
+| `/etc/systemd/system/facade.service` | service de la face avant | actif (T16) |
 | `/etc/systemd/system/lcd-daemon.service` | ancienne génération | désactivé (D-03), fichier conservé (T09) |
 | `/etc/raspotify/conf` | configuration de librespot | `LIBRESPOT_ONEVENT=/usr/local/bin/spotify-event.sh` ajouté en fin de fichier |
 | `/etc/systemd/system/tmp.mount` | `/tmp` en RAM (T11), copie de `/usr/share/systemd/tmp.mount` | installé et actif depuis le 17 déc. 2026, procédure T11 de `05_BUILD_AND_TEST.md` (hors `deploy.ps1`) |

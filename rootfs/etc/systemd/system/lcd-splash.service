@@ -1,11 +1,16 @@
+# /etc/systemd/system/lcd-splash.service
+# Depuis v1.2 (D-12) : éteint le rétroéclairage le plus tôt possible au
+# démarrage (le PCF8574 démarre sorties à 1, rétroéclairage allumé). Le
+# splash (version, commit) est affiché par lcd-watcher au premier réveil.
 [Unit]
-Description=LCD Boot Splash (#cNumaProd)
-After=network-online.target
-Before=lcd-watcher.service
+Description=LCD noir au démarrage (#cNumaProd)
+DefaultDependencies=no
+After=systemd-modules-load.service local-fs.target
+Before=lcd-watcher.service facade.service
 
 [Service]
 Type=oneshot
 ExecStart=/opt/lcd-venv/bin/python /usr/local/bin/lcd-splash.py
 
 [Install]
-WantedBy=multi-user.target
+WantedBy=sysinit.target
