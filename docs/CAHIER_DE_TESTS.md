@@ -121,11 +121,11 @@ infrarouge en place (T23).
 | Code | Action | Attendu | Bloque la fusion de | OK / KO, date |
 |---|---|---|---|---|
 | V1 | Sur le PC : `python tools/test_facade.py . <dossier temporaire>` | `RESULTAT OK` (23 contrôles, dont 9 pour la veille automatique) | `feature/veille-auto` | OK 18 déc. 2026 (PC) |
-| V2 | Délai réduit à 1 min (procédure de `05_BUILD_AND_TEST.md`), lecture en cours puis pause | 1 min après la pause : écran noir, M/A qui respire, l'ampli s'éteint ; `journalctl -u facade` : `veille (1 min sans lecture)` ; puis délai remis à 15 min | `feature/veille-auto` | |
+| V2 | Délai réduit à 1 min (procédure de `05_BUILD_AND_TEST.md`), lecture en cours puis pause | 1 min après la pause : écran noir, M/A qui respire, l'ampli s'éteint ; `journalctl -u facade` : `veille (1 min sans lecture)` ; puis délai remis à 15 min | — (facultatif : V4 a vérifié le vrai délai) | non fait |
 | V3 | Délai de 15 min : une lecture continue de plus de 15 min (album) | Reste en marche, ampli allumé, musique jamais coupée | `feature/veille-auto` | |
 | V4 | Délai de 15 min : mettre en pause, attendre 15 min | Veille, ampli éteint, vers 15 min après la pause | `feature/veille-auto` | OK 18 déc. 2026 (retour du propriétaire) : ampli et écran coupés après 15 min de pause |
 | V5 | Après V4 : relancer la lecture depuis le téléphone | Marche, ampli rallumé sur VID3, musique | `feature/veille-auto` | |
-| V6 | Délai de 15 min : appui sur M/A sans lancer de lecture, attendre 15 min | Veille, ampli éteint | `feature/veille-auto` | |
+| V6 | Délai de 15 min : appui sur M/A sans lancer de lecture, attendre 15 min | Veille, ampli éteint | `feature/veille-auto` | OK 18 déc. 2026 **sur PC seulement**, accepté par le propriétaire : cas « M/A sans lecture depuis 15 min : veille » de `tools/test_facade.py` (V1) ; à observer sur le Pi à l'usage |
 
 ## Résultats
 
@@ -169,3 +169,4 @@ infrarouge en place (T23).
 | 18 déc. 2026 | `feature/veille-auto` `76b18b0` (Pi en `7d22854`) | V4 | OK (retour du propriétaire) : pause depuis 15:43, veille vers 15:58, ampli éteint et écran noir | V5, V3, V6, V2 (facultatif), refermer la protection |
 | 18 déc. 2026 | `feature/veille-auto` `27b4837` (Pi en `7d22854`) | conformité Pi/dépôt (P1) après fermeture de la protection et redémarrage | OK : `/` en `overlay` ; `/etc/cnuma-release` `v1.10.0 7d22854` ; `facade.py` v1.1 ; `facade`, `lcd-watcher`, `raspotify` actifs ; `deploy.ps1 -Verifier` : sha256 des 7 fichiers identiques à `rootfs/`, résultat OK. La configuration déployée est bien sur la carte SD | I3, V5, V3, V6 |
 | 18 déc. 2026 | `feature/ir-ampli` `d4d8bf3` (Nano v1.10) | I3 | OK (retour du propriétaire) : lecture lancée boîtier en veille, ampli éteint, l'ampli s'allume sur VID3 ; délai non relevé ; I1 à I9 tous OK | fusion dans `main` en 1.11.0, avec accord |
+| 18 déc. 2026 | `feature/veille-auto` `c40bc34` (Pi en `7d22854`) | état avant V3, V5 ; V1 relancé ; V6 | état conforme : `v1.10.0 7d22854`, `/` en `overlay`, `facade` actif, `NRestarts=0`, aucun délai de test ; `raspotify.local` répond depuis le PC ; V1 `RESULTAT OK` ; V6 accepté sur la simulation (propriétaire), V2 rendu facultatif | V3, V5 sur le Pi à la prochaine écoute (avec `ps` de `facade` et `librespot`, `get_throttled`, `journalctl -u facade`), puis fusion dans `main` en 1.12.0 |
