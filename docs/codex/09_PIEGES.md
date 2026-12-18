@@ -107,6 +107,12 @@ n'en recopie aucun. Un piège qui ne vaut plus est barré, avec sa date.
   les commandes sans `$` (`find`, `pgrep`), ou l'échapper par l'accent grave
   (`` `$ ``).
 
+- **Long bloc collé dans le terminal SSH, tronqué** (18 déc. 2026, essai
+  de `dmix`) : un bloc `bash <<'EOF'` d'une quarantaine de lignes est
+  arrivé amputé de sa fin (lignes mêlées à l'écho), et le script s'est
+  arrêté au milieu sans message. Au-delà d'une vingtaine de lignes, livrer
+  un script dans `tools/pi/`, copié par `scp` puis lancé.
+
 ## Arduino Nano
 
 - **Alimenter le Pi dès le démarrage du Nano le bloque** (18 déc. 2026) :

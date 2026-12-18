@@ -399,6 +399,22 @@ démarrage remonte la couche en lecture seule ; les réglages sont déjà
 Sur le PC : `python tools/test_reglages.py . <dossier temporaire vide>`
 (page sur 127.0.0.1, sauvegarde sur une fausse couche).
 
+## Essai du mélangeur dmix (T20, D-20)
+
+`tools/pi/essai-dmix.sh` : protection lecture seule active seulement (il
+refuse sinon). Il pose en RAM un `/etc/asound.conf` à mélangeur `dmix`
+(44,1 kHz, la fréquence de Spotify) et installe `mpg123` en RAM, redémarre
+`raspotify` une fois (coupure de la musique), puis guide trois cas :
+Spotify seul, radio par-dessus Spotify, radio seule puis Spotify lancé du
+téléphone (le cas qui fait planter librespot sans mélangeur,
+`09_PIEGES.md`). Le prochain redémarrage remet tout comme avant.
+
+```powershell
+# sur le PC, depuis la racine du dépôt
+scp tools/pi/essai-dmix.sh cnuma@<HOTE_PI>:/tmp/
+ssh -t cnuma@<HOTE_PI> "bash /tmp/essai-dmix.sh"
+```
+
 ## Tests sur le Pi
 
 ```bash
