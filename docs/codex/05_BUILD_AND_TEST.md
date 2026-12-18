@@ -344,12 +344,20 @@ Réglage provisoire, en RAM (`/run`), perdu au redémarrage : le fichier
 installé n'est pas modifié (P1). Le redémarrage de `facade` ramène le
 boîtier en veille (D-12), donc éteint l'ampli.
 
+Deux blocs à lancer séparément, le second seulement après le test : collés
+ensemble, le délai de 60 s est retiré une seconde après avoir été posé
+(relevé du 18 déc. 2026).
+
 ```bash
-# sur le Pi : délai de 60 s
+# bloc A, sur le Pi : délai de 60 s ; attendu Environment=FACADE_INACTIVITE_S=60
 sudo mkdir -p /run/systemd/system/facade.service.d
 printf '[Service]\nEnvironment=FACADE_INACTIVITE_S=60\n' | sudo tee /run/systemd/system/facade.service.d/test.conf
 sudo systemctl daemon-reload && sudo systemctl restart facade
-# retour au délai de 15 min
+systemctl show facade -p Environment
+```
+
+```bash
+# bloc B, après le test : retour au délai de 15 min
 sudo rm /run/systemd/system/facade.service.d/test.conf
 sudo systemctl daemon-reload && sudo systemctl restart facade
 ```
