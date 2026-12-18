@@ -84,7 +84,11 @@ propriétaire). Défaut sur BP5 (connectique, connu du propriétaire, T21) : sa
 LED ne s'allume pas et, sans appui, sa ligne reçoit des impulsions régulières
 d'environ 3,3 V (environ 27 détections par seconde, fréquence réelle non
 mesurée), qui montent à 5 V quand M/A est tenu : ligne mal tenue à la masse,
-qui capte des parasites.
+qui capte des parasites. Côté Pi (18 déc. 2026), rien ne pilote ces broches :
+`pinctrl get` donne GPIO9, 10, 11, 17, 22 et 27 en entrée sans rappel, et
+`config.txt` n'a aucune ligne qui les concerne ; le rappel interne vers la
+masse sur GPIO27 (`pinctrl set 27 pd`) ne fait pas cesser les impulsions
+(134 détections en 5 s) : le parasite vient du câblage de BP5.
 
 Conséquences : SPI0 (GPIO10, 9, 11) est pris par les boutons 4 à 6 (T13 :
 passer par SPI1) ; l'encodeur ne reçoit aucun 5 V (P6 satisfait pour J2) ;
