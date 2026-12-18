@@ -15,7 +15,7 @@ veille / marche (G2) ; il l'envoie au Nano par la ligne de BP1.
 | État du Nano | Entrée | LED |
 |---|---|---|
 | chenillard | mise sous tension | tête qui va de M/A à BP5 puis revient (160 ms par pas), chaque LED s'éteignant en fondu en 480 ms derrière elle ; puis 400 ms éteintes, le Pi étant alimenté au milieu (v1.6) |
-| attente du Pi | fin du chenillard ; aucune trame valide depuis 7 s | même chenillard, en boucle (v1.6 ; jusqu'à v1.5 : double clignotement de M/A) |
+| attente du Pi | fin du chenillard ; aucune trame valide depuis 7 s | M/A respire, chenillard en boucle sur BP1 à BP5 (v1.8 ; v1.6 et v1.7 : chenillard sur les six ; jusqu'à v1.5 : double clignotement de M/A) |
 | fin de l'attente | première trame `ETAT` reçue en attente | toutes montent à 100 % en 0,3 s, restent 0,5 s, puis s'éteignent une à une de BP5 vers M/A (120 ms d'écart, fondu de 0,2 s ; v1.6 : de M/A vers BP5) ; ensuite l'état demandé (v1.7) |
 | veille | trame `ETAT 0` | M/A respire (4 s), autres éteintes |
 | marche | trame `ETAT 1` | toutes au niveau de marche (défaut 50/255 perçu, soit un rapport cyclique de 10/255 comme le programme d'origine), le bouton en surbrillance à 255 |

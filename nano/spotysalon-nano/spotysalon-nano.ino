@@ -1,7 +1,7 @@
 // -----------------------------------------------------------------------------
 // Projet    : SpotySalon - programme de l'Arduino Nano (carte d'interface)
 // Fichier   : nano/spotysalon-nano/spotysalon-nano.ino
-// Version   : v1.7  (2026-12-18)
+// Version   : v1.8  (2026-12-18)
 // Signature : #cNumaProd
 // Journal   : v1.0 réécriture complète (T16, D-10) : Pi alimenté dès la mise
 //             sous tension, chenillard, attente du Pi, veille (LED M/A qui
@@ -32,6 +32,9 @@
 //             autour de la mise sous tension du Pi (appel de courant).
 //             v1.7 extinction de fin vers la gauche : de BP5 vers M/A, qui
 //             s'éteint en dernier puis respire (propriétaire).
+//             v1.8 attente du Pi : M/A respire, le chenillard tourne sur
+//             BP1 à BP5 (propriétaire) ; le premier aller-retour, avant la
+//             mise sous tension du Pi, garde les six LED.
 // Carte     : Arduino Nano, clone CH340, ATmega168 (Nano d'origine) ; IDE :
 //             « Arduino Nano », processeur « ATmega168 ». Compile aussi pour
 //             un ATmega328P (« ATmega328P (Old Bootloader) »).
@@ -294,19 +297,30 @@ void lireTest() {
 
 // Chenillard aller-retour M/A -> BP5 -> M/A en boucle ; chaque LED s'éteint
 // en fondu pendant TRAINEE_MS après le passage de la tête.
-uint8_t positionTete(unsigned long pas) {
-  uint8_t p = pas % PAS_ALLER_RETOUR;
-  return p < NB_LED ? p : PAS_ALLER_RETOUR - p;
+// premiere : index de la première LED du chenillard (0 : les six, 1 : BP1 à BP5).
+uint8_t positionTete(unsigned long pas, uint8_t premiere) {
+  uint8_t nb = NB_LED - premiere;
+  uint8_t ar = 2 * (nb - 1);
+  uint8_t p = pas % ar;
+  return premiere + (p < nb ? p : ar - p);
 }
 
-void chenillard(unsigned long t) {
+// Respiration (triangle sur le niveau perçu), départ au minimum.
+uint8_t respiration(unsigned long t) {
+  unsigned long p = t % PERIODE_RESPIRATION_MS;
+  unsigned long demi = PERIODE_RESPIRATION_MS / 2;
+  unsigned long x = p < demi ? p : PERIODE_RESPIRATION_MS - p;
+  return RESPIRATION_MIN + (uint8_t)((RESPIRATION_MAX - RESPIRATION_MIN) * x / demi);
+}
+
+void chenillard(unsigned long t, uint8_t premiere) {
   unsigned long pas = t / PAS_CHENILLARD_MS;
   uint8_t niveau[NB_LED] = {0};
   for (unsigned long j = 0; j * PAS_CHENILLARD_MS < TRAINEE_MS + PAS_CHENILLARD_MS && j <= pas; j++) {
     unsigned long depuis = t - (pas - j) * PAS_CHENILLARD_MS;
     if (depuis >= TRAINEE_MS) continue;
     uint8_t n = 255 - (uint8_t)(255UL * depuis / TRAINEE_MS);
-    uint8_t i = positionTete(pas - j);
+    uint8_t i = positionTete(pas - j, premiere);
     if (n > niveau[i]) niveau[i] = n;
   }
   for (uint8_t i = 0; i < NB_LED; i++) ecrireLed(i, niveau[i]);
@@ -321,7 +335,7 @@ void afficher() {
       // (appel de courant, 09_PIEGES.md), puis le chenillard reprend en boucle
       unsigned long passe = (PAS_ALLER_RETOUR + 1UL) * PAS_CHENILLARD_MS + TRAINEE_MS;
       if (t < passe) {
-        chenillard(t);
+        chenillard(t, 0);
       } else {
         toutesLeds(0);
         if (!piAlimente && t >= passe + NOIR_PI_MS / 2) {
@@ -334,7 +348,8 @@ void afficher() {
       break;
     }
     case ATTENTE_PI:
-      chenillard(t);
+      chenillard(t, 1);                 // BP1 à BP5
+      ecrireLed(LED_MA, respiration(t));
       break;
     case FIN_ATTENTE: {
       // montée à 100 %, plein, puis extinction une à une de BP5 vers M/A
@@ -361,11 +376,7 @@ void afficher() {
       break;
     }
     case VEILLE: {
-      // respiration de M/A (triangle sur le niveau perçu)
-      unsigned long p = t % PERIODE_RESPIRATION_MS;
-      unsigned long demi = PERIODE_RESPIRATION_MS / 2;
-      unsigned long x = p < demi ? p : PERIODE_RESPIRATION_MS - p;
-      uint8_t niveau = RESPIRATION_MIN + (uint8_t)((RESPIRATION_MAX - RESPIRATION_MIN) * x / demi);
+      uint8_t niveau = respiration(t);
       for (uint8_t i = 0; i < NB_LED; i++) ecrireLed(i, i == LED_MA ? niveau : 0);
       break;
     }
@@ -387,7 +398,7 @@ void setup() {
     niveauLed[i] = 0;
   }
   Serial.begin(115200);
-  Serial.println(F("SpotySalon nano v1.7 #cNumaProd"));
+  Serial.println(F("SpotySalon nano v1.8 #cNumaProd"));
   Serial.print(F("Redémarrage :"));
   afficherCause(cause);
   Serial.println();
