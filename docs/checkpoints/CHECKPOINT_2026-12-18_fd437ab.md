@@ -12,7 +12,7 @@ fusionnée dans `main` après le test d'écoute Q2.
 | Version | `1.14.0` (documentation seule depuis `11dae95`) |
 | Déployé sur le Pi | étiquette `v1.13.0` / `f129605` au dernier relevé ; le Pi a servi depuis aux essais de `feature/radios` (D-20, `dmix`) : écart Pi/`main` à relever par `deploy.ps1 -Verifier` |
 | Config Raspotify sur le Pi | modifiée à la main le 18 déc. 2026 (D-22), enregistrée sur la carte (copie `/media/root-ro` vérifiée) ; `rootfs/etc/raspotify/conf` mis à jour d'après le bilan, pas encore comparé au Pi |
-| Autres branches | `feature/radios` (T20, D-20, D-21, autre session, non fusionnée) ; `docs/ir-deux-diodes` (seconde diode infrarouge, numérotée T30, non fusionnée) ; `docs/decisions-web-radios` fusionnée, à supprimer avec accord |
+| Autres branches | `feature/radios` (T20, D-20, D-21, autre session, non fusionnée) ; `docs/ir-deux-diodes` (seconde diode infrarouge, numérotée T30, non fusionnée) ; `docs/decisions-web-radios` déjà supprimée |
 | Compteurs | décisions : prochain D-23 sur `main` (D-20, D-21 sur `feature/radios`) ; sujets : `main` dit « prochain T30 », mais T30 est pris sur `docs/ir-deux-diodes` : à corriger à sa fusion |
 | Dossiers de travail | `SpotySalon` (`main` local en `8e16110`, en retard sur le dépôt distant : `git pull` quand il est libre), `SpotySalon-radios` (`feature/radios`), `SpotySalon-referentiel` (détaché, gardé pour le schéma de 2022) |
 | Matériel | inchangé ; BP5 en défaut (T21) ; câble Ethernet du Pi et LED de BP5 vus sur photo, à vérifier (T28) |
