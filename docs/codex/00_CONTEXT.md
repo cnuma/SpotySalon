@@ -145,7 +145,7 @@ sont perdus.
 | Autre librespot | `/usr/local/bin/librespot` 0.7.1, compilé à la main (nov. 2025), **non utilisé** par le service |
 | MPRIS / D-Bus | absent des deux librespot : pas de commande locale de la lecture |
 | Environnement Python de l'écran | `/opt/lcd-venv` (RPLCD 1.4.0, unidecode) |
-| Carte SD en lecture seule (T15, D-09) | `overlayroot` 0.18 (et `cryptsetup`, dépendance) installé le 17 déc. 2026 ; `/` en overlay sur tmpfs et partition de démarrage en lecture seule ; échange supprimé ; minuteries `apt-daily`, `apt-daily-upgrade`, `man-db` désactivées ; 49 paquets du système en attente de mise à jour au 17 déc. 2026 (à faire protection désactivée) |
+| Carte SD en lecture seule (T15, D-09) | `overlayroot` 0.18 (et `cryptsetup`, dépendance) installé le 17 déc. 2026 ; `/` en overlay sur tmpfs et partition de démarrage en lecture seule ; échange supprimé ; minuteries `apt-daily`, `apt-daily-upgrade`, `man-db` désactivées ; 49 paquets du système en attente de mise à jour au 17 déc. 2026 (à faire protection désactivée) ; relevé du 18 déc. 2026 (`findmnt`) : `/` monté par `overlayroot`, couche réelle `/media/root-ro` (`/dev/mmcblk0p2`, ext4, `ro,relatime`), surcouche `/media/root-rw/overlay` en RAM (D-16) |
 
 ## 4. Chaîne d'affichage
 
