@@ -8,3 +8,6 @@
 *.png binary
 *.jpg binary
 *.tgz binary
+
+# Images de flash du Nano (avrdude) : gardees octet pour octet
+*.hex -text
