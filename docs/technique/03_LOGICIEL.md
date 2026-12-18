@@ -1,0 +1,244 @@
+# 03 — Logiciel
+
+Une fiche par composant écrit pour le boîtier, d'après le code de `main`.
+Le code fait foi : chaque fiche cite le fichier et sa version d'en-tête.
+Vue d'ensemble : `01_ARCHITECTURE.md`.
+
+## Socle
+
+| Élément | Valeur |
+|---|---|
+| Système | Raspberry Pi OS (Python 3.11, base Debian 12 « Bookworm » à confirmer) |
+| Nom d'hôte, utilisateur | `Raspotify`, `cnuma` |
+| Récepteur | paquet `raspotify` 0.48.1, `/usr/bin/librespot` 0.8.0, `raspotify.service` |
+| Configuration du récepteur | `/etc/raspotify/conf` (root seulement) : `LIBRESPOT_NAME="SpotiPi - Salon"`, débit 320 kbit/s, volume initial 50, `LIBRESPOT_ONEVENT=/usr/local/bin/spotify-event.sh` |
+| Python de l'écran | `/opt/lcd-venv` : RPLCD 1.4.0, unidecode |
+| Python de la face avant | Python du système avec `python3-libgpiod` 1.6.3 (API v1) |
+| Protection de la carte SD | `overlayroot` : `/` en surcouche sur tmpfs, partition de démarrage en lecture seule (D-09) |
+
+Librespot n'offre aucune commande locale (ni MPRIS ni D-Bus) : le boîtier
+peut lire ce qui joue, pas piloter la lecture (pause, morceau suivant).
+
+## Fichiers d'état en RAM
+
+| Fichier | Écrit par | Lu par | Contenu |
+|---|---|---|---|
+| `/run/librespot/meta.env` | hook | `facade.py`, `lcd-watcher` | `TITLE`, `ARTIST`, `ALBUM`, `DURATION_MS`, `POSITION_MS`, `STATE` (`playing`, `paused`, `stopped`, `unknown`), `UPDATED_TS`, `VOLUME`, `LIBRESPOT_PID` |
+| `/run/librespot/lcd_raw.txt` | hook | `lcd-watcher` (détection d'un changement) | titre et artiste bruts, une ligne chacun |
+| `/run/librespot/lcd_cache.txt` | hook | personne (ancienne génération) | titre et artiste tronqués à 16 caractères |
+| `/run/librespot/nowplaying.txt` | hook | personne (aide au diagnostic) | journal des événements, limité à 600 lignes |
+| `/run/spotysalon/etat` | `facade.py` | `lcd-watcher` | `ETAT=veille\|marche`, `REVEILS` (nombre de passages en marche), `UPDATED_TS` |
+| `/run/spotysalon/bouton` | `facade.py` | personne pour l'instant (futur lecteur de radios, T20) | `BOUTON` (2 à 4, dernier bouton appuyé), `APPUIS` (compteur), `UPDATED_TS` |
+| `/run/spotysalon/splash_vu` | `lcd-watcher` | `lcd-watcher` | repère vide : splash déjà montré depuis la mise sous tension |
+
+Format `CLE=valeur`, une par ligne. Les deux fichiers principaux sont écrits
+dans un fichier temporaire puis renommés : un lecteur ne voit jamais un
+fichier à moitié écrit. Tout est effacé à chaque démarrage.
+
+---
+
+## Hook librespot — `spotify-event.sh`
+
+| | |
+|---|---|
+| Fichier | `rootfs/usr/local/bin/spotify-event.sh` → `/usr/local/bin/spotify-event.sh`, v1.5 |
+| Lancé par | librespot, à chaque événement (`LIBRESPOT_ONEVENT`), sous l'utilisateur de Raspotify |
+| Entrées | variables de librespot : `PLAYER_EVENT`, `NAME`, `ARTISTS`, `ALBUM`, `DURATION_MS`, `POSITION_MS`, `VOLUME`… ; `meta.env` précédent |
+| Sorties | fichiers de `/run/librespot/` |
+
+Fonctionnement :
+
+1. `umask 022` : Raspotify impose `077`, l'écran (utilisateur `cnuma`) ne
+   pourrait rien lire (P3).
+2. Verrou `flock` d'au plus 2 s : librespot peut lancer plusieurs
+   événements à la fois ; au-delà, le hook continue sans verrou plutôt
+   que de bloquer.
+3. État déduit de l'événement : `playing`, `paused`, `stopped` ; un
+   `track_changed` garde l'état précédent (un morceau suivant en pause
+   reste en pause).
+4. Position : celle de l'événement si elle y est ; 0 à un changement de
+   morceau ; sinon l'estimation précédente prolongée du temps écoulé, pour
+   que le temps restant ne recule pas sur un événement de volume.
+5. Champs vides d'un événement partiel : on garde les dernières valeurs
+   connues.
+6. `LIBRESPOT_PID` : le processus parent s'il s'appelle `librespot`. Si ce
+   numéro change, Raspotify a redémarré : l'ancien état est considéré
+   comme arrêté (D-08).
+7. Écriture de `meta.env` (temporaire puis renommage), puis `exit 0`
+   toujours (P2).
+
+Le hook ne fait que des opérations courtes (G1) : il ne lance aucun
+processus long et ne touche pas à l'écran.
+
+## Écran — `lcd-watcher.py`
+
+| | |
+|---|---|
+| Fichier | `rootfs/usr/local/bin/lcd-watcher.py`, v1.5 ; unité `lcd-watcher.service` |
+| Lancé par | systemd, `Restart=always` (3 s), utilisateur `cnuma`, groupe `i2c`, Python de `/opt/lcd-venv` |
+| Entrées | `meta.env`, `lcd_raw.txt`, `/run/spotysalon/etat`, `/etc/cnuma-release` (splash) |
+| Sorties | LCD (I2C `0x27`, bus 1) ; repère `splash_vu` |
+
+Une passe toutes les 0,5 s :
+
+1. **Veille** (`ETAT=veille`) : effacement et rétroéclairage éteint, une
+   seule fois ; puis rien jusqu'au réveil (D-11).
+2. **Réveil** : rétroéclairage rallumé ; au premier réveil depuis la mise
+   sous tension (pas de `splash_vu`), splash 3 s : `#cNumaProd`, puis
+   version et commit lus dans `/etc/cnuma-release` (`*` si déployé avec des
+   fichiers non commités) (D-12).
+3. **Repos** (état autre que lecture ou pause, ou librespot disparu) :
+   `SpotiPi - Salon` seul (D-08).
+4. **Lecture ou pause** : ligne 1 `Vol:050 ▶ -3:25` (volume en %, icône
+   lecture ou pause dessinée en caractères personnalisés, temps restant
+   calé à droite) ; ligne 2 `Artiste - Titre`, défilement après 0,9 s si
+   le texte dépasse 16 caractères.
+
+- Le temps restant est estimé par l'écran entre deux événements
+  (`POSITION_MS` + temps écoulé depuis `UPDATED_TS`).
+- Le texte passe par `unidecode` : l'écran HD44780 n'a pas d'accents.
+- Une ligne n'est réécrite que si elle change (moins de trafic I2C).
+- Sans fichier `etat` (`facade.py` arrêté), il se comporte comme la v1.4 :
+  écran toujours allumé.
+- Toute erreur (écran débranché, I2C) est ignorée et la passe recommence
+  0,2 s plus tard.
+
+## Écran noir au démarrage — `lcd-splash.py`
+
+| | |
+|---|---|
+| Fichier | `rootfs/usr/local/bin/lcd-splash.py`, v1.2 ; unité `lcd-splash.service` |
+| Lancé par | systemd, une fois, tôt (`sysinit.target`, sans attendre le réseau), root, avant `facade` et `lcd-watcher` |
+
+Attend `/dev/i2c-1` (15 s au plus), efface l'écran et éteint le
+rétroéclairage. Le module de l'écran démarre allumé ; ce service raccourcit
+ce moment (D-12). Le nom est historique : le splash lui-même est affiché par
+`lcd-watcher`.
+
+## Face avant — `facade.py`
+
+| | |
+|---|---|
+| Fichier | `rootfs/usr/local/bin/facade.py`, v1.2 ; unité `facade.service` |
+| Lancé par | systemd, `Restart=always` (3 s), utilisateur `cnuma`, groupe `gpio`, Python du système ; `RuntimeDirectory=spotysalon` (crée `/run/spotysalon`, gardé au redémarrage du service) |
+| Entrées | GPIO17 (M/A), GPIO9, 10, 22 (BP2 à BP4), `meta.env` |
+| Sorties | `/run/spotysalon/etat` et `bouton` ; trames vers le Nano sur GPIO11 ; journal (`journalctl -u facade`) |
+
+Boucle toutes les 20 ms :
+
+1. **M/A** : un appui validé par 3 passes stables (environ 60 ms
+   d'antirebond) bascule veille ↔ marche ; il faut relâcher avant l'appui
+   suivant.
+2. **Lecture** : toutes les 0,5 s, lit `meta.env` ; le passage à « en
+   lecture » (`STATE=playing` et librespot vivant) fait passer en marche
+   (D-10).
+3. **Veille automatique** : en marche, sans lecture depuis 15 min, retour
+   en veille (D-14). Le délai repart à chaque passage en marche et tant
+   qu'une lecture est en cours ; « sans lecture » : pause, arrêt ou
+   librespot absent.
+4. **Boutons BP2 à BP4** (D-18) : chacun son antirebond (3 passes) ; un
+   appui maintenu compte une fois. Un appui validé : écrit `bouton`, met la
+   LED du bouton en surbrillance, relance le délai de veille, et fait
+   passer en marche si besoin.
+5. **Nano** : l'état (`ETAT`) est envoyé à chaque changement et au moins
+   toutes les 2 s (« Pi vivant ») ; le niveau des LED en marche (`NIVEAU`,
+   50) et la surbrillance (`SURBRILLANCE`) toutes les 30 s, et la
+   surbrillance aussi à chaque appui. Au retour en veille, la surbrillance
+   est effacée (255).
+
+- Démarre toujours en veille (D-12) : un redémarrage du service en marche
+  ramène en veille, et le Nano éteint l'ampli (D-13).
+- Chaque changement est écrit dans le journal : `marche (bouton M/A)`,
+  `marche (lecture)`, `bouton BP2` puis `marche (bouton BP2)`,
+  `veille (bouton M/A)`, `veille (15 min sans lecture)`.
+- Une trame est émise par attente active (`time.sleep` n'est pas assez
+  précis) : 60 à 200 ms toutes les 2 s, d'où environ 7,9 % d'un cœur et
+  8,5 Mo (relevé G6 de la v1.2, 18 déc. 2026, test B9). Pendant l'envoi
+  d'une trame, les boutons ne sont pas lus : un appui très bref peut être
+  manqué (D-18).
+- Erreur GPIO ou `/run` : écrite dans le journal, nouvel essai 1 s plus
+  tard ; une panne du service ne touche pas à la musique (P2).
+- Variables d'environnement : `FACADE_INACTIVITE_S` (délai de la veille
+  automatique en secondes, 900 par défaut ; réduit pour un test sans
+  modifier le fichier installé, `05_BUILD_AND_TEST.md`) ; `FACADE_RUN_DIR`
+  et `FACADE_META` (chemins, pour la simulation sur le PC,
+  `tools/test_facade.py`).
+- Prévu (D-15) : le délai sera lu dans le fichier de réglages de la page
+  web (T18), 15 min par défaut.
+
+## Programme du Nano — `spotysalon-nano.ino`
+
+| | |
+|---|---|
+| Fichier | `nano/spotysalon-nano/spotysalon-nano.ino`, v1.10 (7 694 octets sur 14 336, 344 octets de RAM sur 1 024) |
+| Installé par | téléversement depuis le PC (`docs/codex/05_BUILD_AND_TEST.md`) ; image d'origine dans `nano/origine/` |
+| Entrées | A7 (trames du Pi) ; port série (commandes de test) |
+| Sorties | D2 (alimentation du Pi), LED des boutons, D4 (infrarouge), port série (journal) |
+
+États :
+
+```mermaid
+stateDiagram-v2
+    [*] --> CHENILLARD : mise sous tension
+    CHENILLARD --> ATTENTE_PI : fin du chenillard, Pi alimenté
+    ATTENTE_PI --> FIN_ATTENTE : première trame ETAT
+    FIN_ATTENTE --> VEILLE : ETAT 0
+    FIN_ATTENTE --> MARCHE : ETAT 1
+    VEILLE --> MARCHE : ETAT 1 (ampli allumé)
+    MARCHE --> VEILLE : ETAT 0 (ampli éteint)
+    VEILLE --> ATTENTE_PI : 7 s sans trame
+    MARCHE --> ATTENTE_PI : 7 s sans trame
+```
+
+- La boucle ne bloque jamais longtemps : réception, commandes de test, LED
+  et séquence infrarouge sont servies à chaque tour. Seule l'émission d'un
+  code infrarouge occupe le Nano environ 170 ms ; une trame du Pi reçue à
+  ce moment est perdue, puis répétée par le Pi.
+- **Réception** : la ligne A7 est échantillonnée en continu ; les
+  impulsions sont classées par durée (début, bit 0, bit 1) ; 24 bits
+  reçus et CRC-8 juste : l'ordre est appliqué. Un niveau d'appui (900 et
+  plus) abandonne la trame en cours.
+- **LED** : niveaux perçus corrigés pour l'œil (rapport cyclique = niveau²
+  / 255) ; chenillard, vague, respiration et fin d'attente : `nano/README.md`.
+- **Ampli** : le Nano retient le dernier ordre envoyé (éteint après une
+  mise sous tension) et n'envoie une séquence que s'il change (D-13).
+  Allumage : `C03F`, puis `CE31` à 3 s et 6 s ; extinction : `C03F`, puis
+  `9F60` à 1 s. NEC, constructeur `80 70`, chaque code émis deux fois.
+- **Porteuse 38 kHz** : produite par une boucle de durée fixe (la
+  bibliothèque IRremote émet sur D3, prise par une LED) ; sa fréquence
+  dépend du code produit par le compilateur, à recompter après un
+  changement d'avr-gcc (`09_PIEGES.md`, `05_BUILD_AND_TEST.md`).
+- **Redémarrages** : la cause des 16 derniers est gardée en EEPROM.
+
+Commandes du port série (115200 bauds, terminées par Entrée) :
+
+| Commande | Effet |
+|---|---|
+| `e0`, `e1` | comme une trame `ETAT` veille, marche |
+| `n<niveau>` | niveau des LED en marche (0 à 255) |
+| `s<index>` | bouton en surbrillance (0 à 5 ; 255 aucun) |
+| `h` | état courant, ampli compris |
+| `a1`, `a0` | séquence d'allumage, d'extinction de l'ampli |
+| `i<code>` | un code NEC en hexadécimal (`ic03f`) |
+| `d` | état interne et niveaux des LED |
+| `r`, `z` | relire, effacer le journal des redémarrages (EEPROM) |
+
+Ouvrir le port série avec DTR (moniteur de l'IDE) redémarre le Nano, donc
+coupe le Pi (R9).
+
+## Outils du PC
+
+| Outil | Rôle | Documentation |
+|---|---|---|
+| `tools/check.ps1` | contrôles avant livraison : `git diff --check`, absence de CR, `bash -n`, compilation Python, analyse PowerShell | `05_BUILD_AND_TEST.md` |
+| `tools/deploy.ps1` + `tools/deploy-install.sh` | déploiement sur le Pi : paquet, manifeste sha256, installation des seuls fichiers changés, sauvegarde, `/etc/cnuma-release` ; `-Verifier` compare le Pi au dépôt | `05_BUILD_AND_TEST.md` ; `05_EXPLOITATION.md` (à venir) |
+| `tools/test_facade.py` | simulation de `facade.py` sur le PC (GPIO simulées) | cahier de tests, F1 |
+| `tools/pi/` | diagnostics lancés à la main sur le Pi (audit des écritures sur la carte SD…) | `05_BUILD_AND_TEST.md` |
+| `tools/nano/` | croquis de diagnostic du Nano (`diag-boutons`) | `05_BUILD_AND_TEST.md` |
+
+## Fichiers présents sur le Pi mais inutilisés
+
+`lcd_daemon.py`, `lcd-daemon.service` (désactivé, D-03), `lcd-marquee.py`,
+`/usr/local/bin/librespot` 0.7.1 (compilé à la main, non utilisé par le
+service) : ménage prévu (T09, DT1). Versionnés sous `rootfs/` tels que
+trouvés.

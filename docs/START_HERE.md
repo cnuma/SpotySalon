@@ -16,7 +16,9 @@ Point d'entrée officiel de la documentation.
    `05_BUILD_AND_TEST.md` ;
 8. `docs/codex/02_DECISIONS.md`, `06_ANTI_REGRESSION.md`,
    `08_RISKS_AND_DEBT.md`, `10_TASK_HANDOFF.md` pour une évolution
-   significative.
+   significative ;
+9. `docs/technique/` — référentiel technique : le boîtier tel qu'il est sur
+   `main`, pour le comprendre ou le faire évoluer (T25, en rédaction).
 
 ## Où écrire quoi (G14)
 
@@ -27,6 +29,7 @@ Point d'entrée officiel de la documentation.
 | Pièges | `docs/codex/09_PIEGES.md` |
 | Matériel, brochage GPIO, logiciels, fichiers sur le Pi, mesures | `docs/codex/00_CONTEXT.md` |
 | Décisions | `docs/codex/02_DECISIONS.md` |
+| Description de l'état courant (architecture, composants, fonctionnement) | `docs/technique/` ; mise à jour avec chaque évolution |
 | Invariants | `docs/codex/03_INVARIANTS.md` |
 | Contrôles, déploiement, tests sur le Pi | `docs/codex/05_BUILD_AND_TEST.md` |
 | Risques, surfaces exposées, dette | `docs/codex/08_RISKS_AND_DEBT.md` |

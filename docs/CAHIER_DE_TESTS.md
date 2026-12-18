@@ -125,7 +125,7 @@ infrarouge en place (T23).
 | V3 | Délai de 15 min : une lecture continue de plus de 15 min (album) | Reste en marche, ampli allumé, musique jamais coupée | `feature/veille-auto` || OK 18 déc. 2026 (retour du propriétaire) : lecture depuis 16:39:57, plus de 15 min, aucune veille, musique jamais coupée |
 | V4 | Délai de 15 min : mettre en pause, attendre 15 min | Veille, ampli éteint, vers 15 min après la pause | `feature/veille-auto` | OK 18 déc. 2026 (retour du propriétaire) : ampli et écran coupés après 15 min de pause |
 | V5 | Après V4 : relancer la lecture depuis le téléphone | Marche, ampli rallumé sur VID3, musique | `feature/veille-auto` || OK 18 déc. 2026 (retour du propriétaire) : relance après une veille automatique, ampli rallumé sur VID3 |
-| V6 | Délai de 15 min : appui sur M/A sans lancer de lecture, attendre 15 min | Veille, ampli éteint | `feature/veille-auto` | OK 18 déc. 2026 **sur PC seulement**, accepté par le propriétaire : cas « M/A sans lecture depuis 15 min : veille » de `tools/test_facade.py` (V1) ; à observer sur le Pi à l'usage |
+| V6 | Délai de 15 min : appui sur M/A sans lancer de lecture, attendre 15 min | Veille, ampli éteint | `feature/veille-auto` | OK 18 déc. 2026 **sur PC seulement**, accepté par le propriétaire : cas « M/A sans lecture depuis 15 min : veille » de `tools/test_facade.py` (V1) ; à observer sur le Pi à l'usage ; OK 18 déc. 2026 **sur le Pi** (retour du propriétaire) |
 
 ## B — Boutons radio BP2 à BP4 (T17, D-18)
 
@@ -195,3 +195,4 @@ infrarouge en place (T23).
 | 18 déc. 2026 | `feature/boutons` `e25b832` | déploiement de `facade.py` v1.2 ; conformité (P1) | OK : protection ouverte, seul `facade.py` installé (sauvegarde `/var/backups/spotysalon/20261218-171114`), `facade` redémarré, `/etc/cnuma-release` `v1.12.0 e25b832` ; après fermeture : `/` en `overlay`, `deploy.ps1 -Verifier` : 7 fichiers conformes | journal de `facade` après redémarrage, `findmnt /media/root-ro` (T18), B2 à B7, B9 |
 | 18 déc. 2026 | `feature/boutons` `55c3f1d` (Pi en `e25b832`) | B2 à B7, B9 | B2 à B7 OK (retour du propriétaire) ; B9 : `facade.py` v1.2 (PID 507) 7,9 %, 8,5 Mo sur 4 min 33 | journal de `facade` au démarrage et `findmnt /media/root-ro` non rapportés (le second pour T18) ; fusion dans `main` en 1.13.0, avec accord |
 | 18 déc. 2026 | `feature/boutons` `a1f2129` | fusion | T17 validée par le propriétaire : B1 à B7 et B9 OK, B8 à l'usage (logique vérifiée par B1) | fusion dans `main` en 1.13.0 |
+| 18 déc. 2026 | `main` 1.12.0 (Pi en `7d22854`, `facade.py` v1.1) | V6 sur le boîtier | OK (retour du propriétaire) : appui sur M/A sans lecture, veille au bout de 15 min, ampli éteint ; complète la validation sur PC | — |

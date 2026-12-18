@@ -1,0 +1,172 @@
+# 02 — Matériel
+
+Description du boîtier tel qu'il est câblé. Les relevés datés, les essais
+et les sources de chaque valeur sont dans `docs/codex/00_CONTEXT.md` § 2,
+qui fait foi ; ce qui n'y est pas confirmé est marqué « à confirmer ».
+
+## Composants
+
+| Élément | Modèle | Rôle |
+|---|---|---|
+| Ordinateur | Raspberry Pi 3B | lecture Spotify, écran, logique veille / marche |
+| Alimentation | Mean Well 5 V 5 A, sortie réglée à 5,18 V | tout le boîtier |
+| Carte d'interface | « cNuma 2022/03 », faite par le propriétaire (schéma EasyEDA « Volumio », rév. 1.0 du 21 mars 2022) | répartition de l'alimentation, Nano, ponts des boutons, connecteurs |
+| Microcontrôleur | Arduino Nano, clone CH340, **ATmega168** (chargeur 19200 bauds) | alimentation du Pi, LED des boutons, infrarouge |
+| Hub USB | Waveshare USB-HUB-4U, alimenté par le Mean Well | ports USB du DAC |
+| DAC | Topping, carte ALSA « D10s » (D10s probable), USB | sortie audio vers l'ampli |
+| Écran | LCD 16×2 HD44780, interface I2C PCF8574, adresse `0x27` | affichage |
+| Face avant | 6 boutons lumineux : M/A puis BP1 à BP5, de gauche à droite | M/A : veille / marche ; BP2 à BP4 : réveil, futurs boutons radio (D-18) ; BP1 et BP5 non lus |
+| Encodeur | rotatif avec bouton, câblé | non utilisé (D-06) |
+| Émetteur infrarouge | petite carte : diode 940 nm, transistor 2N4401 | télécommande de l'ampli (D-13) |
+| Ampli | Harman Kardon ancien (modèle à préciser), entrée VID3 | hors boîtier |
+
+## Alimentation
+
+```mermaid
+flowchart LR
+    mw[Mean Well<br/>5,18 V] --> j1[J1<br/>carte d'interface]
+    mw --> hub[Hub USB] --> dac[DAC]
+    j1 --> f1[F1 1 A] --> p5[réseau +5V<br/>Nano, LED des boutons,<br/>carte infrarouge]
+    j1 --> f2[F2 3 A] --> q9[IRF4905 Q9]
+    q9 --> pi5[5V Raspberry<br/>Pi broches 2 et 4,<br/>LCD]
+    nano[Nano D2] --> q7[2N7000 Q7] -- grille à la masse :<br/>Pi alimenté --> q9
+```
+
+- Le Nano est alimenté dès que le secteur arrive ; il ferme l'IRF4905 à la
+  fin de son chenillard, environ 3 s plus tard (le faire plus tôt le
+  bloque : `docs/codex/09_PIEGES.md`).
+- Le Pi est alimenté par la nappe de 40 fils sur son connecteur GPIO, pas
+  par son micro-USB : sa protection d'entrée est donc contournée, et les
+  fusibles de la carte en tiennent lieu.
+- Le Nano coupe le Pi sans arrêt du système (D2 à 0, ou Nano qui
+  redémarre) : la carte SD est en lecture seule en usage normal (D-09, R8,
+  R9).
+- La tension arrive au Pi après fusible, transistor et nappe : moins que
+  les 5,18 V mesurés au bloc (chute non mesurée, T08).
+
+## Carte d'interface
+
+Liaisons d'après le schéma du 21 mars 2022 (conformité de la carte réelle
+à confirmer).
+
+| Repère | Liaison |
+|---|---|
+| J1 | entrée de l'alimentation ; F1 1 A vers « +5V », F2 3 A vers l'IRF4905 |
+| Q7, Q9, R7 | Nano D2 → grille du 2N7000 Q7 ; Q7 passant tire la grille de l'IRF4905 (Q9) à la masse, sinon R7 10 k la tient à +5V : Pi éteint |
+| JP1 (6 boutons) | chaque ligne va à une entrée du Nano et, par 10 k puis 20 k vers la masse, au Pi (point milieu) ; l'autre côté des boutons est le +5V (mesuré : 1023/1023 sur le Nano à l'appui) |
+| J3 (LED des boutons, 8 broches) | J3-1 à J3-6 : drains des 2N7000 Q1 à Q6, grilles sur D3, D5, D6, D9, D10, D11 (MLI du Nano), 10 k vers la masse ; J3-7 : +5V (commun des LED) ; J3-8 : 3V3 du Nano |
+| J2 (encodeur) | J2-1, 2, 3 → GPIO23, 24, 25, chacune avec 10 k vers le 3,3 V du Pi ; J2-4 masse ; J2-5 non reliée |
+| J4 (LCD) | J4-1 5V Raspberry, J4-2 masse, J4-3 SDA (GPIO2), J4-4 SCL (GPIO3) |
+
+### Pont des boutons
+
+Bouton appuyé, la ligne JP1 est à +5V : le Nano lit 1023/1023 ; le Pi lit
+5 × 20 / (10 + 20) = 3,33 V, soit 3,45 V avec 5,18 V (calcul). C'est un peu
+plus que 3,3 V, mais sous le seuil des diodes de protection (environ
+3,6 V), et la résistance de 10 k limite le courant. Bouton relâché : 0 V
+des deux côtés.
+
+Le même pont sert de liaison du Pi vers le Nano (D-10) : si le Pi met sa
+broche en sortie à 3,3 V, l'entrée du Nano monte vers 650/1023, niveau
+qu'aucun appui ne produit. Un appui simultané fait passer au plus 0,5 mA
+dans la sortie du Pi. Détail du protocole : `nano/README.md`.
+
+## Face avant
+
+| Bouton | Ligne | Entrée du Nano | GPIO du Pi | LED (sortie du Nano, J3) | Usage |
+|---|---|---|---|---|---|
+| M/A | JP1-1 | A0 | 17 | D11 (J3-6) | veille / marche, lu par le Pi |
+| BP1 | JP1-6 | A7 | 11 | D3 (J3-1) | liaison Pi → Nano ; non lu (D-17) |
+| BP2 | JP1-5 | A6 | 9 | D5 (J3-2) | lu par le Pi : réveil, surbrillance (D-18) ; radio prévue (T20) |
+| BP3 | JP1-4 | A3 | 10 | D6 (J3-3) | idem |
+| BP4 | JP1-3 | A2 | 22 | D9 (J3-4) | idem |
+| BP5 | JP1-2 | A1 | 27 | D10 (J3-5) | **en défaut** : LED éteinte, ligne parasitée sans appui (T21) |
+
+Le programme du Nano ne lit aucun bouton : il ne lit que A7 (la liaison).
+
+## Raspberry Pi : broches utilisées
+
+Numéros de broche physique : brochage standard du connecteur 40 broches du
+Pi 3B.
+
+| GPIO | Broche | Usage | Propriétaire |
+|---|---|---|---|
+| 2 (SDA), 3 (SCL) | 3, 5 | I2C bus 1 : LCD | `lcd-watcher` |
+| 17 | 11 | bouton M/A (entrée, appui = 1) | `facade.py` |
+| 11 | 23 | liaison vers le Nano (entrée au repos, sortie le temps d'une trame) ; aussi BP1 | `facade.py` |
+| 9, 10, 22 | 21, 19, 15 | boutons BP2, BP3, BP4 (entrées, appui = 1) | `facade.py` (D-18) |
+| 27 | 13 | bouton BP5 (en défaut) | aucun (T21) |
+| 23, 24 | 16, 18 | encodeur, voies A et B | aucun (D-06) |
+| 25 | 22 | bouton de l'encodeur | aucun (D-06) |
+| 5V | 2, 4 | alimentation du Pi depuis la carte | — |
+
+Les niveaux au repos sont fixés par la carte : ponts 10 k / 20 k vers la
+masse pour les boutons, 10 k vers le 3,3 V pour l'encodeur.
+
+**Conséquence :** SPI0 (GPIO9, 10, 11) est pris par les boutons. Il est
+désactivé (`dtparam=spi=on` commenté dans `config.txt`, aucun
+`/dev/spidev`) et ne doit pas être activé (D-18) ; un écran SPI devra
+passer par SPI1 (T13). Liste des broches libres : `06_EVOLUTION.md`
+(à venir).
+
+## Arduino Nano : broches utilisées
+
+| Broche | Usage |
+|---|---|
+| D2 | alimentation du Pi (1 = alimenté), par Q7 et l'IRF4905 |
+| D3, D5, D6, D9, D10, D11 | LED des boutons BP1, BP2, BP3, BP4, BP5, M/A (MLI, par Q1 à Q6) |
+| D4 | émetteur infrarouge (porteuse 38 kHz produite par le programme) |
+| A7 | liaison depuis le Pi (ligne de BP1), entrée analogique seulement |
+| A0 à A3, A6 | lignes des boutons M/A, BP5, BP4, BP3, BP2 : câblées, non lues |
+| D0, D1 | port série par USB (115200 bauds) : journal et commandes de test |
+
+Le port USB du Nano sert au téléversement depuis le PC ; ouvrir le port
+série avec DTR redémarre le Nano, donc coupe le Pi (R9).
+
+## Émetteur infrarouge
+
+![Schéma et câblage de l'émetteur infrarouge](../images/ir_ampli_cablage.svg)
+
+- Montage de l'émetteur de HAPanel (`cnuma/HAPanel`, validé au banc),
+  alimenté en 5 V par le +5V de la carte d'interface (le 3,3 V du Nano,
+  fourni par le CH340, est trop faible).
+- R1 68 Ω : environ 53 mA de crête dans la diode (calcul, non mesuré) ; si
+  la portée manque, deux 100 Ω en parallèle (environ 73 mA).
+- R3 10 kΩ garde la diode éteinte pendant le démarrage du Nano.
+- Connecteur à 3 broches, vu côté composants : GND – D4 – +5V. Diode
+  tournée vers la fenêtre infrarouge de l'ampli.
+
+## Audio et écran
+
+- **DAC :** carte ALSA n° 1, mixeur matériel `'D10s '` non utilisé ; sortie
+  par défaut `hw:1,0` fixée par `/etc/asound.conf`. Branché sur le hub :
+  à confirmer.
+- **LCD :** alimenté en 5 V par J4. S'il porte ses propres résistances de
+  tirage, le module I2C peut tirer SDA et SCL au-dessus de 3,3 V (à
+  vérifier, P6). Le PCF8574 démarre rétroéclairage allumé, jusqu'à ce que
+  le Pi l'éteigne (quelques secondes après une mise sous tension, D-12).
+
+## Points à confirmer
+
+Relevés regroupés dans T28.
+
+| Point | Où le noter |
+|---|---|
+| Conformité de la carte réelle au schéma de 2022 | `00_CONTEXT.md` § 2 |
+| Modèle de l'ampli ; DAC branché sur le hub | `00_CONTEXT.md` § 2 |
+| Tension reçue par le Pi (après fusible, transistor, nappe) | T08 |
+| Résistances de tirage du module I2C du LCD | `00_CONTEXT.md` § 2 |
+| Réparation de BP5 | T21 |
+
+## Schémas et photos
+
+Ces images doivent être versées dans `docs/images/`, après relecture et
+retrait des métadonnées des photos (dépôt public, G9).
+
+| Image | État |
+|---|---|
+| Émetteur infrarouge, schéma et câblage | `ir_ampli_cablage.svg`, ci-dessus |
+| Schéma EasyEDA de la carte d'interface (21 mars 2022) | attendu |
+| Photo de la carte d'interface | attendue |
+| Photo de l'intérieur du boîtier (Pi, hub, DAC) | attendue |
+| Photo de la face avant | attendue |
