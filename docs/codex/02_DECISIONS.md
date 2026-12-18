@@ -3,7 +3,7 @@
 Format : contexte, décision, options étudiées, justification, conséquences,
 date, statut (proposé, accepté, remplacé, abandonné). Une décision acceptée
 ne se modifie pas en silence : elle est remplacée par une nouvelle décision
-qui cite la précédente. Prochain numéro : D-18.
+qui cite la précédente. Prochain numéro : D-19.
 
 ## D-01 — Raspotify comme seul lecteur
 
@@ -338,3 +338,28 @@ qui cite la précédente. Prochain numéro : D-18.
   seul propriétaire de l'écran (P4). À préciser au début de T20 : effet
   d'un appui sur le bouton de la station en cours (arrêt ou rien), et
   Spotify en pause (radio autorisée, puis arrêtée si Spotify reprend).
+
+## D-18 — Boutons BP2 à BP4 lus par `facade.py` ; un appui réveille le boîtier
+
+- Date : 18 décembre 2026 — Statut : accepté
+- Contexte : T17, socle des radios (D-17). Relevé du 18 déc. 2026 sur le
+  Pi : SPI désactivé ; GPIO9, 10, 22 à 0 au repos ; BP2 met GPIO9 à 1, BP3
+  GPIO10, BP4 GPIO22, chacun seul (`00_CONTEXT.md` § 2).
+- Décision (propriétaire) : les boutons sont lus par `facade.py` (option
+  A), déjà seul propriétaire de l'état veille / marche et de la liaison vers
+  le Nano. Un appui validé sur BPn : réveille le boîtier s'il est en veille
+  (écran, et ampli par le Nano, D-13) ; met la LED de BPn en surbrillance ;
+  relance le délai de veille automatique (D-14) ; s'inscrit dans
+  `/run/spotysalon/bouton` (`BOUTON`, compteur `APPUIS`, heure), que lira
+  le lecteur de radios (T20).
+- Options étudiées : B nouveau service `boutons.py` (deux services à
+  coordonner par fichiers pour le réveil et la LED) ; appui sans réveil
+  tant que les radios n'existent pas (écarté par le propriétaire).
+- Conséquences : `facade.py` v1.2 devient seul propriétaire de GPIO9, 10
+  et 22 (G2) ; SPI0 ne doit pas être activé (T13 par SPI1) ; la
+  surbrillance est effacée au retour en veille et rappelée au Nano toutes
+  les 30 s avec le niveau des LED (perdue s'il redémarre) ; pendant l'envoi
+  d'une trame (60 à 200 ms, toutes les 2 s), les boutons ne sont pas lus :
+  un appui très bref peut être manqué. Le refus d'une radio pendant une
+  lecture Spotify (D-17) relève de T20 : Spotify qui joue implique déjà la
+  marche, le réveil ne le gêne pas.
