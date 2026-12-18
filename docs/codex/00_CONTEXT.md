@@ -21,8 +21,8 @@ les fichiers installés ; les décisions sont dans `02_DECISIONS.md`.
 |---|---|---|
 | Carte | Raspberry Pi 3B | propriétaire |
 | Alimentation | Mean Well 5 A, sortie réglée à 5,18 V le 17 déc. 2026 (potentiomètre) ; alimente la carte d'interface et le hub USB | propriétaire |
-| Carte d'interface | « cNuma 2022/03 », faite par le propriétaire : fusibles 1 A et 3 A (« Raspberry »), Arduino Nano, transistor IRF4905 ; alimente le Pi par une nappe de 40 fils sur le connecteur GPIO (pas par le micro-USB) | photo et propriétaire, 17 déc. 2026 |
-| Arduino Nano (sur la carte d'interface) | pilote l'éclairage des boutons de la face avant (pour en décharger le Pi), alimente le rétroéclairage de l'écran LCD et met le Pi sous tension par l'IRF4905 ; relié au Pi par des transistors d'adaptation de tension (broches exactes non relevées) ; coupe l'alimentation du Pi brutalement, sans arrêt propre (R8) | propriétaire, 17 déc. 2026 |
+| Carte d'interface | « cNuma 2022/03 », faite par le propriétaire : fusibles 1 A et 3 A (« Raspberry »), Arduino Nano, transistor IRF4905 ; alimente le Pi par une nappe de 40 fils sur le connecteur GPIO (pas par le micro-USB) | photo et propriétaire, 17 déc. 2026 ; schéma ci-dessous |
+| Arduino Nano (sur la carte d'interface) | clone à puce CH340 (port série par USB) ; pilote l'éclairage des boutons de la face avant (pour en décharger le Pi) et met le Pi sous tension par l'IRF4905 ; coupe l'alimentation du Pi brutalement, sans arrêt propre (R8). Programme d'origine non retrouvé (absent de `cnuma/volumioCase`) : au démarrage, seul le Nano est alimenté, la LED du bouton marche/arrêt « respire », un appui met le Pi sous tension. Liaisons avec le Pi : voir « Carte d'interface » ci-dessous (le relevé du 17 déc. 2026, « transistors d'adaptation de tension », et le rétroéclairage du LCD fourni par le Nano ne sont pas confirmés par le schéma) | propriétaire, 17 et 18 déc. 2026 |
 | Hub USB | Waveshare USB-HUB-4U, alimenté directement par le Mean Well | photo et propriétaire, 17 déc. 2026 |
 | DAC | USB, Topping (logo sur la photo du 17 déc. 2026), carte ALSA n° 1 « D10s » : Topping D10s probable ; branché sur le hub à confirmer ; mixeur matériel `'D10s '` | `aplay -l`, `amixer -c 1 scontrols` |
 | Sortie par défaut | `hw:1,0` (`/etc/asound.conf`) | fichier |
@@ -36,11 +36,40 @@ les fichiers installés ; les décisions sont dans `02_DECISIONS.md`.
 | 2 (SDA), 3 (SCL) | I2C bus 1 : écran | `i2cdetect` |
 | 23, 24 | encodeur, voies A et B (laquelle est A : indifférent, le sens se règle dans le logiciel) | `find-encoder-pins.sh`, 17 déc. 2026 |
 | 25 | bouton de l'encodeur (appui central) | idem, confirmé par le propriétaire |
+| 17, 27, 22, 10, 9, 11 | boutons de la face avant JP1-1 à JP1-6, à travers les ponts 10 k / 20 k ; inutilisés depuis Volumio | schéma du 21 mars 2022 |
 
 Relevé du 17 déc. 2026, résistances de tirage internes activées : les trois
 broches sont à 1 au repos et passent à 0 quand on tourne ou appuie (contacts
 vers la masse, actifs à l'état bas). Sans tirage interne, leur niveau au repos
 n'a pas été relevé : le service de l'encodeur doit activer le pull-up.
+
+### Carte d'interface (schéma du 21 mars 2022)
+
+Source : schéma EasyEDA « Volumio », feuille 1, rév. 1.0, du 21 mars 2022,
+fourni par le propriétaire le 18 déc. 2026 (image hors dépôt). Conformité de
+la carte réelle au schéma : à confirmer.
+
+| Repère | Liaison |
+|---|---|
+| J1 (alimentation) | F1 1 A → réseau « +5V » (Nano, LED, R7) ; F2 3 A → IRF4905 (Q9) → « 5V Raspberry » (Pi broches 2 et 4, LCD J4-1) |
+| Mise sous tension du Pi | Nano D2 → grille du 2N7000 Q7 ; Q7 passant tire la grille de l'IRF4905 à la masse (R7 10 k vers +5V sinon) : Pi alimenté. Aucune autre liaison Nano ↔ Pi que les lignes des boutons |
+| JP1 (6 boutons) | JP1-n → entrée du Nano (A0, A1, A2, A3, A6, A7) et, par 10 k puis 20 k vers la masse, point lu par le Pi (GPIO17, 27, 22, 10, 9, 11) ; l'autre côté des boutons est hors schéma : +5V selon le propriétaire, à mesurer |
+| J3 (LED des boutons, 8 broches) | J3-1 à 6 : drains des 2N7000 Q1 à Q6, grilles commandées par D3, D5, D6, D9, D10, D11 (les six sorties MLI du Nano), 10 k vers la masse ; J3-7 : +5V (commun des LED) ; J3-8 : 3V3 du Nano |
+| J2 (encodeur) | J2-1, 2, 3 → GPIO23, 24, 25, chacune avec 10 k vers le 3,3 V du Pi (R22, R24, R20) ; J2-4 masse ; J2-5 non reliée |
+| J4 (LCD) | J4-1 5V Raspberry, J4-2 masse, J4-3 SDA (GPIO2), J4-4 SCL (GPIO3) |
+
+Pont des boutons, bouton appuyé si l'autre côté est au +5V : la ligne JP1 est
+à +5V (le Nano lit environ 1023/1023) ; le Pi lit 5 × 20 / (10 + 20) =
+3,33 V, soit 3,45 V avec 5,18 V (calcul, non mesuré), un peu au-dessus de
+3,3 V mais sous le seuil de conduction des diodes de protection (environ
+3,6 V), courant négligeable. Si le Pi pilote son point à 3,3 V, la ligne du
+Nano monte à 3,3 V (environ 650/1023) ; un appui simultané fait passer au
+plus 0,5 mA dans la sortie du Pi, limités par la résistance de 10 k.
+
+Conséquences : SPI0 (GPIO10, 9, 11) est pris par les boutons 4 à 6 (T13 :
+passer par SPI1) ; l'encodeur ne reçoit aucun 5 V (P6 satisfait pour J2) ;
+le module I2C du LCD, alimenté en 5 V, peut tirer SDA et SCL au-dessus de
+3,3 V s'il a ses propres résistances de tirage (à vérifier).
 
 ### Mesures
 

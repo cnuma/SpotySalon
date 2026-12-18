@@ -3,7 +3,7 @@
 Format : contexte, décision, options étudiées, justification, conséquences,
 date, statut (proposé, accepté, remplacé, abandonné). Une décision acceptée
 ne se modifie pas en silence : elle est remplacée par une nouvelle décision
-qui cite la précédente. Prochain numéro : D-09.
+qui cite la précédente. Prochain numéro : D-11.
 
 ## D-01 — Raspotify comme seul lecteur
 
@@ -140,3 +140,44 @@ qui cite la précédente. Prochain numéro : D-09.
   (deux coupures de la musique) ; `deploy-install.sh` v1.1 refuse
   d'installer quand `/` est en overlay. Les mises à jour du système se
   font à la main, protection désactivée.
+
+## D-10 — Le Pi toujours alimenté, veille tenue par le Pi, signalée au Nano par la ligne d'un bouton
+
+- Date : 18 décembre 2026 — Statut : accepté (principe)
+- Contexte : aujourd'hui seul le Nano est alimenté au démarrage et le bouton
+  marche/arrêt met le Pi sous tension : il faut attendre le démarrage du Pi
+  pour écouter Spotify. L'écran est alimenté et commandé par le Pi ; la LED
+  du bouton marche/arrêt, par le Nano. Le Nano et le Pi n'ont aucune liaison
+  entre eux, sauf les lignes des boutons qu'ils lisent tous les deux
+  (schéma du 21 mars 2022, `00_CONTEXT.md` § 2).
+- Décision (propriétaire) : le Nano met le Pi sous tension dès son propre
+  démarrage. Le bouton marche/arrêt ne coupe plus le Pi : il fait passer de
+  veille (écran noir, LED qui respire) à marche et inversement. Le Pi lit le
+  bouton et tient seul l'état (G2) ; il l'envoie au Nano en codes sur la
+  ligne d'un autre bouton, à une vitesse qu'un appui humain ne peut pas
+  produire.
+- Options étudiées : A le Nano et le Pi comptent chacun les appuis (désaccord
+  possible, par exemple après un appui pendant le démarrage du Pi) ; B le Pi
+  décide et prévient le Nano par une ligne de bouton (retenue) ; C fil
+  ajouté entre le Pi et le Nano (soudure). Variante du propriétaire : une
+  combinaison de boutons à 0 pour entrer en mode communication ; inutile, le
+  repos étant déjà à 0 et le Nano pouvant distinguer les niveaux.
+- Justification : aucune modification de la carte, un seul propriétaire de
+  l'état. Sur une ligne dont l'entrée du Nano est analogique, trois niveaux
+  se distinguent : repos 0 V, Pi environ 3,3 V, appui +5V (si le commun des
+  boutons est le +5V). Les entrées A6 et A7 ne savent que lire : JP1-5 ou
+  JP1-6 conviennent au sens Pi → Nano ; le bouton de cette ligne reste
+  utilisable. Côté Pi, la résistance de 10 k limite le courant à 0,5 mA au
+  plus en cas d'appui simultané.
+- Conséquences : nouveau programme du Nano (T16), versionné dans le dépôt
+  hors de `rootfs/` ; service du Pi qui lit le bouton marche/arrêt, commande
+  le rétroéclairage et envoie l'état ; message court avec somme de contrôle,
+  répété toutes les quelques secondes (« Pi vivant ») ; tant qu'aucun
+  message valable n'est reçu, le Nano montre un état « démarrage ». Un sens
+  Nano → Pi éventuel (A0 à A3) n'autorise jamais le Nano à forcer 0 V sur
+  une ligne (un appui mettrait le +5V sur sa sortie). R8 change de nature :
+  le Pi n'est plus coupé par le bouton.
+- À établir avant de coder : commun des boutons (mesure), bouton
+  marche/arrêt et sortie de sa LED (rétro-ingénierie, `diag-boutons`),
+  comportement d'une lecture lancée du téléphone en veille, maintien ou non
+  d'une coupure du Pi.

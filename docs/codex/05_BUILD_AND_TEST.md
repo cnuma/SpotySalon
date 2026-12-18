@@ -254,6 +254,47 @@ et `sudo dphys-swapfile setup && sudo dphys-swapfile swapon`. Si le Pi ne
 redémarre plus après l'activation : retirer `overlayroot=tmpfs` de
 `cmdline.txt` sur la carte SD, depuis le PC.
 
+## Arduino Nano : sauvegarde et diagnostic (T16)
+
+Le Nano est un clone CH340, programmé depuis le PC par l'IDE Arduino (carte
+« Arduino Nano », processeur « ATmega328P (Old Bootloader) » ; si le
+téléversement échoue, essayer « ATmega328P »). Précautions :
+
+- brancher le câble USB **boîtier sous tension** : sinon le PC alimente le
+  réseau +5V de la carte (LED, et le Mean Well à l'envers par F1) ;
+- chaque ouverture du port série ou téléversement redémarre le Nano : D2
+  retombe et **le Pi est coupé** (protection lecture seule active, D-09) ;
+- baisser le volume de l'ampli (la masse du PC rejoint celle du boîtier).
+
+1) Sauvegarde du programme d'origine, une seule fois, avant tout
+téléversement (le source est perdu ; seule l'image peut être relue). Le
+numéro de port (`COMn`) se lit dans l'IDE, menu Outils > Port :
+
+```powershell
+# sur le PC, depuis la racine du dépôt
+$avr = Get-ChildItem "$env:LOCALAPPDATA\Arduino15\packages\arduino\tools\avrdude" -Directory | Select-Object -Last 1
+& "$($avr.FullName)\bin\avrdude.exe" -C "$($avr.FullName)\etc\avrdude.conf" -p atmega328p -c arduino -P COMn -b 57600 -U flash:r:transfert\nano-origine.hex:i
+```
+
+`-b 57600` correspond à l'ancien chargeur (« Old Bootloader ») ; en cas
+d'échec de synchronisation, `-b 115200`. Retour au programme d'origine :
+même commande avec `-U flash:w:transfert\nano-origine.hex:i`.
+
+2) Diagnostic : ouvrir `tools/nano/diag-boutons/diag-boutons.ino` dans l'IDE,
+téléverser, ouvrir le moniteur série à 115200 bauds. Le Pi est alimenté en
+permanence (D2 à 1) ; la LED du bouton ne respire plus. Appuyer une fois sur
+chaque bouton, en notant lequel : le programme affiche la ligne JP1, l'entrée
+du Nano et la tension (attendu vers 5 000 mV si le commun est le +5V). Taper
+`1` à `6` puis Entrée allume la seule LED n : noter laquelle s'allume sur la
+face avant. Tant que le programme définitif n'est pas téléversé, le boîtier
+reste dans cet état (Pi toujours alimenté).
+
+Compilation de contrôle sur le PC, sans Nano branché :
+
+```powershell
+& "$env:LOCALAPPDATA\Programs\Arduino IDE\resources\app\lib\backend\resources\arduino-cli.exe" compile --fqbn arduino:avr:nano:cpu=atmega328old tools\nano\diag-boutons
+```
+
 ## Tests sur le Pi
 
 ```bash
