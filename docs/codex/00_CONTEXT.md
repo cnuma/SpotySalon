@@ -36,7 +36,7 @@ les fichiers installés ; les décisions sont dans `02_DECISIONS.md`.
 | 2 (SDA), 3 (SCL) | I2C bus 1 : écran | `i2cdetect` |
 | 23, 24 | encodeur, voies A et B (laquelle est A : indifférent, le sens se règle dans le logiciel) | `find-encoder-pins.sh`, 17 déc. 2026 |
 | 25 | bouton de l'encodeur (appui central) | idem, confirmé par le propriétaire |
-| 17, 27, 22, 10, 9, 11 | boutons de la face avant JP1-1 à JP1-6, à travers les ponts 10 k / 20 k ; inutilisés depuis Volumio | schéma du 21 mars 2022 |
+| 17, 27, 22, 10, 9, 11 | boutons de la face avant JP1-1 à JP1-6, à travers les ponts 10 k / 20 k ; inutilisés depuis Volumio ; correspondance avec la face avant ci-dessous | schéma du 21 mars 2022, `diag-boutons` le 18 déc. 2026 |
 
 Relevé du 17 déc. 2026, résistances de tirage internes activées : les trois
 broches sont à 1 au repos et passent à 0 quand on tourne ou appuie (contacts
@@ -65,6 +65,26 @@ Pont des boutons, bouton appuyé si l'autre côté est au +5V : la ligne JP1 est
 3,6 V), courant négligeable. Si le Pi pilote son point à 3,3 V, la ligne du
 Nano monte à 3,3 V (environ 650/1023) ; un appui simultané fait passer au
 plus 0,5 mA dans la sortie du Pi, limités par la résistance de 10 k.
+
+Face avant, relevé du 18 déc. 2026 (`diag-boutons` v1.2, Nano 328) : boutons
+de gauche à droite, M/A puis BP1 à BP5 (noms du propriétaire).
+
+| Bouton | Ligne | Nano | Pi | LED (sortie Nano, J3) |
+|---|---|---|---|---|
+| M/A | JP1-1 | A0 | GPIO17 | D10 (J3-5) |
+| BP1 | JP1-6 | A7 | GPIO11 | D3 (J3-1) |
+| BP2 | JP1-5 | A6 | GPIO9 | D5 (J3-2) |
+| BP3 | JP1-4 | A3 | GPIO10 | D6 (J3-3) |
+| BP4 | JP1-3 | A2 | GPIO22 | D9 (J3-4) |
+| BP5 | JP1-2 | A1 | GPIO27 | D11 (J3-6) : ne s'allume pas |
+
+Un appui donne 1023/1023 sur l'entrée du Nano (5 258 mV d'après sa référence
+interne, à 10 % près) : le commun des boutons est le +5V (mesure, confirme le
+propriétaire). Défaut sur BP5 (connectique, connu du propriétaire, T21) : sa
+LED ne s'allume pas et, sans appui, sa ligne reçoit des impulsions régulières
+d'environ 3,3 V (environ 27 détections par seconde, fréquence réelle non
+mesurée), qui montent à 5 V quand M/A est tenu : ligne mal tenue à la masse,
+qui capte des parasites.
 
 Conséquences : SPI0 (GPIO10, 9, 11) est pris par les boutons 4 à 6 (T13 :
 passer par SPI1) ; l'encodeur ne reçoit aucun 5 V (P6 satisfait pour J2) ;

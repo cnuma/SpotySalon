@@ -177,7 +177,9 @@ qui cite la précédente. Prochain numéro : D-11.
   Nano → Pi éventuel (A0 à A3) n'autorise jamais le Nano à forcer 0 V sur
   une ligne (un appui mettrait le +5V sur sa sortie). R8 change de nature :
   le Pi n'est plus coupé par le bouton.
-- À établir avant de coder : commun des boutons (mesure), bouton
-  marche/arrêt et sortie de sa LED (rétro-ingénierie, `diag-boutons`),
-  comportement d'une lecture lancée du téléphone en veille, maintien ou non
+- Relevé du 18 déc. 2026 (`diag-boutons`) : commun des boutons au +5V ;
+  M/A sur JP1-1 (A0, GPIO17), sa LED sur D10 ; BP5 (JP1-2) en défaut, à
+  écarter de la liaison. Ligne de la liaison proposée : JP1-6 (BP1, A7,
+  GPIO11).
+- À établir avant de coder : comportement d'une lecture lancée du téléphone en veille, maintien ou non
   d'une coupure du Pi.
