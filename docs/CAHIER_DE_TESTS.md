@@ -112,6 +112,8 @@ n'est pas modifié.
 | I7 | Ampli allumé : couper le secteur du boîtier 10 s, remettre | Démarrage normal (F13), boîtier en veille, **aucun code envoyé** : l'ampli reste allumé | `feature/ir-ampli` | OK 18 déc. 2026 (retour du propriétaire) |
 | I8 | En marche : pause, reprise, changement de morceau, avance rapide | Aucun code envoyé, ampli inchangé, musique jamais coupée (P2) | `feature/ir-ampli` | OK 18 déc. 2026 (retour du propriétaire) |
 | I9 | En marche, ampli allumé : `sudo systemctl restart facade` | Boîtier en veille (D-12), l'ampli s'éteint (conséquence de D-13) ; musique non coupée par le Pi | `feature/ir-ampli` | OK 18 déc. 2026 (retour du propriétaire) |
+| I10 | T30, seconde diode D1′ montée (R1′ 68 Ω), boîtier hors tension : continuité de chaque branche ; sous tension, bout libre de R2 au +5V 10 s au plus | Environ 3,6 V aux bornes de R1 **et** de R1′ (environ 53 mA chacune) ; noter les deux valeurs dans `00_CONTEXT.md` § 2 | `docs/ir-deux-diodes` | |
+| I11 | T30 : refaire I4 puis I6, D1 masquée (main devant la face avant), puis D1′ seule visible | L'ampli s'allume sur VID3 puis s'éteint ; boîtier inchangé par ailleurs | `docs/ir-deux-diodes` | |
 
 ## V — Veille automatique (T24, D-14)
 
