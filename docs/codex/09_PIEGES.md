@@ -128,3 +128,11 @@ n'en recopie aucun. Un piège qui ne vaut plus est barré, avec sa date.
   inverse) ; un `git commit -a` peut aussi emporter les fichiers de l'autre.
   Une session par dossier : `git worktree add ../SpotySalon-<sujet> <branche>`
   pour la seconde ; avant chaque commit, `git status` et `git show --stat`.
+- **Suppression de branche enchaînée après une fusion** (18 déc. 2026) :
+  `git merge … && git push …; git branch -d <branche> && git push origin
+  --delete <branche>` : la fusion échoue sur un conflit (l'autre session
+  avait fusionné dans `main` entre-temps), mais le `;` laisse passer la
+  suppression, locale et distante (`git branch -d` accepte une branche
+  fusionnée dans sa copie distante). Branche restaurée depuis son commit.
+  Supprimer seulement après `git merge-base --is-ancestor <branche>
+  origin/main`, dans une commande à part.
