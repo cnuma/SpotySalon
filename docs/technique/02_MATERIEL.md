@@ -4,6 +4,22 @@ Description du boîtier tel qu'il est câblé. Les relevés datés, les essais
 et les sources de chaque valeur sont dans `docs/codex/00_CONTEXT.md` § 2,
 qui fait foi ; ce qui n'y est pas confirmé est marqué « à confirmer ».
 
+## Vue du boîtier
+
+![Face avant](../images/boitier-face-avant.jpg)
+
+Face avant, de gauche à droite : bouton M/A, écran LCD 16×2, un voyant,
+le bouton de l'encodeur, puis BP1 à BP5.
+
+![Intérieur du boîtier](../images/boitier-interieur.jpg)
+
+Intérieur, face avant à gauche. Colonne de gauche, de haut en bas : module
+de l'écran, hub USB, Raspberry Pi 3B, nappe grise vers la carte d'interface
+(bleue : Arduino Nano, porte-fusibles transparents, connecteurs des
+boutons). À droite : DAC, bloc d'alimentation, connecteurs et entrée
+secteur à l'arrière. Un câble réseau relie le Pi à une prise de la face
+arrière.
+
 ## Composants
 
 | Élément | Modèle | Rôle |
@@ -46,6 +62,11 @@ flowchart LR
 
 ## Carte d'interface
 
+![Carte d'interface et bloc d'alimentation](../images/carte-interface.jpg)
+
+Carte d'interface (en haut : Arduino Nano, porte-fusibles, connecteurs des
+faisceaux) et bloc d'alimentation (en bas).
+
 Liaisons d'après le schéma du 21 mars 2022 (conformité de la carte réelle
 à confirmer).
 
@@ -72,6 +93,12 @@ qu'aucun appui ne produit. Un appui simultané fait passer au plus 0,5 mA
 dans la sortie du Pi. Détail du protocole : `nano/README.md`.
 
 ## Face avant
+
+![Câblage de la face avant](../images/boitier-cablage-face-avant.jpg)
+
+Arrière de la face avant : les cinq boutons BP1 à BP5 (en haut à gauche),
+l'encodeur et le module de l'écran (en haut à droite), le faisceau vers la
+carte d'interface.
 
 | Bouton | Ligne | Entrée du Nano | GPIO du Pi | LED (sortie du Nano, J3) | Usage |
 |---|---|---|---|---|---|
@@ -138,6 +165,13 @@ série avec DTR redémarre le Nano, donc coupe le Pi (R9).
 
 ## Audio et écran
 
+![DAC et face arrière](../images/boitier-dac-arriere.jpg)
+
+![Module I2C de l'écran](../images/lcd-module-i2c.jpg)
+
+Module I2C (PCF8574) au dos de l'écran, avec son potentiomètre de
+contraste (bleu). Ses résistances de tirage restent à vérifier (T28).
+
 - **DAC :** carte ALSA n° 1, mixeur matériel `'D10s '` non utilisé ; sortie
   par défaut `hw:1,0` fixée par `/etc/asound.conf`. Branché sur le hub :
   à confirmer.
@@ -160,13 +194,17 @@ Relevés regroupés dans T28.
 
 ## Schémas et photos
 
-Ces images doivent être versées dans `docs/images/`, après relecture et
-retrait des métadonnées des photos (dépôt public, G9).
+Les photos sont relues avant publication (dépôt public, G9), sans
+métadonnées, réduites à 1 200 pixels. Elles datent du 18 déc. 2026 ou
+avant (date de prise non conservée).
 
-| Image | État |
+| Image | Fichier |
 |---|---|
-| Émetteur infrarouge, schéma et câblage | `ir_ampli_cablage.svg`, ci-dessus |
+| Face avant | `boitier-face-avant.jpg` |
+| Intérieur du boîtier | `boitier-interieur.jpg` |
+| Carte d'interface et bloc d'alimentation | `carte-interface.jpg` |
+| Arrière de la face avant | `boitier-cablage-face-avant.jpg` |
+| DAC et face arrière | `boitier-dac-arriere.jpg` |
+| Module I2C de l'écran | `lcd-module-i2c.jpg` |
+| Émetteur infrarouge, schéma et câblage | `ir_ampli_cablage.svg` |
 | Schéma EasyEDA de la carte d'interface (21 mars 2022) | attendu |
-| Photo de la carte d'interface | attendue |
-| Photo de l'intérieur du boîtier (Pi, hub, DAC) | attendue |
-| Photo de la face avant | attendue |
