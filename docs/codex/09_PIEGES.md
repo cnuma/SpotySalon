@@ -79,3 +79,16 @@ n'en recopie aucun. Un piège qui ne vaut plus est barré, avec sa date.
   l'envoi (`\` n'y échappe rien) ; la commande arrive vide sur le Pi. Écrire
   les commandes sans `$` (`find`, `pgrep`), ou l'échapper par l'accent grave
   (`` `$ ``).
+
+## Arduino Nano
+
+- **Alimenter le Pi dès le démarrage du Nano le bloque** (18 déc. 2026) :
+  D2 à 1 à la première instruction, l'appel de courant du Pi (IRF4905 fermé
+  d'un coup sur ses condensateurs) fige le Nano, sans redémarrage ; rien ne
+  tourne jusqu'à un appui sur reset (constaté sur le 168 et sur des clones
+  328). Le programme v1.2 alimente le Pi à la fin du chenillard, environ 3 s
+  après la mise sous tension : démarrage seul confirmé (F2). Pour un test de
+  mise sous tension, débrancher l'USB : branché, le PC garde le Nano alimenté.
+- **Ouvrir le port série redémarre le Nano** (DTR), donc coupe le Pi (R9) :
+  le moniteur de l'IDE le fait ; `System.IO.Ports.SerialPort` avec
+  `DtrEnable` à faux, non.

@@ -81,7 +81,7 @@ vu (et l'heure, pour retrouver les journaux).
 | Code | Action | Attendu | Bloque la fusion de | OK / KO, date |
 |---|---|---|---|---|
 | F1 | Sur le PC : `python tools/test_facade.py . <dossier temporaire>` | `RESULTAT OK` (14 contrôles : CRC, rebond, M/A, lecture, état renvoyé) | `feature/nano-veille` | OK 18 déc. 2026 (PC) |
-| F2 | Câble USB du Nano débranché : couper le secteur 10 s, remettre | Chenillard en fondu sans appui sur reset, puis le Pi démarre (LED rouge) | `feature/nano-veille` | |
+| F2 | Câble USB du Nano débranché : couper le secteur 10 s, remettre | Chenillard en fondu sans appui sur reset, puis le Pi démarre (LED rouge) | `feature/nano-veille` | KO 18 déc. 2026 (v1.1 : Nano figé jusqu'au reset, sur le 168 comme sur les clones 328) ; OK 18 déc. 2026 (v1.2, Pi alimenté après le chenillard) |
 | F3 | Suite de F2, sans rien toucher | Rétroéclairage du LCD allumé quelques secondes au plus, puis écran noir ; pas de splash ; LED M/A : double clignotement puis respiration (veille) | `feature/nano-veille` | |
 | F4 | Appui sur M/A | Splash 3 s (`#cNumaProd`, version et commit), puis `SpotiPi - Salon` ; toutes les LED allumées à niveau réduit | `feature/nano-veille` | |
 | F5 | Appui sur M/A, musique en cours | Écran noir, LED M/A qui respire, autres éteintes ; la musique continue | `feature/nano-veille` | |
