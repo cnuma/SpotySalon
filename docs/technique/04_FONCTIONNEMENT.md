@@ -1,0 +1,118 @@
+# 04 — Fonctionnement
+
+Comportement du boîtier vu de l'extérieur et ce qui le produit, d'après le
+code de `main`. Composants : `03_LOGICIEL.md`. Les durées marquées
+« calcul » viennent des constantes des programmes, pas d'une mesure.
+
+## Veille et marche
+
+Deux états, tenus par le Pi seul (`facade.py`, D-10). Le Nano les reçoit et
+ne décide rien.
+
+| | Veille | Marche |
+|---|---|---|
+| Écran | noir, rétroéclairage éteint (D-11) | morceau en cours, ou `SpotiPi - Salon` si rien ne joue (D-08) |
+| LED de la face avant | M/A respire (4 s), les autres éteintes | toutes au niveau de marche (niveau perçu 50 sur 255), un bouton éventuellement en surbrillance |
+| Ampli | éteint par le Nano au passage en veille | allumé et mis sur VID3 au passage en marche |
+| Musique | continue si une lecture était en cours : la veille ne coupe pas le son | — |
+
+| Événement | En veille | En marche |
+|---|---|---|
+| appui sur M/A | → marche | → veille |
+| lecture lancée depuis le téléphone | → marche | rien |
+| pause, arrêt, téléphone déconnecté | rien | rien : l'écran passe au repos, le boîtier reste en marche |
+| mise sous tension, redémarrage du Pi ou de `facade` | → veille (D-12) | → veille (D-12) |
+
+> En cours sur `feature/veille-auto` (T24, D-14), non fusionné : en marche,
+> 15 min sans lecture → veille.
+
+## Mise sous tension
+
+```mermaid
+sequenceDiagram
+    participant S as Secteur
+    participant N as Nano
+    participant P as Pi
+    participant E as Écran
+    S->>N: alimentation
+    Note over N: chenillard (environ 2,2 s)
+    N->>P: D2 à 1 : Pi alimenté (environ 2,4 s)
+    Note over E: module allumé à la mise sous tension
+    Note over N: attente du Pi : M/A respire, vague sur BP1 à BP5
+    P->>E: lcd-splash : écran noir (tôt au démarrage)
+    P->>N: facade démarre : trame ETAT 0
+    Note over N: fin d'attente : toutes à 100 %, extinction vers la gauche
+    Note over N: veille : M/A respire, aucun code infrarouge
+```
+
+| Étape | Durée | Source |
+|---|---|---|
+| chenillard (aller-retour M/A → BP5 → M/A, traînée) | environ 2,2 s | calcul : 11 pas de 160 ms + 480 ms |
+| Pi alimenté | au milieu d'une pause noire de 400 ms, environ 2,4 s après la mise sous tension | calcul |
+| démarrage du Pi jusqu'à la première trame | non mesuré | — |
+| fin d'attente | environ 1,6 s | calcul : 0,3 + 0,5 + 5 × 0,12 + 0,2 s |
+
+Après une mise sous tension, le Nano croit l'ampli éteint : il n'envoie
+aucun code, et un ampli resté allumé le reste (test I7). Le splash (version
+et commit) n'apparaît qu'au premier passage en marche (D-12).
+
+## Passage en marche
+
+1. Appui sur M/A, ou `STATE=playing` dans `meta.env` avec librespot vivant
+   (relu toutes les 0,5 s).
+2. `facade.py` écrit `ETAT=marche` et envoie aussitôt la trame `ETAT 1`.
+3. `lcd-watcher` rallume l'écran à sa passe suivante (0,5 s au plus) :
+   splash 3 s s'il n'a pas encore été vu, puis le morceau ou le repos.
+4. Le Nano passe ses LED au niveau de marche et, si son dernier ordre à
+   l'ampli était « éteint », lance la séquence d'allumage :
+
+| Temps | Code | Effet |
+|---|---|---|
+| 0 | `C03F` | mise en marche (pas une bascule : un ampli allumé le reste, test I5) |
+| 3 s | `CE31` | entrée VID3 |
+| 6 s | `CE31` | entrée VID3, à nouveau : l'ampli ignore les ordres pendant sa mise en marche |
+
+## Passage en veille
+
+1. Appui sur M/A en marche (ou redémarrage du Pi ou de `facade`).
+2. `facade.py` écrit `ETAT=veille` et envoie `ETAT 0`.
+3. `lcd-watcher` efface l'écran et éteint le rétroéclairage.
+4. Le Nano fait respirer M/A et, si l'ampli était allumé par lui, lance la
+   séquence d'extinction : `C03F` puis `9F60` (arrêt) 1 s après.
+
+La lecture n'est pas arrêtée : la musique continue de sortir du DAC, ampli
+éteint. Pour l'arrêter, mettre en pause depuis le téléphone.
+
+## Liaison Pi → Nano
+
+Ligne du bouton BP1 (GPIO11 du Pi → A7 du Nano), à travers le pont
+10 k / 20 k. Spécification complète : `nano/README.md`.
+
+| Point | Valeur |
+|---|---|
+| Niveaux lus par le Nano (sur 1023) | repos < 300 ; Pi à 3,3 V : 300 à 899 (environ 650) ; appui sur BP1 : ≥ 900 |
+| Codage | durée des impulsions hautes : début 12 ms, bit 0 2 ms, bit 1 6 ms ; 2 ms à 0 V entre deux |
+| Trame | début + 24 bits, poids fort d'abord : commande, valeur, CRC-8 (polynôme 0x07) ; 60 à 200 ms |
+| Commandes | `0x01` ETAT (0 veille, 1 marche) ; `0x02` NIVEAU (0 à 255) ; `0x03` SURBRILLANCE (0 à 5, 255 aucune ; prévue pour T19, T20) |
+| Rythme | ETAT à chaque changement et au moins toutes les 2 s ; NIVEAU toutes les 30 s |
+| Pertes | trame invalide, appui sur BP1 ou émission infrarouge en cours : trame ignorée, l'état revient au plus 2 s plus tard |
+| Silence | 7 s sans trame valide : le Nano repasse en « attente du Pi » (M/A respire, vague) sans toucher à l'ampli |
+
+Le Pi ne laisse GPIO11 en sortie que le temps d'une trame : le reste du
+temps, le pont tient la ligne à 0 V et BP1 reste un bouton utilisable.
+
+## Cas particuliers
+
+| Situation | Ce qui se passe |
+|---|---|
+| Redémarrage du Pi (`sudo reboot`), Nano alimenté | Nano en attente après 7 s de silence ; au retour de `facade`, veille ; si l'ampli était allumé, le Nano l'éteint (D-13) |
+| Redémarrage de `facade` en marche | `ETAT 0` en moins de 7 s : veille, ampli éteint (test I9) ; musique non coupée |
+| Redémarrage de Raspotify | coupure de la lecture ; le hook voit un nouveau numéro de processus librespot, l'ancien état est considéré arrêté ; écran au repos ; le boîtier garde son état |
+| librespot disparu sans événement | l'écran et `facade.py` vérifient `/proc/<pid>` : écran au repos, aucune entrée en marche |
+| Ampli éteint à sa télécommande, boîtier en marche | pas de changement d'état : une nouvelle lecture ne le rallume pas ; deux appuis sur M/A |
+| Ampli rallumé à sa télécommande, boîtier en veille | rien : le Nano ne l'éteindra qu'au prochain passage en veille après une marche |
+| Coupure du secteur | Pi coupé net, sans arrêt du système (D-09 protège la carte SD) ; au retour, mise sous tension normale, en veille, aucun code infrarouge |
+| Redémarrage du Nano (téléversement, port série avec DTR) | Pi coupé quelques secondes puis redémarré (R9) |
+| Appui sur BP1 | la trame en cours est abandonnée ; aucun autre effet tant que le Pi ne lit pas les boutons (T17) |
+| BP5 | ligne parasitée (T21) : sans effet aujourd'hui, personne ne la lit |
+| Playlist « DJ » de Spotify | la lecture s'arrête au changement de morceau avec librespot 0.8.0 (T22, `09_PIEGES.md`) |
