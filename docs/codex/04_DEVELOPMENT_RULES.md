@@ -11,7 +11,7 @@
 - `tools/nano/` : programmes ponctuels pour l'Arduino Nano (diagnostic), un
   dossier par croquis (nom du dossier = nom du `.ino`).
 - `nano/` : programme permanent du Nano (T16), téléversé depuis le PC, jamais
-  installé sur le Pi.
+  installé sur le Pi ; `nano/origine/` : image du programme d'origine.
 - `docs/` : documentation (`docs/START_HERE.md`).
 
 ## Scripts

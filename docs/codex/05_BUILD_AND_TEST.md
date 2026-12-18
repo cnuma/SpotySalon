@@ -256,10 +256,12 @@ redémarre plus après l'activation : retirer `overlayroot=tmpfs` de
 
 ## Arduino Nano : sauvegarde et diagnostic (T16)
 
-Le Nano est un clone CH340 à **ATmega168** (propriétaire, 18 déc. 2026 :
-16 Ko de flash, 1 Ko de RAM), programmé depuis le PC par l'IDE Arduino
-(carte « Arduino Nano », processeur « ATmega168 », chargeur à 19200 bauds).
-Précautions :
+Le Nano en place depuis le 18 déc. 2026 est un clone CH340 à **ATmega328P
+avec l'ancien chargeur**, programmé depuis le PC par l'IDE Arduino (carte
+« Arduino Nano », processeur **« ATmega328P (Old Bootloader) »**, 57600
+bauds ; avec « ATmega328P », le téléversement échoue en `not in sync`). Le
+Nano d'origine (ATmega168, 19200 bauds) est conservé hors de la carte avec
+son programme (`nano/origine/README.md`). Précautions :
 
 - brancher le câble USB **boîtier sous tension** : sinon le PC alimente le
   réseau +5V de la carte (LED, et le Mean Well à l'envers par F1) ;
@@ -267,9 +269,11 @@ Précautions :
   retombe et **le Pi est coupé** (protection lecture seule active, D-09) ;
 - baisser le volume de l'ampli (la masse du PC rejoint celle du boîtier).
 
-1) Sauvegarde du programme d'origine, une seule fois, avant tout
-téléversement (le source est perdu ; seule l'image peut être relue). Le
-numéro de port (`COMn`) se lit dans l'IDE, menu Outils > Port :
+1) Sauvegarde du programme d'un Nano avant tout téléversement (le source
+est perdu ; seule l'image peut être relue). Fait le 18 déc. 2026 pour le
+Nano d'origine (ATmega168, `nano/origine/nano-origine.hex`) ; pour un
+ATmega328P à ancien chargeur : `-p atmega328p -b 57600`. Le numéro de port
+(`COMn`) se lit dans l'IDE, menu Outils > Port :
 
 ```powershell
 # sur le PC, depuis la racine du dépôt
@@ -295,7 +299,7 @@ reste dans cet état (Pi toujours alimenté).
 Compilation de contrôle sur le PC, sans Nano branché :
 
 ```powershell
-& "$env:LOCALAPPDATA\Programs\Arduino IDE\resources\app\lib\backend\resources\arduino-cli.exe" compile --fqbn arduino:avr:nano:cpu=atmega168 tools\nano\diag-boutons
+& "$env:LOCALAPPDATA\Programs\Arduino IDE\resources\app\lib\backend\resources\arduino-cli.exe" compile --fqbn arduino:avr:nano:cpu=atmega328old tools\nano\diag-boutons
 ```
 
 ## Tests sur le Pi
