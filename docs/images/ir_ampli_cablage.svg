@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="960" height="640" viewBox="0 0 960 640" font-family="Arial, Helvetica, sans-serif" font-size="14">
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="690" viewBox="0 0 960 690" font-family="Arial, Helvetica, sans-serif" font-size="14">
   <title>SpotySalon - émetteur infrarouge de l'ampli sur D4 du Nano (T23, D-13)</title>
-  <rect width="960" height="640" fill="#ffffff"/>
+  <rect width="960" height="690" fill="#ffffff"/>
 
   <!-- ===================== Schéma électrique (gauche) ===================== -->
   <text x="20" y="28" font-size="18" font-weight="bold">Schéma</text>
@@ -144,5 +144,7 @@
     <text x="20" y="592" font-weight="bold">Essai avant de relier R2 à D4 :</text>
     <text x="20" y="612">bout libre de R2 au +5V, 10 s au plus → lueur violette à la caméra du téléphone, environ 3,6 V aux bornes de R1 ;</text>
     <text x="20" y="630">fil retiré → diode éteinte. Rien ne s'allume : vérifier le sens de la diode, puis l'ordre E, B, C du transistor.</text>
+    <text x="20" y="656" font-weight="bold">Connecteur de la petite carte (3 broches), vu côté composants : GND – D4 – +5V.</text>
+    <text x="20" y="676">D4 est au milieu : un connecteur branché à l'envers inverse GND et +5V. Repérer le sens (point de couleur, fil noir côté GND).</text>
   </g>
 </svg>
