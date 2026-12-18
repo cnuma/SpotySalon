@@ -17,7 +17,7 @@ recopier (G14).
 | [01_ARCHITECTURE.md](01_ARCHITECTURE.md) | Vue d'ensemble : chaînes audio, affichage, face avant, alimentation ; services et propriétaires des ressources | rédigée |
 | [02_MATERIEL.md](02_MATERIEL.md) | Carte d'interface, alimentations, brochage du Pi et du Nano, carte infrarouge, schémas | rédigée ; schéma de 2022 et photos attendus |
 | [03_LOGICIEL.md](03_LOGICIEL.md) | Fiche par composant : hook, `lcd-watcher`, `lcd-splash`, `facade`, programme du Nano ; fichiers d'état en RAM | rédigée |
-| `04_FONCTIONNEMENT.md` | États veille / marche, démarrage, liaison Pi → Nano, ampli par infrarouge | à rédiger |
+| [04_FONCTIONNEMENT.md](04_FONCTIONNEMENT.md) | États veille / marche, mise sous tension, liaison Pi → Nano, ampli par infrarouge, cas particuliers | rédigée |
 | `05_EXPLOITATION.md` | Réinstallation complète, déploiement, protection lecture seule, retour arrière, diagnostic | à rédiger |
 | `06_EVOLUTION.md` | Ressources libres et prises, points d'extension, invariants à vérifier | à rédiger |
 
