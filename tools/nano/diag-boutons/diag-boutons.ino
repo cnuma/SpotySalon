@@ -1,11 +1,14 @@
 // -----------------------------------------------------------------------------
 // Projet    : SpotySalon - diagnostic de la carte d'interface (Arduino Nano)
 // Fichier   : tools/nano/diag-boutons/diag-boutons.ino  (outil ponctuel)
-// Version   : v1.0  (2026-12-18)
+// Version   : v1.1  (2026-12-18)
 // Signature : #cNumaProd
 // Journal   : v1.0 lecture des 6 boutons (tension), LED une par une,
 //             Pi alimenté en permanence (T16)
-// Carte     : Arduino Nano, ATmega328P (clone CH340 : « Old Bootloader »)
+//             v1.1 carte corrigée : ATmega168 (propriétaire), pas de
+//             changement de code
+// Carte     : Arduino Nano, ATmega168 (clone CH340), 16 Ko de flash, 1 Ko
+//             de RAM ; IDE : « Arduino Nano », processeur « ATmega168 »
 // Usage     : moniteur série à 115200 bauds, fin de ligne indifférente.
 //   Appuyer sur chaque bouton : le programme affiche la ligne JP1, l'entrée
 //   du Nano et la tension lue. Commandes : 1 à 6 allume la seule LED n
@@ -57,7 +60,7 @@ void afficherTension(uint8_t i, int valeur) {
 }
 
 void aide() {
-  Serial.println(F("--- SpotySalon diag-boutons v1.0 #cNumaProd ---"));
+  Serial.println(F("--- SpotySalon diag-boutons v1.1 #cNumaProd ---"));
   Serial.print(F("Vcc du Nano : "));
   Serial.print(vccMv);
   Serial.println(F(" mV (référence interne, ~10 %)"));
