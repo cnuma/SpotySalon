@@ -2,10 +2,11 @@
 # -----------------------------------------------------------------------------
 # Projet    : SpotySalon
 # Fichier   : tools/test_facade.py (lancé sur le PC, jamais installé)
-# Version   : v1.0  (2026-12-18)
+# Version   : v1.1  (2026-12-18)
 # Signature : #cNumaProd
 # Journal   : v1.0 logique de facade.py simulée (faux GPIO, faux meta.env) et
 #             CRC comparé à nano/README.md (T16, test F1)
+#             v1.1 veille après 15 min sans lecture (T24, D-14)
 # Usage     : python tools/test_facade.py . <dossier temporaire vide>
 # -----------------------------------------------------------------------------
 import sys, os, importlib.util, time
@@ -58,5 +59,32 @@ open(tmp+"/rl/meta.env","w").write("STATE=playing\n"); fa.dernier_meta = 0; fa.p
 verif("reprise après pause -> marche", fa.etat == "marche")
 n = len(L.trames); fa.dernier_vivant = time.monotonic() - 3; fa.passe()
 verif("état renvoyé après 2 s", len(L.trames) == n+1 and L.trames[-1] == (1,1))
+# --- v1.1 : veille après 15 min sans lecture (T24, D-14) ---
+verif("délai d'inactivité : 15 min", f.INACTIVITE_S == 900)
+il_y_a = lambda s_: time.monotonic() - s_
+fa.derniere_activite = il_y_a(f.INACTIVITE_S + 1); fa.dernier_meta = 0; fa.passe()
+verif("lecture en cours : reste en marche malgré le délai", fa.etat == "marche")
+open(tmp+"/rl/meta.env","w").write("STATE=paused\n"); fa.dernier_meta = 0; fa.passe()
+fa.derniere_activite = il_y_a(f.INACTIVITE_S - 60); fa.passe()
+verif("pause depuis 14 min : reste en marche", fa.etat == "marche")
+fa.derniere_activite = il_y_a(f.INACTIVITE_S + 1); fa.passe()
+verif("pause depuis 15 min : veille, ETAT 0 envoyé", fa.etat == "veille" and "ETAT=veille" in lire() and L.trames[-1] == (1,0))
+open(tmp+"/rl/meta.env","w").write("STATE=playing\n"); fa.dernier_meta = 0; fa.passe()
+verif("reprise après la veille automatique -> marche", fa.etat == "marche")
+open(tmp+"/rl/meta.env","w").write("STATE=stopped\n"); fa.dernier_meta = 0; fa.passe()
+L.appui=True
+for _ in range(4): fa.passe()
+L.appui=False
+for _ in range(4): fa.passe()
+for _ in range(4): fa.passe()
+L.appui=True
+for _ in range(4): fa.passe()
+L.appui=False
+for _ in range(4): fa.passe()
+verif("M/A -> marche sans lecture : délai repart de zéro", fa.etat == "marche")
+fa.derniere_activite = il_y_a(f.INACTIVITE_S + 1); fa.passe()
+verif("M/A sans lecture depuis 15 min : veille", fa.etat == "veille")
+fa.passe()
+verif("en veille : rien ne change", fa.etat == "veille")
 print("RESULTAT", "OK" if ok else "KO")
 sys.exit(0 if ok else 1)

@@ -35,7 +35,7 @@ aux changements d'état reçus du Pi, sans nouvelle commande sur la liaison :
 | Passage | Codes envoyés | Pourquoi |
 |---|---|---|
 | vers marche (lecture lancée du téléphone ou appui sur M/A) | `C03F` (mise en marche), puis `CE31` (entrée VID3, celle du DAC) à 3 s et à 6 s | l'ampli ignore les ordres pendant sa mise en marche |
-| vers veille (appui sur M/A) | `C03F`, puis `9F60` (arrêt) 1 s après | procédure d'arrêt du propriétaire |
+| vers veille (appui sur M/A, ou 15 min sans lecture : `facade.py` v1.1, D-14) | `C03F`, puis `9F60` (arrêt) 1 s après | procédure d'arrêt du propriétaire |
 
 Le Nano retient le dernier ordre envoyé (`ampli allumé / éteint`, éteint
 après une mise sous tension) et n'envoie que s'il change : la veille du

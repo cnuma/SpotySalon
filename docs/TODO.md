@@ -6,7 +6,7 @@ Liste unique du reste à faire (G14).
   dépendances (décider avant de coder, le matériel avant le code). Un changement
   d'ordre se décide avec le propriétaire.
 - **Numéro :** la colonne « N° » identifie le sujet (`T01`, `T02`…). Il ne change
-  jamais et n'est jamais réattribué (prochain : `T24`). Les documents citent ce
+  jamais et n'est jamais réattribué (prochain : `T25`). Les documents citent ce
   numéro, jamais l'ordre.
 - **Tests :** ils sont dans `docs/CAHIER_DE_TESTS.md` (G13).
 - **Fini :** une ligne terminée passe dans l'historique, en bas, avec sa date.
@@ -43,3 +43,4 @@ Liste unique du reste à faire (G14).
 | 17 déc. 2026 | T15 | Carte SD écrite seulement lors des mises à jour (D-09) : protection lecture seule de Raspberry Pi OS (surcouche en RAM, partition de démarrage en lecture seule, échange supprimé), `deploy-install.sh` v1.1 qui refuse d'installer protection active, audit des écritures ; tests S6 à S10 OK, fusionnée dans `main` en 1.9.0 ; S11 KO au 1er essai, OK au 2ᵉ depuis `main` (Pi en `v1.9.0 070f886`) |
 | 18 déc. 2026 | T16 | Nouveau programme du Nano et face avant veille / marche (D-10 à D-12) : Pi alimenté par le Nano à la mise sous tension, M/A fait passer de veille (écran noir, M/A qui respire) à marche ; `facade.py` v1.0, `lcd-watcher` v1.5, `lcd-splash` v1.2 ; Nano d'origine (ATmega168) reprogrammé, `nano/spotysalon-nano` v1.9 (vague douce pendant le démarrage du Pi, fin à 100 % puis extinction vers la gauche) ; tests F1 à F14 OK, fusionnée dans `main` en 1.10.0 |
 | 18 déc. 2026 | T23 | Ampli Harman Kardon commandé par infrarouge depuis le Nano (D-13) : allumé et mis sur VID3 au passage en marche, éteint au retour en veille ; Nano v1.10, LED infrarouge sur D4 (montage de HAPanel en 5 V) ; tests I1 à I9 OK, fusionnée dans `main` en 1.11.0 |
+| 18 déc. 2026 | T24 | Veille automatique après 15 min sans lecture (pause, arrêt, librespot absent), ampli éteint par le Nano (D-14) ; `facade.py` v1.1 ; tests V1, V3 à V5 OK, V6 validé sur PC, V2 facultatif ; fusionnée dans `main` en 1.12.0 |
