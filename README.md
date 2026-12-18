@@ -23,6 +23,7 @@ Lecture et écran en service. Voir `docs/TODO.md`.
 | `docs/codex/00_CONTEXT.md` | Matériel, logiciels, chaîne d'affichage, fichiers sur le Pi |
 | `docs/codex/02_DECISIONS.md` | Décisions |
 | `docs/START_HERE.md` | Point d'entrée et ordre de lecture |
+| `docs/technique/` | Référentiel technique (en rédaction) |
 | `docs/TODO.md` | Reste à faire, par priorité |
 | `docs/CAHIER_DE_TESTS.md` | Recette et résultats |
 | `AGENTS.md` | Règles de travail (humain ou agent) |

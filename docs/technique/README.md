@@ -1,0 +1,33 @@
+# Référentiel technique — SpotySalon
+
+Description du boîtier **tel qu'il est sur `main`**, pour le comprendre,
+le réparer ou le faire évoluer sans relire l'historique du projet. Lecteurs
+visés : le propriétaire plus tard, un autre développeur, un agent.
+
+Ce référentiel décrit ; il ne décide pas. En cas d'écart, la référence
+reste, dans l'ordre : les fichiers de `rootfs/` et `nano/`, puis les
+documents de `docs/codex/` (`docs/START_HERE.md`, « Source de vérité »).
+Chaque page renvoie au document de référence de son sujet plutôt que de le
+recopier (G14).
+
+## Sommaire
+
+| Page | Contenu | État |
+|---|---|---|
+| [01_ARCHITECTURE.md](01_ARCHITECTURE.md) | Vue d'ensemble : chaînes audio, affichage, face avant, alimentation ; services et propriétaires des ressources | rédigée |
+| `02_MATERIEL.md` | Carte d'interface, alimentations, brochage du Pi et du Nano, carte infrarouge, schémas | à rédiger |
+| `03_LOGICIEL.md` | Fiche par composant : hook, `lcd-watcher`, `lcd-splash`, `facade`, programme du Nano | à rédiger |
+| `04_FONCTIONNEMENT.md` | États veille / marche, démarrage, liaison Pi → Nano, ampli par infrarouge | à rédiger |
+| `05_EXPLOITATION.md` | Réinstallation complète, déploiement, protection lecture seule, retour arrière, diagnostic | à rédiger |
+| `06_EVOLUTION.md` | Ressources libres et prises, points d'extension, invariants à vérifier | à rédiger |
+
+## Tenue à jour
+
+- Une évolution qui change ce qui est décrit ici met à jour la page dans le
+  même commit (G12), au même titre que `00_CONTEXT.md`.
+- Seul l'état courant figure ici : dates, essais et tests restent dans les
+  documents de `docs/codex/`, le cahier de tests et les checkpoints.
+- Une valeur calculée ou supposée est marquée comme telle ; une mesure cite
+  `00_CONTEXT.md`, où elle est datée.
+- Une fonction en cours sur une branche n'est décrite qu'à sa fusion dans
+  `main` ; elle est seulement signalée en attendant.
