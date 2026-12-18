@@ -26,6 +26,7 @@ flowchart LR
     lib -- USB, ALSA hw:1,0 --> dac[DAC USB<br/>Topping D10s] --> ampli[Ampli<br/>Harman Kardon, VID3]
     lcdw -- I2C 0x27 --> lcd[LCD 16×2]
     ma[Bouton M/A] -- GPIO17 --> fac
+    bp[Boutons BP2 à BP4] -- GPIO9, 10, 22 --> fac
     fac -- trames, GPIO11 → A7 --> nano[Arduino Nano]
     nano -- D3, D5, D6, D9, D10, D11 --> led[LED des 6 boutons]
     nano -- D4, infrarouge NEC --> ampli
@@ -68,10 +69,14 @@ relit ce fichier toutes les 0,5 s et n'écrit sur l'écran que ce qui change.
 ### 3. Face avant : veille / marche
 
 Le Pi tient seul l'état veille / marche (D-10, G2) : `facade.py` lit le
-bouton M/A (GPIO17) et `meta.env`, puis :
+bouton M/A (GPIO17), les boutons BP2 à BP4 (GPIO9, 10, 22) et `meta.env`,
+puis :
 
 - passe en marche quand une lecture démarre ou sur un appui en veille ;
   repasse en veille sur un appui en marche ;
+- sur un appui sur BP2, BP3 ou BP4 : passe en marche, met la LED du bouton
+  en surbrillance et inscrit l'appui dans `/run/spotysalon/bouton`, que
+  lira le futur lecteur de radios (D-18, T20) ;
 - écrit `ETAT=veille|marche` dans `/run/spotysalon/etat`, lu par
   `lcd-watcher` ;
 - envoie l'état au Nano par la ligne du bouton BP1 (GPIO11 vers l'entrée
@@ -116,9 +121,9 @@ chaque événement. `lcd-daemon.service` (ancienne génération) est désactivé
 |---|---|
 | sortie audio `hw:1,0` | `librespot` |
 | écran, I2C `0x27` | `lcd-watcher` en marche ; `lcd-splash` seulement au démarrage, avant lui |
-| GPIO17 (M/A), GPIO11 (liaison vers le Nano) | `facade.py` |
+| GPIO17 (M/A), GPIO9, 10, 22 (BP2 à BP4), GPIO11 (liaison vers le Nano) | `facade.py` |
 | `/run/librespot/` | écrit par le hook ; lu par `facade.py` et `lcd-watcher` |
-| `/run/spotysalon/` | écrit par `facade.py` (`etat`) ; `lcd-watcher` y écrit seulement le repère `splash_vu` |
+| `/run/spotysalon/` | écrit par `facade.py` (`etat`, `bouton`) ; `lcd-watcher` y écrit seulement le repère `splash_vu` |
 | alimentation du Pi (D2), LED des boutons, LED infrarouge (D4) | programme du Nano |
 
 Broches libres ou réservées, et points d'extension : `06_EVOLUTION.md` (à

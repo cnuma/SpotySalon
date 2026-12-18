@@ -28,6 +28,7 @@ peut lire ce qui joue, pas piloter la lecture (pause, morceau suivant).
 | `/run/librespot/lcd_cache.txt` | hook | personne (ancienne génération) | titre et artiste tronqués à 16 caractères |
 | `/run/librespot/nowplaying.txt` | hook | personne (aide au diagnostic) | journal des événements, limité à 600 lignes |
 | `/run/spotysalon/etat` | `facade.py` | `lcd-watcher` | `ETAT=veille\|marche`, `REVEILS` (nombre de passages en marche), `UPDATED_TS` |
+| `/run/spotysalon/bouton` | `facade.py` | personne pour l'instant (futur lecteur de radios, T20) | `BOUTON` (2 à 4, dernier bouton appuyé), `APPUIS` (compteur), `UPDATED_TS` |
 | `/run/spotysalon/splash_vu` | `lcd-watcher` | `lcd-watcher` | repère vide : splash déjà montré depuis la mise sous tension |
 
 Format `CLE=valeur`, une par ligne. Les deux fichiers principaux sont écrits
@@ -118,10 +119,10 @@ ce moment (D-12). Le nom est historique : le splash lui-même est affiché par
 
 | | |
 |---|---|
-| Fichier | `rootfs/usr/local/bin/facade.py`, v1.1 ; unité `facade.service` |
+| Fichier | `rootfs/usr/local/bin/facade.py`, v1.2 ; unité `facade.service` |
 | Lancé par | systemd, `Restart=always` (3 s), utilisateur `cnuma`, groupe `gpio`, Python du système ; `RuntimeDirectory=spotysalon` (crée `/run/spotysalon`, gardé au redémarrage du service) |
-| Entrées | GPIO17 (M/A), `meta.env` |
-| Sorties | `/run/spotysalon/etat` ; trames vers le Nano sur GPIO11 ; journal (`journalctl -u facade`) |
+| Entrées | GPIO17 (M/A), GPIO9, 10, 22 (BP2 à BP4), `meta.env` |
+| Sorties | `/run/spotysalon/etat` et `bouton` ; trames vers le Nano sur GPIO11 ; journal (`journalctl -u facade`) |
 
 Boucle toutes les 20 ms :
 
@@ -135,18 +136,26 @@ Boucle toutes les 20 ms :
    en veille (D-14). Le délai repart à chaque passage en marche et tant
    qu'une lecture est en cours ; « sans lecture » : pause, arrêt ou
    librespot absent.
-4. **Nano** : l'état (`ETAT`) est envoyé à chaque changement et au moins
+4. **Boutons BP2 à BP4** (D-18) : chacun son antirebond (3 passes) ; un
+   appui maintenu compte une fois. Un appui validé : écrit `bouton`, met la
+   LED du bouton en surbrillance, relance le délai de veille, et fait
+   passer en marche si besoin.
+5. **Nano** : l'état (`ETAT`) est envoyé à chaque changement et au moins
    toutes les 2 s (« Pi vivant ») ; le niveau des LED en marche (`NIVEAU`,
-   50) toutes les 30 s.
+   50) et la surbrillance (`SURBRILLANCE`) toutes les 30 s, et la
+   surbrillance aussi à chaque appui. Au retour en veille, la surbrillance
+   est effacée (255).
 
 - Démarre toujours en veille (D-12) : un redémarrage du service en marche
   ramène en veille, et le Nano éteint l'ampli (D-13).
 - Chaque changement est écrit dans le journal : `marche (bouton M/A)`,
-  `marche (lecture)`, `veille (bouton M/A)`, `veille (15 min sans lecture)`.
+  `marche (lecture)`, `bouton BP2` puis `marche (bouton BP2)`,
+  `veille (bouton M/A)`, `veille (15 min sans lecture)`.
 - Une trame est émise par attente active (`time.sleep` n'est pas assez
-  précis) : 60 à 200 ms toutes les 2 s, d'où environ 6,6 % d'un cœur en
-  moyenne et 8,5 Mo (relevé G6 de la v1.1, 18 déc. 2026, checkpoint
-  `728a2bf`).
+  précis) : 60 à 200 ms toutes les 2 s, d'où environ 7,9 % d'un cœur et
+  8,5 Mo (relevé G6 de la v1.2, 18 déc. 2026, test B9). Pendant l'envoi
+  d'une trame, les boutons ne sont pas lus : un appui très bref peut être
+  manqué (D-18).
 - Erreur GPIO ou `/run` : écrite dans le journal, nouvel essai 1 s plus
   tard ; une panne du service ne touche pas à la musique (P2).
 - Variables d'environnement : `FACADE_INACTIVITE_S` (délai de la veille

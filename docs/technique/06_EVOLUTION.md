@@ -43,7 +43,7 @@ M/A : un écran sur SPI1 utilise la sélection 0 (GPIO18) ou 2 (GPIO16).
 | Broches | D7, D8, D12, D13 (LED de la carte) ; A4, A5 (I2C matériel) |
 | Lignes des boutons | A0 à A3 et A6 sont câblées aux boutons et peuvent être lues ; le programme ne les lit pas |
 | Mémoire | programme : 7 694 octets sur 14 336 ; RAM : 344 octets sur 1 024 (v1.10) |
-| Liaison Pi → Nano | commandes `0x04` et suivantes libres ; `0x03` SURBRILLANCE prévue pour les radios |
+| Liaison Pi → Nano | commandes `0x04` et suivantes libres ; `0x03` SURBRILLANCE utilisée par `facade.py` v1.2 (D-18) |
 
 Un sens Nano → Pi n'existe pas. S'il est ajouté sur une ligne de bouton, le
 Nano ne doit **jamais** forcer 0 V : un appui mettrait le +5V directement
@@ -54,22 +54,23 @@ sur sa sortie (D-10).
 | Ressource | Valeur | Source |
 |---|---|---|
 | Mémoire vive | 906 Mi au total, environ 760 Mi disponibles en lecture | `00_CONTEXT.md`, 17 et 18 déc. 2026 |
-| Processeur | `facade.py` v1.1 environ 6,6 % d'un cœur (8,5 Mo), librespot 0,1 % (31 Mo) | relevé G6, 18 déc. 2026 |
+| Processeur | `facade.py` v1.2 environ 7,9 % d'un cœur (8,5 Mo), librespot 0,1 % (31 Mo) | relevés G6 du 18 déc. 2026 (B9 et checkpoint `728a2bf`) |
 | `/tmp` (RAM) | 454 Mo au plus, partagés avec le tampon des morceaux | T11 |
 | Carte SD | non inscriptible en usage normal (D-09) | — |
 
 ## Points d'extension
 
-### Lire les autres boutons (T17)
+### Boutons de la face avant
 
-- BP2 à BP5 : GPIO9, 10, 22, 27, à 1 quand on appuie (pont 10 k / 20 k,
-  environ 3,45 V : calcul).
-- Décidé (D-17) : BP2, BP3 et BP4 d'abord, pour les radios ; BP5 après sa
-  réparation ; BP1 n'est pas utilisé tant que sa ligne (GPIO11, propriété
-  de `facade.py`, G2) porte la liaison vers le Nano.
-- BP5 est parasité (T21) : à réparer avant, sinon il se déclencherait seul.
-- Un seul service par broche (G2) : soit `facade.py` s'étend, soit un
-  nouveau service prend les broches libérées. Ce choix est à décider.
+- Fait (T17, D-18) : `facade.py` lit BP2, BP3 et BP4 ; un appui réveille,
+  met la LED en surbrillance et s'inscrit dans `/run/spotysalon/bouton`
+  (`BOUTON`, `APPUIS`). Une nouvelle action sur un bouton lit ce fichier :
+  `APPUIS` qui augmente signale un nouvel appui ; elle ne relit pas les
+  broches, dont `facade.py` reste le seul propriétaire (G2).
+- BP5 (GPIO27) : à ajouter à `BOUTONS` dans `facade.py` après sa
+  réparation (T21), sinon il se déclencherait seul.
+- BP1 n'est pas lu tant que sa ligne (GPIO11) porte la liaison vers le Nano
+  (D-17).
 
 ### Page web de réglage (T18)
 
@@ -104,7 +105,8 @@ sur sa sortie (D-10).
   (D-14) et fait passer en marche (D-10, D-13).
 - L'écran doit afficher la station : c'est une nouvelle source d'état pour
   `lcd-watcher`, qui doit rester le seul à écrire sur l'écran (P4).
-- La surbrillance du bouton est déjà prévue côté Nano (`0x03`).
+- Le bouton appuyé, sa surbrillance et le réveil existent déjà (D-18) : le
+  lecteur de radios lit `/run/spotysalon/bouton`.
 
 ### Écran avec pochette (T13)
 

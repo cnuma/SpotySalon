@@ -20,6 +20,7 @@ ne décide rien.
 |---|---|---|
 | appui sur M/A | → marche | → veille |
 | lecture lancée depuis le téléphone | → marche | rien |
+| appui sur BP2, BP3 ou BP4 (D-18) | → marche, LED du bouton en surbrillance | LED du bouton en surbrillance, délai de veille relancé |
 | pause, arrêt, téléphone déconnecté | rien | l'écran passe au repos ; si aucune lecture ne reprend, veille 15 min plus tard (D-14) |
 | 15 min en marche sans lecture | — | → veille (D-14) |
 | mise sous tension, redémarrage du Pi ou de `facade` | → veille (D-12) | → veille (D-12) |
@@ -56,8 +57,8 @@ et commit) n'apparaît qu'au premier passage en marche (D-12).
 
 ## Passage en marche
 
-1. Appui sur M/A, ou `STATE=playing` dans `meta.env` avec librespot vivant
-   (relu toutes les 0,5 s).
+1. Appui sur M/A ou sur BP2 à BP4, ou `STATE=playing` dans `meta.env`
+   avec librespot vivant (relu toutes les 0,5 s).
 2. `facade.py` écrit `ETAT=marche` et envoie aussitôt la trame `ETAT 1`.
 3. `lcd-watcher` rallume l'écran à sa passe suivante (0,5 s au plus) :
    splash 3 s s'il n'a pas encore été vu, puis le morceau ou le repos.
@@ -74,7 +75,8 @@ et commit) n'apparaît qu'au premier passage en marche (D-12).
 
 1. Appui sur M/A en marche, 15 min sans lecture (D-14), ou redémarrage du
    Pi ou de `facade`.
-2. `facade.py` écrit `ETAT=veille` et envoie `ETAT 0`.
+2. `facade.py` écrit `ETAT=veille`, envoie `ETAT 0` et efface la
+   surbrillance.
 3. `lcd-watcher` efface l'écran et éteint le rétroéclairage.
 4. Le Nano fait respirer M/A et, si l'ampli était allumé par lui, lance la
    séquence d'extinction : `C03F` puis `9F60` (arrêt) 1 s après.
@@ -92,8 +94,8 @@ Ligne du bouton BP1 (GPIO11 du Pi → A7 du Nano), à travers le pont
 | Niveaux lus par le Nano (sur 1023) | repos < 300 ; Pi à 3,3 V : 300 à 899 (environ 650) ; appui sur BP1 : ≥ 900 |
 | Codage | durée des impulsions hautes : début 12 ms, bit 0 2 ms, bit 1 6 ms ; 2 ms à 0 V entre deux |
 | Trame | début + 24 bits, poids fort d'abord : commande, valeur, CRC-8 (polynôme 0x07) ; 60 à 200 ms |
-| Commandes | `0x01` ETAT (0 veille, 1 marche) ; `0x02` NIVEAU (0 à 255) ; `0x03` SURBRILLANCE (0 à 5, 255 aucune ; prévue pour T19, T20) |
-| Rythme | ETAT à chaque changement et au moins toutes les 2 s ; NIVEAU toutes les 30 s |
+| Commandes | `0x01` ETAT (0 veille, 1 marche) ; `0x02` NIVEAU (0 à 255) ; `0x03` SURBRILLANCE (0 à 5, 255 aucune) |
+| Rythme | ETAT à chaque changement et au moins toutes les 2 s ; NIVEAU et SURBRILLANCE toutes les 30 s, SURBRILLANCE aussi à chaque appui sur BP2 à BP4 et au retour en veille |
 | Pertes | trame invalide, appui sur BP1 ou émission infrarouge en cours : trame ignorée, l'état revient au plus 2 s plus tard |
 | Silence | 7 s sans trame valide : le Nano repasse en « attente du Pi » (M/A respire, vague) sans toucher à l'ampli |
 
@@ -112,6 +114,8 @@ temps, le pont tient la ligne à 0 V et BP1 reste un bouton utilisable.
 | Ampli rallumé à sa télécommande, boîtier en veille | rien : le Nano ne l'éteindra qu'au prochain passage en veille après une marche |
 | Coupure du secteur | Pi coupé net, sans arrêt du système (D-09 protège la carte SD) ; au retour, mise sous tension normale, en veille, aucun code infrarouge |
 | Redémarrage du Nano (téléversement, port série avec DTR) | Pi coupé quelques secondes puis redémarré (R9) |
-| Appui sur BP1 | la trame en cours est abandonnée ; aucun autre effet tant que le Pi ne lit pas les boutons (T17) |
-| BP5 | ligne parasitée (T21) : sans effet aujourd'hui, personne ne la lit |
+| Appui sur BP1 | la trame en cours est abandonnée ; aucun autre effet : BP1 n'est pas lu (D-17) |
+| BP5 | ligne parasitée (T21) : sans effet, personne ne la lit |
+| Appui très bref sur BP2 à BP4 pendant une trame | peut être manqué : les boutons ne sont pas lus pendant l'envoi (60 à 200 ms toutes les 2 s) |
+| Nano redémarré, boîtier en marche | surbrillance perdue, rappelée au plus 30 s plus tard |
 | Playlist « DJ » de Spotify | la lecture s'arrête au changement de morceau avec librespot 0.8.0 (T22, `09_PIEGES.md`) |

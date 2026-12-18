@@ -19,7 +19,7 @@ recopier (G14).
 | [03_LOGICIEL.md](03_LOGICIEL.md) | Fiche par composant : hook, `lcd-watcher`, `lcd-splash`, `facade`, programme du Nano ; fichiers d'état en RAM | rédigée |
 | [04_FONCTIONNEMENT.md](04_FONCTIONNEMENT.md) | États veille / marche, mise sous tension, liaison Pi → Nano, ampli par infrarouge, cas particuliers | rédigée |
 | [05_EXPLOITATION.md](05_EXPLOITATION.md) | Mise à jour du Pi, du Nano et du système, retour arrière, réinstallation complète, diagnostic | rédigée ; étapes de réinstallation « à écrire » |
-| [06_EVOLUTION.md](06_EVOLUTION.md) | Ressources libres, points d'extension (T13, T17 à T20, encodeur), ajout d'un fichier, liste de contrôle avant fusion | rédigée |
+| [06_EVOLUTION.md](06_EVOLUTION.md) | Ressources libres, points d'extension (boutons, T13, T18 à T20, encodeur), ajout d'un fichier, liste de contrôle avant fusion | rédigée |
 
 ## Tenue à jour
 

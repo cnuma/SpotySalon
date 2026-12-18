@@ -15,7 +15,7 @@ qui fait foi ; ce qui n'y est pas confirmé est marqué « à confirmer ».
 | Hub USB | Waveshare USB-HUB-4U, alimenté par le Mean Well | ports USB du DAC |
 | DAC | Topping, carte ALSA « D10s » (D10s probable), USB | sortie audio vers l'ampli |
 | Écran | LCD 16×2 HD44780, interface I2C PCF8574, adresse `0x27` | affichage |
-| Face avant | 6 boutons lumineux : M/A puis BP1 à BP5, de gauche à droite | veille / marche ; les autres boutons ne servent pas encore (T17) |
+| Face avant | 6 boutons lumineux : M/A puis BP1 à BP5, de gauche à droite | M/A : veille / marche ; BP2 à BP4 : réveil, futurs boutons radio (D-18) ; BP1 et BP5 non lus |
 | Encodeur | rotatif avec bouton, câblé | non utilisé (D-06) |
 | Émetteur infrarouge | petite carte : diode 940 nm, transistor 2N4401 | télécommande de l'ampli (D-13) |
 | Ampli | Harman Kardon ancien (modèle à préciser), entrée VID3 | hors boîtier |
@@ -76,10 +76,10 @@ dans la sortie du Pi. Détail du protocole : `nano/README.md`.
 | Bouton | Ligne | Entrée du Nano | GPIO du Pi | LED (sortie du Nano, J3) | Usage |
 |---|---|---|---|---|---|
 | M/A | JP1-1 | A0 | 17 | D11 (J3-6) | veille / marche, lu par le Pi |
-| BP1 | JP1-6 | A7 | 11 | D3 (J3-1) | liaison Pi → Nano ; bouton libre |
-| BP2 | JP1-5 | A6 | 9 | D5 (J3-2) | libre |
-| BP3 | JP1-4 | A3 | 10 | D6 (J3-3) | libre |
-| BP4 | JP1-3 | A2 | 22 | D9 (J3-4) | libre |
+| BP1 | JP1-6 | A7 | 11 | D3 (J3-1) | liaison Pi → Nano ; non lu (D-17) |
+| BP2 | JP1-5 | A6 | 9 | D5 (J3-2) | lu par le Pi : réveil, surbrillance (D-18) ; radio prévue (T20) |
+| BP3 | JP1-4 | A3 | 10 | D6 (J3-3) | idem |
+| BP4 | JP1-3 | A2 | 22 | D9 (J3-4) | idem |
 | BP5 | JP1-2 | A1 | 27 | D10 (J3-5) | **en défaut** : LED éteinte, ligne parasitée sans appui (T21) |
 
 Le programme du Nano ne lit aucun bouton : il ne lit que A7 (la liaison).
@@ -94,7 +94,8 @@ Pi 3B.
 | 2 (SDA), 3 (SCL) | 3, 5 | I2C bus 1 : LCD | `lcd-watcher` |
 | 17 | 11 | bouton M/A (entrée, appui = 1) | `facade.py` |
 | 11 | 23 | liaison vers le Nano (entrée au repos, sortie le temps d'une trame) ; aussi BP1 | `facade.py` |
-| 27, 22, 10, 9 | 13, 15, 19, 21 | boutons BP5, BP4, BP3, BP2 (entrées) | aucun (T17) |
+| 9, 10, 22 | 21, 19, 15 | boutons BP2, BP3, BP4 (entrées, appui = 1) | `facade.py` (D-18) |
+| 27 | 13 | bouton BP5 (en défaut) | aucun (T21) |
 | 23, 24 | 16, 18 | encodeur, voies A et B | aucun (D-06) |
 | 25 | 22 | bouton de l'encodeur | aucun (D-06) |
 | 5V | 2, 4 | alimentation du Pi depuis la carte | — |
@@ -102,8 +103,10 @@ Pi 3B.
 Les niveaux au repos sont fixés par la carte : ponts 10 k / 20 k vers la
 masse pour les boutons, 10 k vers le 3,3 V pour l'encodeur.
 
-**Conséquence :** SPI0 (GPIO9, 10, 11) est pris par les boutons ; un écran
-SPI devra passer par SPI1 (T13). Liste des broches libres : `06_EVOLUTION.md`
+**Conséquence :** SPI0 (GPIO9, 10, 11) est pris par les boutons. Il est
+désactivé (`dtparam=spi=on` commenté dans `config.txt`, aucun
+`/dev/spidev`) et ne doit pas être activé (D-18) ; un écran SPI devra
+passer par SPI1 (T13). Liste des broches libres : `06_EVOLUTION.md`
 (à venir).
 
 ## Arduino Nano : broches utilisées
