@@ -1,7 +1,7 @@
 // -----------------------------------------------------------------------------
 // Projet    : SpotySalon - programme de l'Arduino Nano (carte d'interface)
 // Fichier   : nano/spotysalon-nano/spotysalon-nano.ino
-// Version   : v1.5  (2026-12-18)
+// Version   : v1.6  (2026-12-18)
 // Signature : #cNumaProd
 // Journal   : v1.0 réécriture complète (T16, D-10) : Pi alimenté dès la mise
 //             sous tension, chenillard, attente du Pi, veille (LED M/A qui
@@ -24,8 +24,15 @@
 //             (effacer), pour comprendre les redémarrages en boucle sans
 //             USB.
 //             v1.5 LED de M/A sur D11 et de BP5 sur D10 (inversées au relevé)
-// Carte     : Arduino Nano, ATmega328P, clone CH340 ; IDE : « Arduino Nano »,
-//             processeur « ATmega328P (Old Bootloader) ».
+//             v1.6 attente du Pi : chenillard en boucle au lieu du double
+//             clignotement de M/A (démarrage et Pi silencieux) ; au premier
+//             ordre d'état, fin propre : toutes les LED à 100 %, puis
+//             extinction une à une de M/A vers BP5, puis l'état demandé
+//             (veille : M/A respire) (propriétaire). Pause noire de 400 ms
+//             autour de la mise sous tension du Pi (appel de courant).
+// Carte     : Arduino Nano, clone CH340, ATmega168 (Nano d'origine) ; IDE :
+//             « Arduino Nano », processeur « ATmega168 ». Compile aussi pour
+//             un ATmega328P (« ATmega328P (Old Bootloader) »).
 // Protocole : nano/README.md (impulsions sur JP1-6 / A7, trames de 3 octets,
 //             CRC-8). Le Nano ne lit aucun bouton : le Pi tient l'état (G2).
 // Port série: 115200 bauds, journal des états et des trames ; commandes de
@@ -59,12 +66,18 @@ const uint8_t CMD_SURBRILLANCE = 0x03;    // index 0..5, 255 = aucune
 // --- Comportement -------------------------------------------------------------
 const unsigned long PAS_CHENILLARD_MS = 160;   // avance de la tête
 const unsigned long TRAINEE_MS = 480;          // extinction en fondu derrière la tête
+const uint8_t PAS_ALLER_RETOUR = 2 * (NB_LED - 1);  // M/A -> BP5 -> M/A : 10 pas
+const unsigned long NOIR_PI_MS = 400;          // LED éteintes, Pi alimenté au milieu
+const unsigned long MONTEE_MS = 300;           // fin : montée en fondu à 100 %
+const unsigned long PLEIN_MS = 500;            // fin : toutes à 100 %
+const unsigned long VAGUE_PAS_MS = 120;        // fin : décalage d'une LED à l'autre
+const unsigned long VAGUE_FONDU_MS = 200;      // fin : extinction de chaque LED
 const unsigned long DELAI_SILENCE_MS = 7000;   // sans trame : retour en attente
 const unsigned long PERIODE_RESPIRATION_MS = 4000;
 const uint8_t RESPIRATION_MIN = 8, RESPIRATION_MAX = 150;  // niveaux perçus
 const uint8_t NIVEAU_DEFAUT = 50;              // rapport cyclique 10/255 (origine)
 
-enum Etat : uint8_t { CHENILLARD, ATTENTE_PI, VEILLE, MARCHE };
+enum Etat : uint8_t { CHENILLARD, ATTENTE_PI, FIN_ATTENTE, VEILLE, MARCHE };
 // Journal des redémarrages en EEPROM : octets 0..15 = MCUSR, 16 = prochain
 const uint8_t EE_NB = 16, EE_INDEX = 16;
 
@@ -73,6 +86,9 @@ uint8_t niveauMarche = NIVEAU_DEFAUT;
 uint8_t surbrillance = 255;
 unsigned long debutEtatMs = 0;
 unsigned long derniereTrameMs = 0;
+bool piAlimente = false;
+Etat etatVise = VEILLE;            // état demandé par le Pi, appliqué après la fin
+uint8_t niveauLed[NB_LED];         // dernier niveau perçu écrit (départ de la fin)
 
 // Réception
 bool haut = false;
@@ -101,6 +117,7 @@ const char *nomEtat(Etat e) {
   switch (e) {
     case CHENILLARD: return "chenillard";
     case ATTENTE_PI: return "attente du Pi";
+    case FIN_ATTENTE: return "fin de l'attente";
     case VEILLE: return "veille";
     default: return "marche";
   }
@@ -112,6 +129,7 @@ uint8_t pwmPercu(uint8_t niveau) {
 }
 
 void ecrireLed(uint8_t i, uint8_t niveau) {
+  niveauLed[i] = niveau;
   analogWrite(LEDS[i], pwmPercu(niveau));
 }
 
@@ -121,10 +139,6 @@ void toutesLeds(uint8_t niveau) {
 
 void changerEtat(Etat e) {
   if (e == etat) return;
-  if (etat == CHENILLARD) {
-    digitalWrite(BROCHE_PI, HIGH);  // le Pi, une fois l'alimentation stable
-    Serial.println(F("Pi alimenté"));
-  }
   etat = e;
   debutEtatMs = millis();
   Serial.print(F("ETAT "));
@@ -151,7 +165,15 @@ void appliquer(uint8_t cmd, uint8_t val, bool parLien) {
   Serial.print(' ');
   Serial.println(val);
   if (cmd == CMD_ETAT) {
-    if (etat != CHENILLARD) changerEtat(val ? MARCHE : VEILLE);
+    Etat demande = val ? MARCHE : VEILLE;
+    if (etat == ATTENTE_PI) {
+      etatVise = demande;
+      changerEtat(FIN_ATTENTE);
+    } else if (etat == FIN_ATTENTE) {
+      etatVise = demande;
+    } else if (etat != CHENILLARD) {
+      changerEtat(demande);
+    }
   } else if (cmd == CMD_NIVEAU) {
     niveauMarche = val;
   } else if (cmd == CMD_SURBRILLANCE) {
@@ -268,40 +290,72 @@ void lireTest() {
   }
 }
 
+// Chenillard aller-retour M/A -> BP5 -> M/A en boucle ; chaque LED s'éteint
+// en fondu pendant TRAINEE_MS après le passage de la tête.
+uint8_t positionTete(unsigned long pas) {
+  uint8_t p = pas % PAS_ALLER_RETOUR;
+  return p < NB_LED ? p : PAS_ALLER_RETOUR - p;
+}
+
+void chenillard(unsigned long t) {
+  unsigned long pas = t / PAS_CHENILLARD_MS;
+  uint8_t niveau[NB_LED] = {0};
+  for (unsigned long j = 0; j * PAS_CHENILLARD_MS < TRAINEE_MS + PAS_CHENILLARD_MS && j <= pas; j++) {
+    unsigned long depuis = t - (pas - j) * PAS_CHENILLARD_MS;
+    if (depuis >= TRAINEE_MS) continue;
+    uint8_t n = 255 - (uint8_t)(255UL * depuis / TRAINEE_MS);
+    uint8_t i = positionTete(pas - j);
+    if (n > niveau[i]) niveau[i] = n;
+  }
+  for (uint8_t i = 0; i < NB_LED; i++) ecrireLed(i, niveau[i]);
+}
+
 // Affichage des LED selon l'état (appelé à chaque tour).
 void afficher() {
   unsigned long t = millis() - debutEtatMs;
   switch (etat) {
     case CHENILLARD: {
-      // gauche -> droite puis droite -> gauche ; chaque LED s'éteint en
-      // fondu pendant TRAINEE_MS après le passage de la tête
-      const uint8_t nbPas = 2 * NB_LED;
-      if (t >= nbPas * PAS_CHENILLARD_MS + TRAINEE_MS) {
+      // un aller-retour, puis noir : le Pi est alimenté au milieu du noir
+      // (appel de courant, 09_PIEGES.md), puis le chenillard reprend en boucle
+      unsigned long passe = (PAS_ALLER_RETOUR + 1UL) * PAS_CHENILLARD_MS + TRAINEE_MS;
+      if (t < passe) {
+        chenillard(t);
+      } else {
         toutesLeds(0);
-        changerEtat(ATTENTE_PI);
-        break;
-      }
-      uint8_t pasCourant = t / PAS_CHENILLARD_MS;
-      if (pasCourant >= nbPas) pasCourant = nbPas - 1;
-      for (uint8_t i = 0; i < NB_LED; i++) {
-        // dernier pas où la tête était sur la LED i (aller : i, retour : 2n-1-i)
-        int8_t dernier = -1;
-        if (pasCourant >= nbPas - 1 - i) dernier = nbPas - 1 - i;
-        else if (pasCourant >= i) dernier = i;
-        uint8_t niveau = 0;
-        if (dernier >= 0) {
-          unsigned long depuis = t - (unsigned long)dernier * PAS_CHENILLARD_MS;
-          if (depuis < TRAINEE_MS) niveau = 255 - (uint8_t)(255UL * depuis / TRAINEE_MS);
+        if (!piAlimente && t >= passe + NOIR_PI_MS / 2) {
+          digitalWrite(BROCHE_PI, HIGH);
+          piAlimente = true;
+          Serial.println(F("Pi alimenté"));
         }
-        ecrireLed(i, niveau);
+        if (t >= passe + NOIR_PI_MS) changerEtat(ATTENTE_PI);
       }
       break;
     }
-    case ATTENTE_PI: {
-      // double clignotement court de M/A toutes les 1,5 s
-      unsigned long p = t % 1500;
-      bool allume = p < 80 || (p >= 240 && p < 320);
-      for (uint8_t i = 0; i < NB_LED; i++) ecrireLed(i, (i == LED_MA && allume) ? 200 : 0);
+    case ATTENTE_PI:
+      chenillard(t);
+      break;
+    case FIN_ATTENTE: {
+      // montée à 100 %, plein, puis extinction une à une de M/A vers BP5
+      unsigned long debutVague = MONTEE_MS + PLEIN_MS;
+      if (t >= debutVague + (NB_LED - 1) * VAGUE_PAS_MS + VAGUE_FONDU_MS) {
+        toutesLeds(0);
+        changerEtat(etatVise);
+        break;
+      }
+      for (uint8_t i = 0; i < NB_LED; i++) {
+        uint8_t niveau;
+        if (t < MONTEE_MS) {
+          // depuis le niveau courant, sans jamais redescendre
+          uint8_t monte = (uint8_t)(255UL * t / MONTEE_MS);
+          niveau = niveauLed[i] > monte ? niveauLed[i] : monte;
+        } else {
+          unsigned long debutLed = debutVague + i * VAGUE_PAS_MS;
+          if (t < debutLed) niveau = 255;
+          else if (t < debutLed + VAGUE_FONDU_MS) niveau = 255 - (uint8_t)(255UL * (t - debutLed) / VAGUE_FONDU_MS);
+          else niveau = 0;
+        }
+        ecrireLed(i, niveau);
+      }
       break;
     }
     case VEILLE: {
@@ -328,9 +382,10 @@ void setup() {
   for (uint8_t i = 0; i < NB_LED; i++) {
     pinMode(LEDS[i], OUTPUT);
     digitalWrite(LEDS[i], LOW);
+    niveauLed[i] = 0;
   }
   Serial.begin(115200);
-  Serial.println(F("SpotySalon nano v1.5 #cNumaProd"));
+  Serial.println(F("SpotySalon nano v1.6 #cNumaProd"));
   Serial.print(F("Redémarrage :"));
   afficherCause(cause);
   Serial.println();
