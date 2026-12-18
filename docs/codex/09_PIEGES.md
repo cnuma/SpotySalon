@@ -8,7 +8,13 @@ n'en recopie aucun. Un piège qui ne vaut plus est barré, avec sa date.
 
 - **`/etc/raspotify/conf` lisible par root seulement** (17 déc. 2026) : un
   `grep` sans `sudo` échoue en silence si sa sortie d'erreur est masquée, et
-  on croit la configuration vide. Toujours `sudo grep`.
+  on croit la configuration vide. Toujours `sudo grep`. Le dossier
+  `/etc/raspotify` lui-même est réservé à root (18 déc. 2026) : `cd` et
+  `stat` y échouent ; passer le chemin complet à `sudo <commande>`.
+- **Ne jamais régler `LIBRESPOT_DEVICE=hw:…`** (18 déc. 2026, D-22) : la
+  sortie contourne `/etc/asound.conf`, donc le `dmix` de D-20, et
+  librespot s'arrête si la radio occupe le DAC. Laisser la ligne
+  commentée.
 - **umask 077 de Raspotify** (17 déc. 2026) : les fichiers créés par le hook
   (lancé par librespot) ne sont lisibles que par leur propriétaire ; le
   watcher (`cnuma`) lit un fichier vide et affiche `Vol:000 --:--`. Corrigé
@@ -64,7 +70,9 @@ n'en recopie aucun. Un piège qui ne vaut plus est barré, avec sa date.
 - **Protection lecture seule active** (17 déc. 2026) : tout ce qui est écrit
   (fichier installé, réglage) va dans la surcouche en RAM et disparaît au
   redémarrage ; `deploy-install.sh` v1.1 refuse donc d'installer. Ouvrir
-  l'écriture d'abord (`05_BUILD_AND_TEST.md`, T15).
+  l'écriture d'abord (`05_BUILD_AND_TEST.md`, T15). Pour savoir si une
+  modification sous `/etc` est vraiment sur la carte, lire sa copie dans
+  `/media/root-ro/…` (18 déc. 2026, D-22) : `/etc` montre la surcouche.
 - **`disable_bootro` refusé sous la surcouche** (17 déc. 2026, S11) : avec
   `/` en overlay, `raspi-config nonint disable_bootro` affiche « Overlay in
   use; cannot update fstab » et ne fait rien ; `disable_overlayfs` passe.

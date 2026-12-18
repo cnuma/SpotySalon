@@ -166,6 +166,18 @@ réglage ».
 | W11 | Enregistrer pendant une lecture Spotify | Musique jamais coupée (P2) | `feature/page-web` (fusionnée) || OK 18 déc. 2026 (retour du propriétaire) : musique jamais coupée |
 | W12 | Remettre 15 min, Enregistrer ; `ps -o pid,%cpu,rss,etime,args -C python3` (G6) | `reglages-web` : charge quasi nulle au repos, quelques Mo | `feature/page-web` (fusionnée) || OK 18 déc. 2026 (retour du propriétaire) ; chiffres de charge non rapportés (G6, à relever) |
 
+## Q — Qualité audio Spotify (D-22)
+
+Configuration modifiée à la main sur le Pi (hors déploiement). Contrôles en
+lecture seule : `05_BUILD_AND_TEST.md`, « Contrôle de la configuration de
+Raspotify ».
+
+| Code | Action | Attendu | Bloque la fusion de | OK / KO, date |
+|---|---|---|---|---|
+| Q1 | `journalctl -u raspotify` depuis le dernier démarrage, puis la copie `/media/root-ro/etc/raspotify/conf` | Paramètres chargés : `BITRATE=320`, `FORMAT=S32`, pas de normalisation, pas de `LIBRESPOT_DEVICE` ; même chose dans la copie de la carte | `docs/audio-spotify` | OK 18 déc. 2026 (autre session) : librespot démarré à 22:49:03, après la modification |
+| Q2 | Spotify à 80–100 %, ampli plus bas pour retrouver le niveau habituel ; comparer au CD au même niveau d'écoute | Passages forts sans écrasement ; écart avec le CD jugé acceptable par le propriétaire | `docs/audio-spotify` (D-22 acceptée) | |
+| Q3 | `sudo reboot`, puis refaire Q1 | Mêmes paramètres chargés après le redémarrage | — | |
+
 ## Résultats
 
 | Date | Version / branche | Partie | Résultat | Suite |

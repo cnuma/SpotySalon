@@ -140,7 +140,8 @@ sont perdus.
 | Récepteur Spotify | paquet `raspotify` 0.48.1, service `raspotify.service`, binaire `/usr/bin/librespot` 0.8.0 |
 | Nom Spotify Connect | `SpotiPi - Salon` (`LIBRESPOT_NAME`) |
 | Configuration | `/etc/raspotify/conf` (lisible par root seulement) |
-| Volume | mixeur logiciel de librespot (`softvol`, valeur par défaut), volume initial 50 |
+| Volume | mixeur logiciel de librespot (`softvol`, valeur par défaut), volume initial 50 ; en usage, volume Spotify haut et niveau réglé à l'ampli (D-22) |
+| Format et normalisation | `LIBRESPOT_FORMAT=S32`, normalisation coupée, `LIBRESPOT_DEVICE` vide (D-22, modifié sur le Pi le 18 déc. 2026 ; auparavant S16 par défaut et normalisation dynamique active) |
 | Tampon des morceaux | `TMPDIR=/tmp` : librespot télécharge chaque morceau dans `/tmp` ; `/tmp` en RAM (tmpfs de 454 Mo, `tmp.mount`) depuis T11, 17 déc. 2026 ; `raspotify.service` a un `/tmp` privé (`/tmp/systemd-private-…-raspotify.service-…`), dans ce tmpfs ; avant T11, `/tmp` était sur la carte SD |
 | Autre librespot | `/usr/local/bin/librespot` 0.7.1, compilé à la main (nov. 2025), **non utilisé** par le service |
 | MPRIS / D-Bus | absent des deux librespot : pas de commande locale de la lecture |

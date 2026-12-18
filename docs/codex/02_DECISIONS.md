@@ -3,7 +3,7 @@
 Format : contexte, décision, options étudiées, justification, conséquences,
 date, statut (proposé, accepté, remplacé, abandonné). Une décision acceptée
 ne se modifie pas en silence : elle est remplacée par une nouvelle décision
-qui cite la précédente. Prochain numéro : D-20.
+qui cite la précédente. Prochain numéro : D-23 (D-20 et D-21 sont pris sur `feature/radios`).
 
 ## D-01 — Raspotify comme seul lecteur
 
@@ -389,3 +389,29 @@ qui cite la précédente. Prochain numéro : D-20.
   sûre par renommage, puis vidage du cache avant le retour en lecture
   seule, qui libère la couche ; l'alternance de deux fichiers sans
   suppression n'est pas nécessaire.
+
+## D-22 — Qualité audio Spotify : normalisation coupée, format S32
+
+- Date : 18 décembre 2026 — Statut : proposé (accepté après le test
+  d'écoute Q2)
+- Contexte : son de Spotify jugé dégradé sur les passages forts par
+  rapport au CD. La normalisation de librespot était active
+  (`LIBRESPOT_ENABLE_VOLUME_NORMALISATION=`, méthode dynamique par défaut :
+  limiteur à −2 dBFS) et le format de sortie était celui par défaut (S16).
+- Décision (propriétaire, appliquée sur le Pi le 18 déc. 2026 depuis une
+  autre session, reportée ensuite dans le dépôt) :
+  - normalisation de librespot **désactivée** (ligne commentée) ;
+  - **`LIBRESPOT_FORMAT=S32`** : le volume logiciel (`softvol`) se calcule
+    sans perte de résolution, cohérent avec le mélangeur `dmix` en S32_LE
+    de D-20 (`feature/radios`) ;
+  - `LIBRESPOT_BITRATE=320` conservé ; **`LIBRESPOT_DEVICE` reste vide** :
+    la sortie passe par `/etc/asound.conf` (et le `dmix` de D-20) ;
+  - réglage des gains : volume Spotify haut en usage normal, niveau
+    d'écoute réglé à l'ampli ; proportion exacte à fixer après Q2.
+- Options étudiées : garder la normalisation avec un seuil plus haut ;
+  rester en S16.
+- Conséquences : les morceaux ne sont plus ramenés à un niveau commun ;
+  l'écart de volume entre deux morceaux se corrige au téléphone ou à
+  l'ampli. `/etc/raspotify/conf` reste hors déploiement : le fichier du
+  dépôt suit le Pi, il ne l'écrase pas. Enregistrement sur la carte
+  vérifié par la copie `/media/root-ro/etc/raspotify/conf`.
