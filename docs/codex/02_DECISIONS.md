@@ -421,3 +421,30 @@ qui cite la précédente. Prochain numéro : D-20.
   `/etc/asound.conf` versionné et installé par une procédure à la main
   (hors `deploy.ps1` : il coupe le son) ; la radio est convertie à
   44,1 kHz par `mpg123`.
+
+## D-21 — Liens testés par le boîtier, écoute dans la page, surbrillance qui suit la radio
+
+- Date : 18 décembre 2026 — Statut : accepté (refus à l'enregistrement :
+  recommandation de l'agent, à confirmer par le propriétaire)
+- Contexte : premier essai de T20 sur le Pi : liens encore en AAC, trois
+  échecs par bouton, « flux indisponible » ; la LED du bouton restait en
+  surbrillance après la reprise de Spotify (retours du propriétaire, 18
+  déc. 2026).
+- Décision (propriétaire) :
+  - la page de réglage teste les liens **avec le lecteur du boîtier**
+    (`mpg123 -t`, quelques secondes décodées, sans son) : bouton « Tester
+    sur le boîtier » (rien n'est enregistré) et à chaque enregistrement ;
+    un lien illisible **bloque** l'enregistrement ;
+  - bouton « Écouter ici » : le flux joué par le navigateur du PC ou du
+    téléphone (un navigateur lit aussi l'AAC : seul le test du boîtier
+    fait foi) ;
+  - la surbrillance d'un bouton suit la radio : allumée pendant la
+    connexion et la lecture de sa station, effacée dès qu'elle s'arrête
+    (Spotify, second appui, échec, refus), 3 s après l'appui au plus tard.
+- Options étudiées : simple avertissement à l'enregistrement (un lien
+  illisible enregistré quand même) ; test par lecture d'en-têtes HTTP
+  (ne prouve pas que `mpg123` décode le flux).
+- Conséquences : `reglages-web` lance `mpg123` et fait sortir le Pi vers
+  les liens saisis (R10, R13) ; une coupure d'internet au moment
+  d'enregistrer bloque l'enregistrement (recommencer) ; `facade.py` lit
+  l'état de `radio.py` pour la LED.

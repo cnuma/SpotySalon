@@ -2,7 +2,7 @@
 # -----------------------------------------------------------------------------
 # Projet    : SpotySalon
 # Fichier   : tools/test_facade.py (lancé sur le PC, jamais installé)
-# Version   : v1.4  (2026-12-18)
+# Version   : v1.5  (2026-12-18)
 # Signature : #cNumaProd
 # Journal   : v1.0 logique de facade.py simulée (faux GPIO, faux meta.env) et
 #             CRC comparé à nano/README.md (T16, test F1)
@@ -10,6 +10,7 @@
 #             v1.2 boutons BP2 à BP4 : réveil, surbrillance, fichier bouton (T17, D-18)
 #             v1.3 délai de veille lu dans le fichier de réglages (T18, D-19)
 #             v1.4 radio en cours comptée comme une lecture (T20, D-17)
+#             v1.5 surbrillance qui suit la radio en cours (D-21)
 # Usage     : python tools/test_facade.py . <dossier temporaire vide>
 # -----------------------------------------------------------------------------
 import sys, os, importlib.util, time
@@ -164,5 +165,22 @@ radio("lecture"); fa.dernier_meta = 0; fa.passe()
 verif("radio qui démarre en veille -> marche", fa.etat == "marche")
 radio("arret"); fa.dernier_meta = 0; fa.derniere_activite = il_y_a(901); fa.passe()
 verif("radio arrêtée depuis le délai : veille", fa.etat == "veille")
+# --- v1.5 : surbrillance qui suit la radio (D-21) ---
+def radio_b(etat, b, age=0):
+    open(tmp+"/run/radio","w").write(f"ETAT={etat}\nBOUTON={b}\nUPDATED_TS={int(time.time()) - age}\n")
+radio_b("arret", ""); appui(3)
+verif("appui BP3 : surbrillance 3 tout de suite", fa.surbrillance == 3 and (3,3) in L.trames)
+fa.dernier_meta = 0; fa.passe()
+verif("radio pas encore lancée, moins de 3 s après l'appui : surbrillance gardée", fa.surbrillance == 3)
+radio_b("lecture", "3"); fa.dernier_bouton = il_y_a(10); fa.dernier_meta = 0; fa.passe()
+verif("radio BP3 en lecture : surbrillance 3 gardée", fa.surbrillance == 3)
+n = len(L.trames); radio_b("arret", ""); fa.dernier_meta = 0; fa.passe()
+verif("radio arrêtée (Spotify, second appui, échec) : surbrillance effacée", fa.surbrillance == 255 and L.trames[n:] [:1] == [(3,255)])
+n = len(L.trames); fa.dernier_meta = 0; fa.passe()
+verif("pas de trame répétée quand rien ne change", not any(t[0] == 3 for t in L.trames[n:]))
+radio_b("connexion", "2"); fa.dernier_meta = 0; fa.passe()
+verif("radio BP2 en connexion : surbrillance 2", fa.surbrillance == 2)
+radio_b("lecture", "2", age=60); fa.dernier_meta = 0; fa.passe()
+verif("état de radio périmé : surbrillance effacée", fa.surbrillance == 255)
 print("RESULTAT", "OK" if ok else "KO")
 sys.exit(0 if ok else 1)

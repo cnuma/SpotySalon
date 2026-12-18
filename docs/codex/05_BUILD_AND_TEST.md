@@ -450,7 +450,11 @@ systemctl restart raspotify` ; sans `dmix`, `radio.py` refuse de jouer
 
 Liens de flux : MP3 seulement, lien direct (`…-midfi.mp3` pour Radio
 France) ; la page refuse `.aac`, `.m3u8`, `.pls`… (D-20). Un réglage déjà
-enregistré avec un lien `.aac` reste affiché pour être corrigé.
+enregistré avec un lien `.aac` reste affiché pour être corrigé. La page
+(v1.2, D-21) fait décoder chaque lien par `mpg123 -v -t -n 40` (sans son,
+12 s au plus) : bouton « Tester sur le boîtier », et à chaque
+enregistrement (lien illisible refusé). À la main sur le Pi :
+`mpg123 -v -t -n 40 http://icecast.radiofrance.fr/franceinter-midfi.mp3`.
 
 ```bash
 # sur le Pi : état de la radio

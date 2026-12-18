@@ -2,12 +2,14 @@
 # -----------------------------------------------------------------------------
 # Projet    : SpotySalon
 # Fichier   : tools/test_reglages.py (lancé sur le PC, jamais installé)
-# Version   : v1.1  (2026-12-18)
+# Version   : v1.2  (2026-12-18)
 # Signature : #cNumaProd
 # Journal   : v1.0 contrôles, page web (vrai serveur sur 127.0.0.1) et
 #             sauvegarde sur une fausse couche réelle (T18, D-15, D-16, D-19)
 #             v1.1 liens non MP3 refusés par la page, lus s'ils sont déjà
 #             enregistrés (T20, D-20)
+#             v1.2 liens testés par un faux mpg123 : bouton « Tester sur le
+#             boîtier », refus à l'enregistrement, « Écouter ici » (D-21)
 # Usage     : python tools/test_reglages.py . <dossier temporaire vide>
 # -----------------------------------------------------------------------------
 import sys, os, json, threading, importlib.util, urllib.request, urllib.parse, urllib.error
@@ -21,6 +23,17 @@ os.environ.update({
     "REGLAGES_COUCHE_FICHIER": tmp + "/couche/etc/spotysalon/reglages.json",
 })
 os.makedirs(tmp + "/couche", exist_ok=True)
+# Faux mpg123 -v -t : lisible sauf si le lien contient « ko » ou « lent »
+FAUX = os.path.abspath(tmp + "/faux_mpg123.py").replace("\\", "/")
+open(FAUX, "w", encoding="utf-8").write("""import sys, time
+url = sys.argv[-1]
+if "lent" in url: time.sleep(30)
+if "ko" in url:
+    print("[src/libmpg123/libmpg123.c:691] error: Cannot open stream", file=sys.stderr); sys.exit(1)
+print("Playing MPEG stream 1 of 1: x.mp3 ...", file=sys.stderr)
+print("MPEG 1.0 L III cbr128 48000 j-s", file=sys.stderr)
+""")
+os.environ["REGLAGES_MPG123"] = f'"{sys.executable.replace(chr(92), "/")}" "{FAUX}" -v -t -n 40'
 spec = importlib.util.spec_from_file_location("reglages", racine + "/rootfs/usr/local/bin/reglages.py")
 g = importlib.util.module_from_spec(spec); spec.loader.exec_module(g)
 ok = True
@@ -79,9 +92,20 @@ verif("page : trois boutons BP2 à BP4", all(f"Bouton BP{n}" in corps for n in "
 code, _ = requete(formulaire(veille="3"))
 verif("POST délai 3 min : refusé (400), aucune demande déposée", code == 400 and not os.path.exists(os.environ["REGLAGES_DEMANDE"]))
 code, corps = requete(formulaire(nom2="<script>", url2="javascript:alert(1)"))
-verif("POST lien javascript: refusé, texte saisi échappé", code == 400 and "<script>" not in corps and "&lt;script&gt;" in corps)
+verif("POST lien javascript: refusé, texte saisi échappé", code == 400 and 'value="<script>"' not in corps and 'value="&lt;script&gt;"' in corps)
 code, corps = requete(formulaire(url2="http://icecast.radiofrance.fr/franceinter-hifi.aac"))
 verif("POST lien .aac : refusé (400), message MP3, rien déposé", code == 400 and "MP3" in corps and not os.path.exists(os.environ["REGLAGES_DEMANDE"]))
+code, corps = requete(formulaire(action="tester", url3="http://ko/panne.mp3", nom3="Panne"))
+verif("Tester : 200, rien déposé, résultat sous chaque lien", code == 200 and not os.path.exists(os.environ["REGLAGES_DEMANDE"])
+      and corps.count('class="test ok"') == 2 and corps.count('class="test ko"') == 1 and "Cannot open stream" in corps)
+verif("Tester : texte saisi gardé, en-tête MP3 affiché", "http://ko/panne.mp3" in corps and "MPEG 1.0 L III" in corps)
+code, corps = requete(formulaire(url3="http://ko/panne.mp3", nom3="Panne"))
+verif("Enregistrer avec un lien illisible : refusé (400), rien déposé", code == 400 and "BP3 : illisible" in corps and not os.path.exists(os.environ["REGLAGES_DEMANDE"]))
+g.TEST_S = 1
+code, corps = requete(formulaire(url3="http://lent/flux.mp3", nom3="Lent"))
+verif("lien sans réponse : refusé au bout du délai", code == 400 and "aucun son" in corps)
+g.TEST_S = 12
+verif("page : boutons « Écouter ici » et « Tester sur le boîtier »", corps.count("Écouter ici</button>") == 3 and 'value="tester"' in corps and "<audio" in corps)
 code, _ = requete(formulaire(), {"Origin": "http://autre-site.test"})
 verif("POST depuis une autre origine : refusé (403)", code == 403 and not os.path.exists(os.environ["REGLAGES_DEMANDE"]))
 code, _ = requete(b"x" * (g.TAILLE_MAX + 1))
