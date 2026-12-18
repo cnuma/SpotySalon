@@ -107,3 +107,12 @@ n'en recopie aucun. Un piège qui ne vaut plus est barré, avec sa date.
 - **Ouvrir le port série redémarre le Nano** (DTR), donc coupe le Pi (R9) :
   le moniteur de l'IDE le fait ; `System.IO.Ports.SerialPort` avec
   `DtrEnable` à faux, non.
+
+## Méthode / Git
+
+- **Deux sessions d'agent dans le même dossier de travail** (18 déc. 2026) :
+  une session commite sur la branche que l'autre vient de sortir (commit T25
+  `8822a3d` arrivé sur `docs/decisions-web-radios`, annulé par un commit
+  inverse) ; un `git commit -a` peut aussi emporter les fichiers de l'autre.
+  Une session par dossier : `git worktree add ../SpotySalon-<sujet> <branche>`
+  pour la seconde ; avant chaque commit, `git status` et `git show --stat`.

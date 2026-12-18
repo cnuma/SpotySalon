@@ -2,12 +2,15 @@
 # -----------------------------------------------------------------------------
 # Project   : SpotySalon - face avant : veille / marche, liaison Pi -> Nano
 # File      : /usr/local/bin/facade.py
-# Version   : v1.0  (2026-12-18)
+# Version   : v1.1  (2026-12-18)
 # Signature : #cNumaProd
 # Changelog : v1.0 état veille / marche tenu par le Pi (D-10, D-12) : bouton
 #                  M/A (GPIO17), passage en marche quand une lecture démarre,
 #                  état écrit dans /run/spotysalon/etat pour lcd-watcher,
 #                  trames envoyées au Nano sur GPIO11 (nano/README.md)
+#           v1.1 retour en veille après 15 min sans lecture (T24, D-14) :
+#                pause, arrêt ou librespot absent ; le Nano éteint alors
+#                l'ampli (D-13)
 # -----------------------------------------------------------------------------
 # Seul propriétaire de GPIO17 et GPIO11 (G2). Python du système : il faut
 # python3-libgpiod (API v1), absent de /opt/lcd-venv. Ne touche jamais à
@@ -34,6 +37,7 @@ META_PERIODE_S = 0.5
 VIVANT_S       = 2.0      # ETAT renvoyé au moins toutes les 2 s
 NIVEAU_PERIODE_S = 30.0
 NIVEAU_MARCHE  = 50       # niveau perçu des LED en marche (origine : 10/255)
+INACTIVITE_S   = float(os.environ.get("FACADE_INACTIVITE_S", 15 * 60))  # D-14
 
 # Protocole (nano/README.md) : durées des impulsions hautes, en secondes
 T_DEBUT, T_BIT0, T_BIT1, T_BAS = 0.012, 0.002, 0.006, 0.002
@@ -141,6 +145,7 @@ class Facade:
         self.dernier_meta = 0.0
         self.dernier_vivant = 0.0
         self.dernier_niveau = 0.0
+        self.derniere_activite = time.monotonic()  # lecture en cours ou passage en marche
         ecrire_etat(self.etat, self.reveils)
 
     def changer(self, etat, cause):
@@ -149,6 +154,7 @@ class Facade:
         self.etat = etat
         if etat == "marche":
             self.reveils += 1
+            self.derniere_activite = time.monotonic()
         ecrire_etat(self.etat, self.reveils)
         print(f"{etat} ({cause})", flush=True)
         self.envoyer_etat()
@@ -179,6 +185,13 @@ class Facade:
             if lecture and not self.lecture:
                 self.changer("marche", "lecture")
             self.lecture = lecture
+            if lecture:
+                self.derniere_activite = maintenant
+
+        # En marche sans lecture depuis INACTIVITE_S : veille (D-14)
+        if (self.etat == "marche" and not self.lecture
+                and maintenant - self.derniere_activite >= INACTIVITE_S):
+            self.changer("veille", f"{INACTIVITE_S / 60:g} min sans lecture")
 
         # Nano : niveau des LED de temps en temps, état toutes les 2 s
         if maintenant - self.dernier_niveau >= NIVEAU_PERIODE_S:
