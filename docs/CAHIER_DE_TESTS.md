@@ -107,11 +107,11 @@ n'est pas modifié.
 | I2 | Boîtier en marche : regarder la LED avec la caméra d'un téléphone (souvent la caméra avant ; celle de l'iPhone arrière filtre l'infrarouge) et appuyer sur M/A | La LED clignote brièvement (violet à l'écran) | `feature/ir-ampli` | OK 18 déc. 2026, par I4 (l'ampli réagit) : la caméra du téléphone du propriétaire ne voit pas les salves, trop brèves |
 | I3 | Ampli éteint, boîtier en veille : lancer une lecture sur `SpotiPi - Salon` | L'ampli s'allume, passe sur VID3 dans les 6 s, musique entendue ; noter le délai | `feature/ir-ampli` | |
 | I4 | Ampli éteint, boîtier en veille : appui sur M/A | Comme I3 (ampli allumé sur VID3) | `feature/ir-ampli` | OK 18 déc. 2026 (retour du propriétaire) : l'ampli s'allume et passe sur VID3 |
-| I5 | Ampli allumé sur une autre entrée, boîtier en veille : lancer une lecture | L'ampli **reste allumé** (`C03F` n'est pas une bascule) et passe sur VID3 | `feature/ir-ampli` | |
-| I6 | Boîtier en marche, ampli allumé : appui sur M/A | Boîtier en veille, l'ampli s'éteint | `feature/ir-ampli` | |
-| I7 | Ampli allumé : couper le secteur du boîtier 10 s, remettre | Démarrage normal (F13), boîtier en veille, **aucun code envoyé** : l'ampli reste allumé | `feature/ir-ampli` | |
-| I8 | En marche : pause, reprise, changement de morceau, avance rapide | Aucun code envoyé, ampli inchangé, musique jamais coupée (P2) | `feature/ir-ampli` | |
-| I9 | En marche, ampli allumé : `sudo systemctl restart facade` | Boîtier en veille (D-12), l'ampli s'éteint (conséquence de D-13) ; musique non coupée par le Pi | `feature/ir-ampli` | |
+| I5 | Ampli allumé sur une autre entrée, boîtier en veille : lancer une lecture | L'ampli **reste allumé** (`C03F` n'est pas une bascule) et passe sur VID3 | `feature/ir-ampli` | OK 18 déc. 2026 (retour du propriétaire) |
+| I6 | Boîtier en marche, ampli allumé : appui sur M/A | Boîtier en veille, l'ampli s'éteint | `feature/ir-ampli` | OK 18 déc. 2026 (retour du propriétaire) |
+| I7 | Ampli allumé : couper le secteur du boîtier 10 s, remettre | Démarrage normal (F13), boîtier en veille, **aucun code envoyé** : l'ampli reste allumé | `feature/ir-ampli` | OK 18 déc. 2026 (retour du propriétaire) |
+| I8 | En marche : pause, reprise, changement de morceau, avance rapide | Aucun code envoyé, ampli inchangé, musique jamais coupée (P2) | `feature/ir-ampli` | OK 18 déc. 2026 (retour du propriétaire) |
+| I9 | En marche, ampli allumé : `sudo systemctl restart facade` | Boîtier en veille (D-12), l'ampli s'éteint (conséquence de D-13) ; musique non coupée par le Pi | `feature/ir-ampli` | OK 18 déc. 2026 (retour du propriétaire) |
 
 ## Résultats
 
@@ -150,3 +150,4 @@ n'est pas modifié.
 | 18 déc. 2026 | `feature/nano-veille` `a493911` (Nano v1.9) | F13, F14 | OK (retour du propriétaire) : vague douce et respiration de M/A sans à-coups (« nickel ») ; F1 à F14 tous OK | fusion dans `main` en 1.10.0, avec accord ; redéploiement depuis `main` |
 | 18 déc. 2026 | `feature/ir-ampli` `0325d49` (Nano v1.10) | téléversement sur COM9 ; journal du port série (lu sans redémarrer le Nano) | Téléversement OK (7 694 octets) ; Nano en v1.10 (`h` : « ampli éteint »), Pi revenu en veille sans aucun code envoyé ; passage en marche : `AMPLI allumage`, `IR C03F`, puis `IR CE31` deux fois ; retour en veille : `AMPLI extinction`, `IR C03F`, `IR 9F60`. Réaction de l'ampli non observée (carte infrarouge pas encore essayée) | mesures de la carte, essai sous tension, puis I2 à I9 |
 | 18 déc. 2026 | `feature/ir-ampli` `d2e1517` (Nano v1.10) | émission continue de 45 s (`i0000`, 180 émissions) ; I2, I4 | 180 émissions sur 180 confirmées par le Nano ; I4 OK (retour du propriétaire) : l'ampli s'allume et passe sur VID3, donc carte, constructeur `80 70` et ordre des bits (poids faible d'abord) bons ; I2 OK par I4 | I6, I3, I5, I7 à I9 |
+| 18 déc. 2026 | `feature/ir-ampli` `ac76506` (Nano v1.10) | I5 à I9 | OK (retour du propriétaire) : `C03F` est bien une mise en marche (ampli déjà allumé : il reste allumé) ; I3 non rapporté | I3, puis fusion dans `main`, avec accord |
