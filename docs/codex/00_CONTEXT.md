@@ -176,7 +176,7 @@ Veille / marche (D-10 à D-12, T16, fusionnée dans `main` en 1.10.0 ;
 fichiers installés le 18 déc. 2026 depuis `0f66210`, conformes au dépôt d'après `deploy.ps1 -Verifier`) : `facade.py` (`facade.service`, Python du système, `python3-libgpiod`
 1.6.3) lit M/A sur GPIO17, passe en marche quand une lecture démarre, écrit
 `ETAT=veille|marche` dans `/run/spotysalon/etat` et envoie l'état au Nano sur
-GPIO11 (`nano/README.md`) ; v1.2 (T17, D-18, branche `feature/boutons`) :
+GPIO11 (`nano/README.md`) ; v1.2 (T17, D-18, fusionnée dans `main` en 1.13.0) :
 lit aussi BP2 à BP4, un appui réveille le boîtier, met la LED du bouton en
 surbrillance et s'inscrit dans `/run/spotysalon/bouton` ; `lcd-watcher` v1.5 éteint l'écran en veille et
 affiche le splash au premier réveil ; `lcd-splash` v1.2 ne fait plus que
@@ -201,7 +201,7 @@ sans l'utiliser.
 | `/usr/local/bin/spotify-event.sh` | hook librespot | v1.5 (T12), appelé par `LIBRESPOT_ONEVENT` |
 | `/usr/local/bin/lcd-watcher.py` | affichage | v1.5 (T16), écran de repos, extinction en veille, splash au premier réveil |
 | `/usr/local/bin/lcd-splash.py` | écran de démarrage | v1.2 (T16), éteint l'écran tôt au démarrage |
-| `/usr/local/bin/facade.py` | face avant : M/A, état veille / marche, liaison vers le Nano | v1.0 (T16), Python du système ; v1.1 (T24) : veille après 15 min sans lecture, déployée le 18 déc. 2026 depuis `feature/veille-auto` (`7d22854`), fusionnée dans `main` en 1.12.0 ; v1.2 (T17) : boutons BP2 à BP4, déployée le 18 déc. 2026 depuis `feature/boutons` (`e25b832`) |
+| `/usr/local/bin/facade.py` | face avant : M/A, état veille / marche, liaison vers le Nano | v1.0 (T16), Python du système ; v1.1 (T24) : veille après 15 min sans lecture, déployée le 18 déc. 2026 depuis `feature/veille-auto` (`7d22854`), fusionnée dans `main` en 1.12.0 ; v1.2 (T17) : boutons BP2 à BP4, déployée le 18 déc. 2026 depuis `feature/boutons` (`e25b832`), fusionnée dans `main` en 1.13.0 |
 | `/etc/cnuma-release` | version déployée | écrit par `tools/deploy.ps1` (G5) |
 | `/etc/systemd/system/lcd-watcher.service` | service du watcher | actif, `User=cnuma`, Python de `/opt/lcd-venv` |
 | `/etc/systemd/system/lcd-splash.service` | service du splash | actif, rattaché à `sysinit.target` (T16) |
