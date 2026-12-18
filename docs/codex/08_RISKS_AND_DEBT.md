@@ -16,6 +16,8 @@ dette introduite volontairement ajoute une ligne avant fusion.
 | R7 | Morceaux téléchargés dans `/tmp` (`TMPDIR=/tmp`) si `/tmp` est sur la carte SD | Usure de la carte SD | `/tmp` en RAM par `tmp.mount` (T11, tests S1 à S5 OK le 17 déc. 2026) | Fermé (1.8.0) |
 | R8 | Coupure brutale de l'alimentation du Pi par l'Arduino Nano (IRF4905), sans arrêt du système | Carte SD ou système de fichiers abîmés si une écriture est en cours | Moins d'écritures depuis T11 ; carte SD écrite seulement lors des mises à jour (D-09, T15) | Ouvert |
 | R9 | Redémarrage du Nano (téléversement, port série ouvert avec DTR, plantage) : D2 retombe | Pi coupé quelques secondes, musique coupée | Protection lecture seule (D-09) ; pas de chien de garde sur le Nano ; lecture du port série sans DTR (`05_BUILD_AND_TEST.md`) | Ouvert |
+| R10 | Page de réglage sans mot de passe (D-15) : une personne ou un appareil du réseau de la maison change les réglages | Délai de veille ou stations modifiés ; un lien de flux inattendu joué par la radio (T20) | Réseau de la maison seulement, port 80 non ouvert sur la box (D-15) ; service sous `cnuma` sans droit root ; valeurs contrôlées deux fois (page, puis copie root) ; envoi depuis une autre page web refusé (`Origin`) ; mot de passe à reconsidérer à l'usage | Ouvert |
+| R11 | Copie des réglages sur la carte (D-16, D-19) : coupure pendant l'écriture, ou couche réelle restée ouverte en écriture | Réglages perdus ; protection D-09 affaiblie jusqu'au redémarrage | Écriture sûre (temporaire, `fsync`, renommage) ; cache vidé avant de refermer (`09_PIEGES.md`), retour en lecture seule vérifié, 5 essais ; échec écrit dans le journal et affiché sur la page (« redémarrer le Pi ») | Ouvert |
 
 ## Surfaces exposées
 
@@ -23,6 +25,7 @@ dette introduite volontairement ajoute une ligne avant fusion.
 |---|---|---|---|
 | Spotify Connect (librespot) | découverte mDNS + port local | appairage Spotify | paquet `raspotify` |
 | SSH du Pi | TCP 22, réseau local | compte `cnuma` | hors dépôt |
+| Page de réglage (`reglages-web.service`) | HTTP, TCP 80, IPv4 et IPv6, réseau local (`http://raspotify.local`) | aucune (D-15, R10) | D-15, D-19, `05_BUILD_AND_TEST.md` |
 
 ## Dette technique
 

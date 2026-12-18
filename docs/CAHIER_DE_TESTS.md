@@ -145,6 +145,27 @@ infrarouge en place (T23).
 | B8 | Réveil par BP2, puis rien pendant 15 min | Veille, ampli éteint, surbrillance effacée (D-14) | — (comme V6, logique vérifiée par B1) | |
 | B9 | Pendant une lecture : `ps -o pid,%cpu,rss,etime,args -p "$(systemctl show -p MainPID --value facade)"` (G6) | Charge proche de la v1.1 (6,6 % d'un cœur, 8,5 Mo) | `feature/boutons` (fusionnée) || OK 18 déc. 2026 : 7,9 % d'un cœur en moyenne sur 4 min 33 après le redémarrage, 8,5 Mo (v1.1 : 6,6 % sur 47 min) ; à relire sur une plus longue durée |
 
+## W — Page de réglage (T18, D-15, D-16, D-19)
+
+`reglages.py` v1.0, ses trois unités et `facade.py` v1.3 depuis
+`feature/page-web`. Commandes de contrôle : `05_BUILD_AND_TEST.md`, « Page de
+réglage ».
+
+| Code | Action | Attendu | Bloque la fusion de | OK / KO, date |
+|---|---|---|---|---|
+| W1 | Sur le PC : `python tools/test_reglages.py . <dossier temporaire>` | `RESULTAT OK` (39 contrôles : valeurs, page, origine, sauvegarde, carte restée ouverte) | `feature/page-web` (fusionnée) | OK 18 déc. 2026 (PC) ; contre-épreuves : sans contrôle de l'origine, ou sans détection de la carte restée ouverte, la simulation échoue |
+| W2 | Sur le PC : `python tools/test_facade.py . <dossier temporaire>` | `RESULTAT OK` (46 contrôles, dont 12 pour le délai lu dans le fichier) | `feature/page-web` (fusionnée) | OK 18 déc. 2026 (PC) |
+| W3 | Sur le PC : `deploy.ps1 -Simulation`, puis `install.sh install` dans une racine factice (`ROOT=…`, `SYSTEMCTL=echo`), deux fois | 11 fichiers installés ; `reglages-web` et `reglages-sauver.path` activés et redémarrés, pas `reglages-sauver.service` ; `/etc/spotysalon` non créé ; 2ᵉ passe : rien ne change | `feature/page-web` (fusionnée) | OK 18 déc. 2026 (PC) |
+| W4 | Après le déploiement, sur le Pi : `systemctl status reglages-web reglages-sauver.path`, `ss -ltnp \| grep ':80 '` ; `journalctl -u facade -b -n 5` | Les deux actifs ; écoute sur le port 80 (IPv4 et IPv6) ; `facade` : `délai de veille : 15 min` | `feature/page-web` (fusionnée) || OK 18 déc. 2026 : `reglages-web` actif (port 80), `reglages-sauver.path` en attente, `facade` : `délai de veille : 15 min` au démarrage ; écoute vue par la page ouverte depuis le PC (`::ffff:` : IPv4 servi par la prise IPv6) |
+| W5 | `http://raspotify.local` depuis le PC, puis depuis le téléphone | Page « SpotySalon : réglages » : 15 min, trois boutons vides, volume 50 | `feature/page-web` (fusionnée) || OK 18 déc. 2026 (retour du propriétaire) : page ouverte depuis le PC et depuis le téléphone |
+| W6 | Régler 5 min et une station sur BP2 (par exemple France Inter), Enregistrer | « Enregistrement en cours », puis message vert « enregistré sur la carte (veille : 5 min) » ; `findmnt -n -o OPTIONS /media/root-ro` : `ro,relatime` ; journal de `facade` : `délai de veille : 5 min` | `feature/page-web` (fusionnée) || OK 18 déc. 2026, protection active : message vert « enregistré sur la carte (veille : 5 min) » à 18:22:16, `RESULTAT=OK`, `/media/root-ro` revenu en `ro,relatime`, `facade` : `délai de veille : 5 min` à 18:22:18 |
+| W7 | Après W6 : `sudo reboot`, puis rouvrir la page | Valeurs de W6 conservées ; `facade` au démarrage : `délai de veille : 5 min` | `feature/page-web` (fusionnée) || OK 18 déc. 2026 (retour du propriétaire) : délai de 5 min conservé après redémarrage, protection active |
+| W8 | Saisir 3 min, ou un lien `ftp://…`, ou un nom sans lien, Enregistrer | Refusé, message en rouge, valeurs précédentes conservées (rien d'écrit) | `feature/page-web` (fusionnée) || OK 18 déc. 2026 (retour du propriétaire) : refus affiché par message, rien de changé |
+| W9 | Délai 5 min : lecture puis pause, attendre 5 min | Veille, ampli éteint (D-14 avec le délai réglé) | `feature/page-web` (fusionnée) || OK 18 déc. 2026 (retour du propriétaire) |
+| W10 | Cocher « Jamais », Enregistrer ; pause plus de 5 min | `facade` : `délai de veille : jamais` ; reste en marche | `feature/page-web` (fusionnée) || OK 18 déc. 2026 (retour du propriétaire) |
+| W11 | Enregistrer pendant une lecture Spotify | Musique jamais coupée (P2) | `feature/page-web` (fusionnée) || OK 18 déc. 2026 (retour du propriétaire) : musique jamais coupée |
+| W12 | Remettre 15 min, Enregistrer ; `ps -o pid,%cpu,rss,etime,args -C python3` (G6) | `reglages-web` : charge quasi nulle au repos, quelques Mo | `feature/page-web` (fusionnée) || OK 18 déc. 2026 (retour du propriétaire) ; chiffres de charge non rapportés (G6, à relever) |
+
 ## Résultats
 
 | Date | Version / branche | Partie | Résultat | Suite |
@@ -196,3 +217,9 @@ infrarouge en place (T23).
 | 18 déc. 2026 | `feature/boutons` `55c3f1d` (Pi en `e25b832`) | B2 à B7, B9 | B2 à B7 OK (retour du propriétaire) ; B9 : `facade.py` v1.2 (PID 507) 7,9 %, 8,5 Mo sur 4 min 33 | journal de `facade` au démarrage et `findmnt /media/root-ro` non rapportés (le second pour T18) ; fusion dans `main` en 1.13.0, avec accord |
 | 18 déc. 2026 | `feature/boutons` `a1f2129` | fusion | T17 validée par le propriétaire : B1 à B7 et B9 OK, B8 à l'usage (logique vérifiée par B1) | fusion dans `main` en 1.13.0 |
 | 18 déc. 2026 | `main` 1.12.0 (Pi en `7d22854`, `facade.py` v1.1) | V6 sur le boîtier | OK (retour du propriétaire) : appui sur M/A sans lecture, veille au bout de 15 min, ampli éteint ; complète la validation sur PC | — |
+| 18 déc. 2026 | `feature/page-web` `31573dd` (Pi en `e25b832`) | essai de D-16 : écriture dans `/media/root-ro` | création d'un fichier puis `remount,ro` : OK, visible aussitôt par `/`, présent après redémarrage (`overlay`) ; ménage (suppression) puis `remount,ro` : **KO**, « mount point is busy », couche restée en `rw,relatime` (`09_PIEGES.md`) | refermer la couche (vider le cache, sinon redémarrer) ; méthode d'écriture de D-16 à revoir |
+| 18 déc. 2026 | `feature/page-web` `855a77a` (Pi en `f129605`) | déploiement ; W4, W5 (PC), W6 | déploiement `v1.13.0 f129605`, protection refermée (`overlay`) ; stations BP2 et BP3 enregistrées protection ouverte avant le redémarrage de 18:12, conservées ; W4 OK ; W5 : page ouverte depuis le PC (téléphone non rapporté) ; W6 OK (chemin D-16 complet) ; question du propriétaire : radio non lancée par BP2 (normal, T20) ; ampli non allumé lors d'un réveil, peut-être infrarouge masqué | W5 téléphone, ampli par BP2 hors du trajet infrarouge, W7 à W12, `deploy.ps1 -Verifier` |
+| 18 déc. 2026 | `feature/page-web` `cd337a0` (Pi en `f129605`) | W7 | OK (retour du propriétaire) : réglages écrits protection active conservés après redémarrage | W5 téléphone, ampli par BP2, W8 à W12, `deploy.ps1 -Verifier` |
+| 18 déc. 2026 | `feature/page-web` `0718fd8` (Pi en `f129605`) | W8 | OK (retour du propriétaire) : valeur invalide refusée par message, réglages inchangés | W5 téléphone, ampli par BP2, W9 à W12, `deploy.ps1 -Verifier` |
+| 18 déc. 2026 | `feature/page-web` `f84957d` (Pi en `f129605`) | W5, W9 à W12 | OK (retour du propriétaire) ; W12 : chiffres de `ps` non rapportés | ampli par BP2 hors du trajet infrarouge, `deploy.ps1 -Verifier`, puis fusion dans `main` en 1.14.0 |
+| 18 déc. 2026 | `feature/page-web` `6d6c7ed` (Pi en `f129605`) | conformité (P1) ; ampli par BP2 | `deploy.ps1 -Verifier` : 11 fichiers conformes, protection active ; ampli allumé par un réveil sur BP2 (retour du propriétaire) : l'échec précédent venait sans doute de l'infrarouge masqué ; W1 à W12 OK | fusion dans `main` en 1.14.0 ; chiffres G6 de `reglages-web` à relever |

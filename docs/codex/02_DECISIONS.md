@@ -3,7 +3,7 @@
 Format : contexte, décision, options étudiées, justification, conséquences,
 date, statut (proposé, accepté, remplacé, abandonné). Une décision acceptée
 ne se modifie pas en silence : elle est remplacée par une nouvelle décision
-qui cite la précédente. Prochain numéro : D-19.
+qui cite la précédente. Prochain numéro : D-20.
 
 ## D-01 — Raspotify comme seul lecteur
 
@@ -363,3 +363,29 @@ qui cite la précédente. Prochain numéro : D-19.
   un appui très bref peut être manqué. Le refus d'une radio pendant une
   lecture Spotify (D-17) relève de T20 : Spotify qui joue implique déjà la
   marche, le réveil ne le gêne pas.
+
+## D-19 — Page web : adresse, enregistrement par systemd, délai de 5 à 120 min ou jamais (complète D-14 à D-16)
+
+- Date : 18 décembre 2026 — Statut : accepté
+- Contexte : mise en œuvre de T18 (D-15, D-16). Essai de D-16 le 18 déc.
+  2026 : un fichier écrit dans `/media/root-ro` survit au redémarrage, mais
+  la couche refuse de repasser en lecture seule après une suppression
+  (`09_PIEGES.md`).
+- Décision (propriétaire) :
+  - adresse **`http://raspotify.local`** (port 80 ; le service reçoit
+    seulement le droit d'ouvrir ce port, `CAP_NET_BIND_SERVICE`) ;
+  - la page tourne sous `cnuma`, jamais root ; elle dépose les réglages en
+    RAM et un **service root séparé, déclenché par systemd** quand ce
+    fichier change, les copie sur la carte (remontée, écriture, retour en
+    lecture seule vérifié) ; pas de règle `sudo` ;
+  - délai de retour en veille réglable **de 5 à 120 minutes, ou
+    « jamais »** (plus de veille automatique ; M/A reste disponible) ; 15
+    min si le fichier de réglages manque ou est invalide (D-14).
+- Options étudiées : port 8080 ; règle `sudo` permettant à la page de
+  lancer la copie ; pas d'option « jamais ».
+- Conséquences : fichier de réglages `/etc/spotysalon/reglages.json`, jamais
+  écrasé par le déploiement ; `facade.py` le relit quand il change.
+  Méthode d'écriture (essai du 18 déc. 2026, `09_PIEGES.md`) : écriture
+  sûre par renommage, puis vidage du cache avant le retour en lecture
+  seule, qui libère la couche ; l'alternance de deux fichiers sans
+  suppression n'est pas nécessaire.

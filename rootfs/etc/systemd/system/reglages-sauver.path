@@ -1,0 +1,12 @@
+# /etc/systemd/system/reglages-sauver.path
+# Lance reglages-sauver.service quand la page de réglage dépose une demande
+# (T18, D-19).
+[Unit]
+Description=Demande d'enregistrement des réglages SpotySalon (#cNumaProd)
+
+[Path]
+PathChanged=/run/reglages-web/demande.json
+Unit=reglages-sauver.service
+
+[Install]
+WantedBy=multi-user.target

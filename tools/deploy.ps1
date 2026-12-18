@@ -1,11 +1,13 @@
 # -----------------------------------------------------------------------------
 # Projet    : SpotySalon
 # Fichier   : tools/deploy.ps1 (lance sur le PC, Windows PowerShell 5.1)
-# Version   : v1.1  (2026-12-18)
+# Version   : v1.2  (2026-12-18)
 # Signature : #cNumaProd
 # Journal   : v1.0 deploiement des fichiers de l'ecran, /etc/cnuma-release
 #                  avec VERSION et SHA, controle sha256 (T04, G5, P1)
 #             v1.1 face avant : facade.py et facade.service (T16, D-10)
+#             v1.2 page de reglage : reglages.py et ses trois unites (T18, D-19) ;
+#                  /etc/spotysalon/reglages.json n'est jamais deploye
 # Usage     : powershell -ExecutionPolicy Bypass -File tools\deploy.ps1 -Hote <HOTE_PI>
 #             ... -Hote <HOTE_PI> -Verifier    # compare le Pi au depot, n'installe rien
 #             ... -Simulation                  # prepare le paquet sur le PC seulement
@@ -36,7 +38,11 @@ $Fichiers = @(
     @{ Chemin = 'usr/local/bin/facade.py';                  Mode = '755' },
     @{ Chemin = 'etc/systemd/system/lcd-watcher.service';   Mode = '644' },
     @{ Chemin = 'etc/systemd/system/lcd-splash.service';    Mode = '644' },
-    @{ Chemin = 'etc/systemd/system/facade.service';        Mode = '644' }
+    @{ Chemin = 'etc/systemd/system/facade.service';        Mode = '644' },
+    @{ Chemin = 'usr/local/bin/reglages.py';                Mode = '755' },
+    @{ Chemin = 'etc/systemd/system/reglages-web.service';  Mode = '644' },
+    @{ Chemin = 'etc/systemd/system/reglages-sauver.service'; Mode = '644' },
+    @{ Chemin = 'etc/systemd/system/reglages-sauver.path';  Mode = '644' }
 )
 
 if (-not $Simulation -and -not $Hote) { throw "Indiquer -Hote <nom ou adresse du Pi> (ou -Simulation)" }

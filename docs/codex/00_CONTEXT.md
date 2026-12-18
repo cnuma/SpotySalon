@@ -145,7 +145,7 @@ sont perdus.
 | Autre librespot | `/usr/local/bin/librespot` 0.7.1, compilé à la main (nov. 2025), **non utilisé** par le service |
 | MPRIS / D-Bus | absent des deux librespot : pas de commande locale de la lecture |
 | Environnement Python de l'écran | `/opt/lcd-venv` (RPLCD 1.4.0, unidecode) |
-| Carte SD en lecture seule (T15, D-09) | `overlayroot` 0.18 (et `cryptsetup`, dépendance) installé le 17 déc. 2026 ; `/` en overlay sur tmpfs et partition de démarrage en lecture seule ; échange supprimé ; minuteries `apt-daily`, `apt-daily-upgrade`, `man-db` désactivées ; 49 paquets du système en attente de mise à jour au 17 déc. 2026 (à faire protection désactivée) |
+| Carte SD en lecture seule (T15, D-09) | `overlayroot` 0.18 (et `cryptsetup`, dépendance) installé le 17 déc. 2026 ; `/` en overlay sur tmpfs et partition de démarrage en lecture seule ; échange supprimé ; minuteries `apt-daily`, `apt-daily-upgrade`, `man-db` désactivées ; 49 paquets du système en attente de mise à jour au 17 déc. 2026 (à faire protection désactivée) ; relevé du 18 déc. 2026 (`findmnt`) : `/` monté par `overlayroot`, couche réelle `/media/root-ro` (`/dev/mmcblk0p2`, ext4, `ro,relatime`), surcouche `/media/root-rw/overlay` en RAM (D-16) |
 
 ## 4. Chaîne d'affichage
 
@@ -178,7 +178,10 @@ fichiers installés le 18 déc. 2026 depuis `0f66210`, conformes au dépôt d'ap
 `ETAT=veille|marche` dans `/run/spotysalon/etat` et envoie l'état au Nano sur
 GPIO11 (`nano/README.md`) ; v1.2 (T17, D-18, fusionnée dans `main` en 1.13.0) :
 lit aussi BP2 à BP4, un appui réveille le boîtier, met la LED du bouton en
-surbrillance et s'inscrit dans `/run/spotysalon/bouton` ; `lcd-watcher` v1.5 éteint l'écran en veille et
+surbrillance et s'inscrit dans `/run/spotysalon/bouton` ; v1.3 (T18, D-19,
+fusionnée dans `main` en 1.14.0) : délai de veille lu dans
+`/etc/spotysalon/reglages.json`, réglé par la page `http://raspotify.local`
+(5 à 120 min ou « jamais ») ; `lcd-watcher` v1.5 éteint l'écran en veille et
 affiche le splash au premier réveil ; `lcd-splash` v1.2 ne fait plus que
 éteindre l'écran tôt au démarrage. Nano v1.10 (T23, D-13, fusionnée dans
 `main` en 1.11.0) : au passage en marche, il allume l'ampli par
@@ -206,6 +209,10 @@ sans l'utiliser.
 | `/etc/systemd/system/lcd-watcher.service` | service du watcher | actif, `User=cnuma`, Python de `/opt/lcd-venv` |
 | `/etc/systemd/system/lcd-splash.service` | service du splash | actif, rattaché à `sysinit.target` (T16) |
 | `/etc/systemd/system/facade.service` | service de la face avant | actif (T16) |
+| `/usr/local/bin/reglages.py` | page de réglage (`web`, `cnuma`) et copie des réglages sur la carte (`sauver`, root) | v1.0 (T18, D-19), déployée le 18 déc. 2026 (`f129605`), fusionnée dans `main` en 1.14.0 |
+| `/etc/systemd/system/reglages-web.service` | page `http://raspotify.local`, port 80 | T18 |
+| `/etc/systemd/system/reglages-sauver.path`, `reglages-sauver.service` | copie sur la carte à chaque demande déposée dans `/run/reglages-web/demande.json` | T18 |
+| `/etc/spotysalon/reglages.json` | réglages (délai de veille, stations de BP2 à BP4, volume de la radio), écrits par `reglages-sauver`, lus par `facade.py` v1.3 ; **jamais déployé ni versionné** (valeurs du propriétaire) | T18 |
 | `/etc/systemd/system/lcd-daemon.service` | ancienne génération | désactivé (D-03), fichier conservé (T09) |
 | `/etc/raspotify/conf` | configuration de librespot | `LIBRESPOT_ONEVENT=/usr/local/bin/spotify-event.sh` ajouté en fin de fichier |
 | `/etc/systemd/system/tmp.mount` | `/tmp` en RAM (T11), copie de `/usr/share/systemd/tmp.mount` | installé et actif depuis le 17 déc. 2026, procédure T11 de `05_BUILD_AND_TEST.md` (hors `deploy.ps1`) |

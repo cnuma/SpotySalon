@@ -1,0 +1,26 @@
+# /etc/systemd/system/reglages-web.service
+# Page de réglage http://raspotify.local (T18, D-15, D-19) : délai de veille,
+# stations des boutons, volume de la radio. Sous cnuma, jamais root : seul le
+# droit d'ouvrir le port 80 lui est donné. Dépose les demandes en RAM, copiées
+# sur la carte par reglages-sauver.service.
+[Unit]
+Description=Page de réglage SpotySalon (#cNumaProd)
+After=network.target
+
+[Service]
+ExecStart=/usr/bin/python3 /usr/local/bin/reglages.py web
+Restart=always
+RestartSec=3
+User=cnuma
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+NoNewPrivileges=yes
+RuntimeDirectory=reglages-web
+RuntimeDirectoryMode=0755
+RuntimeDirectoryPreserve=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

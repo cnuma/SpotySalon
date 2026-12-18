@@ -1,0 +1,15 @@
+# /etc/systemd/system/reglages-sauver.service
+# Copie les réglages sur la couche réelle de la carte SD (D-16, D-19) :
+# remontée en écriture, écriture sûre, vidage du cache, retour en lecture
+# seule vérifié. Root, lancé seulement par reglages-sauver.path ; pas de
+# section [Install]. Pas d'isolation des montages : le remontage doit
+# s'appliquer au système entier.
+[Unit]
+Description=Enregistrement des réglages SpotySalon sur la carte SD (#cNumaProd)
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /usr/local/bin/reglages.py sauver
+RuntimeDirectory=reglages-sauver
+RuntimeDirectoryMode=0755
+RuntimeDirectoryPreserve=yes
