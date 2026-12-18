@@ -392,8 +392,8 @@ qui cite la précédente. Prochain numéro : D-23 (D-20 et D-21 sont pris sur `f
 
 ## D-22 — Qualité audio Spotify : normalisation coupée, format S32
 
-- Date : 18 décembre 2026 — Statut : proposé (accepté après le test
-  d'écoute Q2)
+- Date : 18 décembre 2026 — Statut : accepté (test d'écoute Q2 OK le
+  18 déc. 2026)
 - Contexte : son de Spotify jugé dégradé sur les passages forts par
   rapport au CD. La normalisation de librespot était active
   (`LIBRESPOT_ENABLE_VOLUME_NORMALISATION=`, méthode dynamique par défaut :
@@ -407,7 +407,7 @@ qui cite la précédente. Prochain numéro : D-23 (D-20 et D-21 sont pris sur `f
   - `LIBRESPOT_BITRATE=320` conservé ; **`LIBRESPOT_DEVICE` reste vide** :
     la sortie passe par `/etc/asound.conf` (et le `dmix` de D-20) ;
   - réglage des gains : volume Spotify haut en usage normal, niveau
-    d'écoute réglé à l'ampli ; proportion exacte à fixer après Q2.
+    d'écoute réglé à l'ampli ; Q2 OK, proportion exacte non relevée.
 - Options étudiées : garder la normalisation avec un seuil plus haut ;
   rester en S16.
 - Conséquences : les morceaux ne sont plus ramenés à un niveau commun ;
