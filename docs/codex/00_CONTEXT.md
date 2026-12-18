@@ -179,7 +179,7 @@ fichiers installés le 18 déc. 2026 depuis `0f66210`, conformes au dépôt d'ap
 GPIO11 (`nano/README.md`) ; v1.2 (T17, D-18, fusionnée dans `main` en 1.13.0) :
 lit aussi BP2 à BP4, un appui réveille le boîtier, met la LED du bouton en
 surbrillance et s'inscrit dans `/run/spotysalon/bouton` ; v1.3 (T18, D-19,
-branche `feature/page-web`) : délai de veille lu dans
+fusionnée dans `main` en 1.14.0) : délai de veille lu dans
 `/etc/spotysalon/reglages.json`, réglé par la page `http://raspotify.local`
 (5 à 120 min ou « jamais ») ; `lcd-watcher` v1.5 éteint l'écran en veille et
 affiche le splash au premier réveil ; `lcd-splash` v1.2 ne fait plus que
@@ -209,7 +209,7 @@ sans l'utiliser.
 | `/etc/systemd/system/lcd-watcher.service` | service du watcher | actif, `User=cnuma`, Python de `/opt/lcd-venv` |
 | `/etc/systemd/system/lcd-splash.service` | service du splash | actif, rattaché à `sysinit.target` (T16) |
 | `/etc/systemd/system/facade.service` | service de la face avant | actif (T16) |
-| `/usr/local/bin/reglages.py` | page de réglage (`web`, `cnuma`) et copie des réglages sur la carte (`sauver`, root) | v1.0 (T18, D-19), branche `feature/page-web` |
+| `/usr/local/bin/reglages.py` | page de réglage (`web`, `cnuma`) et copie des réglages sur la carte (`sauver`, root) | v1.0 (T18, D-19), déployée le 18 déc. 2026 (`f129605`), fusionnée dans `main` en 1.14.0 |
 | `/etc/systemd/system/reglages-web.service` | page `http://raspotify.local`, port 80 | T18 |
 | `/etc/systemd/system/reglages-sauver.path`, `reglages-sauver.service` | copie sur la carte à chaque demande déposée dans `/run/reglages-web/demande.json` | T18 |
 | `/etc/spotysalon/reglages.json` | réglages (délai de veille, stations de BP2 à BP4, volume de la radio), écrits par `reglages-sauver`, lus par `facade.py` v1.3 ; **jamais déployé ni versionné** (valeurs du propriétaire) | T18 |
