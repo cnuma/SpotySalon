@@ -260,12 +260,14 @@ redémarre plus après l'activation : retirer `overlayroot=tmpfs` de
 
 ## Arduino Nano : sauvegarde et diagnostic (T16)
 
-Le Nano en place depuis le 18 déc. 2026 est un clone CH340 à **ATmega328P
-avec l'ancien chargeur**, programmé depuis le PC par l'IDE Arduino (carte
-« Arduino Nano », processeur **« ATmega328P (Old Bootloader) »**, 57600
-bauds ; avec « ATmega328P », le téléversement échoue en `not in sync`). Le
-Nano d'origine (ATmega168, 19200 bauds) est conservé hors de la carte avec
-son programme (`nano/origine/README.md`). Précautions :
+Le Nano en place est le **Nano d'origine, clone CH340 à ATmega168** (19200
+bauds), programmé depuis le PC par l'IDE Arduino (carte « Arduino Nano »,
+processeur **« ATmega168 »**) ; il porte `nano/spotysalon-nano` depuis le
+18 déc. 2026, son programme d'origine est dans `nano/origine/`. Pour un
+clone ATmega328P à ancien chargeur (essayés hors de la carte) : processeur
+« ATmega328P (Old Bootloader) », 57600 bauds, `cpu=atmega328old` dans les
+commandes ci-dessous (avec « ATmega328P », le téléversement échoue en
+`not in sync`). Précautions :
 
 - brancher le câble USB **boîtier sous tension** : sinon le PC alimente le
   réseau +5V de la carte (LED, et le Mean Well à l'envers par F1) ;
@@ -303,7 +305,7 @@ reste dans cet état (Pi toujours alimenté).
 Compilation de contrôle sur le PC, sans Nano branché :
 
 ```powershell
-& "$env:LOCALAPPDATA\Programs\Arduino IDE\resources\app\lib\backend\resources\arduino-cli.exe" compile --fqbn arduino:avr:nano:cpu=atmega328old tools\nano\diag-boutons
+& "$env:LOCALAPPDATA\Programs\Arduino IDE\resources\app\lib\backend\resources\arduino-cli.exe" compile --fqbn arduino:avr:nano:cpu=atmega168 tools\nano\diag-boutons
 ```
 
 3) Programme permanent (`nano/spotysalon-nano`, protocole dans
@@ -312,8 +314,11 @@ moniteur série de l'IDE doit être fermé) :
 
 ```powershell
 $cli = "$env:LOCALAPPDATA\Programs\Arduino IDE\resources\app\lib\backend\resources\arduino-cli.exe"
-& $cli compile --fqbn arduino:avr:nano:cpu=atmega328old --upload -p COMn nano\spotysalon-nano
+& $cli compile --fqbn arduino:avr:nano:cpu=atmega168 --upload -p COMn nano\spotysalon-nano
 ```
+
+Sur l'ATmega168, v1.5 occupe 5 422 octets sur 14 336 et 273 octets de
+mémoire vive sur 1 024 (compilation du 18 déc. 2026).
 
 Attendu à la mise sous tension : chenillard, puis double clignotement de
 M/A tant que le service du Pi n'envoie rien. Le port série peut être lu sans

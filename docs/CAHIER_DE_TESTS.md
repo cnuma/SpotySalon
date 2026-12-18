@@ -86,12 +86,12 @@ vu (et l'heure, pour retrouver les journaux).
 | F4 | Appui sur M/A | Splash 3 s (`#cNumaProd`, version et commit), puis `SpotiPi - Salon` ; toutes les LED allumées à niveau réduit | `feature/nano-veille` | OK 18 déc. 2026 |
 | F5 | Appui sur M/A, musique en cours | Écran noir, LED M/A qui respire, autres éteintes ; la musique continue | `feature/nano-veille` | OK 18 déc. 2026 (M/A qui respire : v1.5) |
 | F6 | En veille, lancer un morceau depuis le téléphone | Réveil : affichage du morceau, sans splash (déjà vu depuis la mise sous tension), LED à niveau réduit | `feature/nano-veille` | OK 18 déc. 2026 (bascule du son du téléphone vers le boîtier : réveil et lecture) |
-| F7 | En lecture, M/A (veille), puis pause et reprise depuis le téléphone | Reste noir pendant la lecture ; réveil à la reprise | `feature/nano-veille` | |
-| F8 | Appuis sur BP1 (ligne de la liaison), en veille puis en marche | Aucun effet sur les LED ni sur l'état | `feature/nano-veille` | |
-| F9 | `sudo systemctl stop facade` en pleine lecture, attendre 10 s, puis `sudo systemctl start facade` | Musique jamais coupée ; LED M/A en double clignotement après 7 s environ ; au redémarrage, veille (ou marche si la lecture continue) | `feature/nano-veille` | |
-| F10 | `sudo reboot` (le Nano reste alimenté) | Le Pi redémarre en veille, écran noir ; LED : double clignotement pendant le démarrage, puis respiration | `feature/nano-veille` | |
-| F11 | `systemctl is-enabled facade lcd-splash` ; `journalctl -u facade -b --no-pager -n 30` | `enabled` deux fois ; aucune ligne `erreur` | `feature/nano-veille` | |
-| F12 | Pendant la lecture : `top -b -n 3 -d 2 \| grep -E 'python3\|librespot'` (G6) | Charge de `facade.py` notée au checkpoint ; aucune coupure du son | `feature/nano-veille` | |
+| F7 | En lecture, M/A (veille), puis pause et reprise depuis le téléphone | Reste noir pendant la lecture ; réveil à la reprise | `feature/nano-veille` | OK 18 déc. 2026 (retour du propriétaire) |
+| F8 | Appuis sur BP1 (ligne de la liaison), en veille puis en marche | Aucun effet sur les LED ni sur l'état | `feature/nano-veille` | OK 18 déc. 2026 (retour du propriétaire) |
+| F9 | `sudo systemctl stop facade` en pleine lecture, attendre 10 s, puis `sudo systemctl start facade` | Musique jamais coupée ; LED M/A en double clignotement après 7 s environ ; au redémarrage, veille (ou marche si la lecture continue) | `feature/nano-veille` | OK 18 déc. 2026 (retour du propriétaire) |
+| F10 | `sudo reboot` (le Nano reste alimenté) | Le Pi redémarre en veille, écran noir ; LED : double clignotement pendant le démarrage, puis respiration | `feature/nano-veille` | OK 18 déc. 2026 (retour du propriétaire) |
+| F11 | `systemctl is-enabled facade lcd-splash` ; `journalctl -u facade -b --no-pager -n 30` | `enabled` deux fois ; aucune ligne `erreur` | `feature/nano-veille` | OK 18 déc. 2026 (retour du propriétaire) |
+| F12 | Pendant la lecture : `top -b -n 3 -d 2 \| grep -E 'python3\|librespot'` (G6) | Charge de `facade.py` notée au checkpoint ; aucune coupure du son | `feature/nano-veille` | OK 18 déc. 2026 (retour du propriétaire) ; charge de `facade.py` non rapportée (G6) |
 
 ## Résultats
 
@@ -120,3 +120,4 @@ vu (et l'heure, pour retrouver les journaux).
 | 17 déc. 2026 | `main` `8c45f9f` (1.9.0) | S11 | KO, corrige le OK précédent : splash `v1.7.0 63939da` (retour du propriétaire), version déployée inchangée ; la fusion a eu lieu sur un S11 non validé | diagnostic sur le Pi, puis S11 à refaire |
 | 17 déc. 2026 | `docs/correction-s11` `3e6bfdb` | relevé après S11 | `/etc/cnuma-release` : `v1.7.0`, `63939da`, `BUILD_DATE` 20:04:06 (déploiement de T04, aucun depuis) ; `/` en `overlay`, protections système et démarrage actives (comme S6) | S11 à refaire depuis `main` |
 | 17 déc. 2026 | `main` `070f886` (1.9.0) | S11, 2ᵉ essai | OK : ouverture (`disable_overlayfs` passé, `disable_bootro` refusé : « Overlay in use; cannot update fstab »), redémarrage, `ext4`, déploiement, fermeture, redémarrage ; `/` en `overlay`, protections actives, `/etc/cnuma-release` en `v1.9.0 070f886` (22:00:45) ; splash non rapporté | procédure d'ouverture corrigée dans `05_BUILD_AND_TEST.md` |
+| 18 déc. 2026 | `feature/nano-veille` `db09302` | F7 à F12 ; protection lecture seule | F7 à F12 OK (retour du propriétaire) ; `/` en `overlay` après le déploiement ; `deploy.ps1 -Verifier` en erreur (sortie non rapportée), SHA déployé non relu | erreur de `-Verifier` à diagnostiquer, F3 câble USB débranché, charge de `facade.py` (F12) |

@@ -12,9 +12,9 @@ carte d'interface : clone CH340, **ATmega168**, lue le 18 déc. 2026 avec
   effacés par le téléversement suivant, inutilisés.
 - `0x3800`–`0x3FB0` : chargeur d'origine (19200 bauds).
 
-Le Nano 168 a été retiré de la carte par le propriétaire le 18 déc. 2026 et
-conservé, programme d'origine intact : le retour arrière le plus simple est
-de le remettre en place. Pour reprogrammer un ATmega168 avec cette image :
+Le Nano 168, retiré puis remis en place le 18 déc. 2026, porte désormais
+`nano/spotysalon-nano` : son programme d'origine n'y est plus, et le retour
+arrière passe par cette image. Pour reprogrammer un ATmega168 avec elle :
 
 ```powershell
 # sur le PC, depuis la racine du dépôt (COMn : port du Nano)
