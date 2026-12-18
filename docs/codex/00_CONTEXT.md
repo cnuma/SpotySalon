@@ -164,8 +164,8 @@ ligne 1 `SpotiPi - Salon`, ligne 2 vide, rétroéclairage allumé. Le hook v1.5
 (`LIBRESPOT_PID`) ; le watcher vérifie qu'il existe toujours
 (`/proc/<pid>/comm`).
 
-Veille / marche (D-10 à D-12, branche `feature/nano-veille`, pas encore
-déployé) : `facade.py` (`facade.service`, Python du système, `python3-libgpiod`
+Veille / marche (D-10 à D-12, branche `feature/nano-veille`, déployée le
+18 déc. 2026 ; SHA exact à relire par `deploy.ps1 -Verifier`) : `facade.py` (`facade.service`, Python du système, `python3-libgpiod`
 1.6.3) lit M/A sur GPIO17, passe en marche quand une lecture démarre, écrit
 `ETAT=veille|marche` dans `/run/spotysalon/etat` et envoie l'état au Nano sur
 GPIO11 (`nano/README.md`) ; `lcd-watcher` v1.5 éteint l'écran en veille et
