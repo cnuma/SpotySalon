@@ -18,7 +18,7 @@ de l'écran, hub USB, Raspberry Pi 3B, nappe grise vers la carte d'interface
 (bleue : Arduino Nano, porte-fusibles transparents, connecteurs des
 boutons). À droite : DAC, bloc d'alimentation, connecteurs et entrée
 secteur à l'arrière. Un câble réseau relie le Pi à une prise de la face
-arrière.
+arrière (vu sur photo ; liaison réellement utilisée à confirmer, T28).
 
 ## Composants
 
@@ -190,6 +190,8 @@ Relevés regroupés dans T28.
 | Modèle de l'ampli ; DAC branché sur le hub | `00_CONTEXT.md` § 2 |
 | Tension reçue par le Pi (après fusible, transistor, nappe) | T08 |
 | Résistances de tirage du module I2C du LCD | `00_CONTEXT.md` § 2 |
+| Liaison réseau du Pi : câble Ethernet vers la face arrière, ou Wi-Fi | `00_CONTEXT.md` § 2 |
+| LED de BP5 allumée sur la photo de face, alors que BP5 est en défaut | T21 |
 | Réparation de BP5 | T21 |
 
 ## Schémas et photos
