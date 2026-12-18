@@ -1,7 +1,7 @@
 // -----------------------------------------------------------------------------
 // Projet    : SpotySalon - programme de l'Arduino Nano (carte d'interface)
 // Fichier   : nano/spotysalon-nano/spotysalon-nano.ino
-// Version   : v1.9  (2026-12-18)
+// Version   : v1.10 (2026-12-18)
 // Signature : #cNumaProd
 // Journal   : v1.0 réécriture complète (T16, D-10) : Pi alimenté dès la mise
 //             sous tension, chenillard, attente du Pi, veille (LED M/A qui
@@ -39,13 +39,20 @@
 //             respire, décalée de sa voisine) au lieu du chenillard
 //             (propriétaire) ; M/A n'est plus écrite deux fois par tour
 //             (0 puis son niveau), cause des à-coups de sa respiration.
+//             v1.10 télécommande de l'ampli Harman Kardon par une LED
+//             infrarouge sur D4 (T23, D-13) : au passage en marche, mise en
+//             marche (C03F) puis entrée VID3 (CE31) ; au retour en veille,
+//             C03F puis arrêt (9F60) ; protocole NEC, constructeur 80 70,
+//             porteuse 38 kHz produite par le programme ; commandes de test
+//             a1, a0, i<code>.
 // Carte     : Arduino Nano, clone CH340, ATmega168 (Nano d'origine) ; IDE :
 //             « Arduino Nano », processeur « ATmega168 ». Compile aussi pour
 //             un ATmega328P (« ATmega328P (Old Bootloader) »).
 // Protocole : nano/README.md (impulsions sur JP1-6 / A7, trames de 3 octets,
 //             CRC-8). Le Nano ne lit aucun bouton : le Pi tient l'état (G2).
 // Port série: 115200 bauds, journal des états et des trames ; commandes de
-//             test équivalentes aux trames (e0, e1, n64, s2, s255, h).
+//             test équivalentes aux trames (e0, e1, n64, s2, s255, h) ;
+//             ampli : a1 (allumer), a0 (éteindre), ic03f (un code).
 // Attention : un redémarrage du Nano (téléversement, ouverture du port série
 //             avec DTR) fait retomber D2 : le Pi est coupé quelques secondes.
 // -----------------------------------------------------------------------------
@@ -59,6 +66,10 @@ const uint8_t NB_LED = 6;
 // Index = bouton de gauche à droite : 0 M/A, 1 BP1 ... 5 BP5
 const uint8_t LEDS[NB_LED] = {11, 3, 5, 6, 9, 10};
 const uint8_t LED_MA = 0;
+// LED infrarouge par un transistor (00_CONTEXT.md § 2) : 1 = LED allumée.
+// Broche libre quelconque : la porteuse est produite par le programme (D3,
+// sortie MLI du Timer2 que prend IRremote, allume la LED de BP1).
+const uint8_t BROCHE_IR = 4;
 
 // --- Protocole (nano/README.md) -----------------------------------------------
 const int SEUIL_HAUT = 300;       // sur 1023 : Pi à 3,3 V ~ 650
@@ -89,6 +100,20 @@ const unsigned long PERIODE_RESPIRATION_MS = 4000;
 const uint8_t RESPIRATION_MIN = 8, RESPIRATION_MAX = 150;  // niveaux perçus
 const uint8_t NIVEAU_DEFAUT = 50;              // rapport cyclique 10/255 (origine)
 
+// --- Ampli Harman Kardon : protocole NEC (D-13) -------------------------------
+// Trame : 9 ms de porteuse, 4,5 ms de silence, 32 bits poids faible d'abord
+// (constructeur 0x80, 0x70, puis commande et son complément), 562 µs de fin.
+// Codes du propriétaire, écrits commande puis complément (C03F = 0xC0, 0x3F).
+const uint8_t NEC_ADRESSE_1 = 0x80, NEC_ADRESSE_2 = 0x70;
+const uint16_t IR_MARCHE = 0xC03F, IR_VID3 = 0xCE31, IR_ARRET = 0x9F60;
+const uint8_t IR_ENVOIS = 2;                   // trame répétée (codes sans bascule)
+const unsigned long IR_PERIODE_MS = 108;       // période de répétition NEC
+struct EtapeIr { uint16_t code; unsigned long apresMs; };  // depuis le début
+// VID3 envoyé deux fois : l'ampli ignore les ordres pendant sa mise en marche
+// (délais à ajuster au test I3).
+const EtapeIr ALLUMAGE[] = {{IR_MARCHE, 0}, {IR_VID3, 3000}, {IR_VID3, 6000}};
+const EtapeIr EXTINCTION[] = {{IR_MARCHE, 0}, {IR_ARRET, 1000}};
+
 enum Etat : uint8_t { CHENILLARD, ATTENTE_PI, FIN_ATTENTE, VEILLE, MARCHE };
 // Journal des redémarrages en EEPROM : octets 0..15 = MCUSR, 16 = prochain
 const uint8_t EE_NB = 16, EE_INDEX = 16;
@@ -101,6 +126,14 @@ unsigned long derniereTrameMs = 0;
 bool piAlimente = false;
 Etat etatVise = VEILLE;            // état demandé par le Pi, appliqué après la fin
 uint8_t niveauLed[NB_LED];         // dernier niveau perçu écrit (départ de la fin)
+
+// Ampli
+bool ampliAllume = false;          // dernier ordre envoyé ; éteint après mise sous tension
+const EtapeIr *sequenceIr = 0;
+uint8_t nbEtapesIr = 0, etapeIr = 0;
+unsigned long debutSequenceIrMs = 0;
+volatile uint8_t *portIr;
+uint8_t masqueIr;
 
 // Réception
 bool haut = false;
@@ -149,12 +182,100 @@ void toutesLeds(uint8_t niveau) {
   for (uint8_t i = 0; i < NB_LED; i++) ecrireLed(i, niveau);
 }
 
+// --- Émission infrarouge -------------------------------------------------------
+// Porteuse 38 kHz : 421 cycles à 16 MHz par période, LED allumée 152 cycles
+// (36 %). La boucle elle-même prend 28 cycles (relevé au désassemblage,
+// avr-gcc 7.3, 18 déc. 2026) : à revoir si le compilateur change.
+// Interruptions coupées pendant chaque salve pour une fréquence régulière
+// (au plus 9 ms : millis() prend un peu de retard, sans effet ici).
+// Durée donnée en périodes de porteuse, calculée à la compilation.
+#define PERIODES(us) ((unsigned int)((us) * 38UL / 1000UL))
+void salveIr(unsigned int n) {
+  uint8_t sreg = SREG;
+  cli();
+  while (n--) {
+    *portIr |= masqueIr;
+    __builtin_avr_delay_cycles(140);
+    *portIr &= ~masqueIr;
+    __builtin_avr_delay_cycles(253);   // 421 - 140 - 28 (boucle)
+  }
+  SREG = sreg;
+}
+
+void silenceIr(unsigned int us) {
+  *portIr &= ~masqueIr;
+  while (us > 10000) { delayMicroseconds(10000); us -= 10000; }
+  delayMicroseconds(us);
+}
+
+void octetNec(uint8_t b) {
+  for (uint8_t i = 0; i < 8; i++) {   // poids faible d'abord
+    salveIr(PERIODES(562));
+    silenceIr((b & 1) ? 1687 : 562);
+    b >>= 1;
+  }
+}
+
+// Bloquant : environ 68 ms par trame (une trame du Pi en cours peut être
+// perdue : rejetée, le Pi la répète).
+void envoyerNec(uint16_t code) {
+  Serial.print(F("IR "));
+  Serial.println(code, HEX);
+  for (uint8_t k = 0; k < IR_ENVOIS; k++) {
+    unsigned long debut = millis();
+    salveIr(PERIODES(9000));
+    silenceIr(4500);
+    octetNec(NEC_ADRESSE_1);
+    octetNec(NEC_ADRESSE_2);
+    octetNec((uint8_t)(code >> 8));
+    octetNec((uint8_t)code);
+    salveIr(PERIODES(562));
+    silenceIr(0);
+    if (k + 1 < IR_ENVOIS) {
+      unsigned long ecoule = millis() - debut;
+      if (ecoule < IR_PERIODE_MS) delay(IR_PERIODE_MS - ecoule);
+    }
+  }
+}
+
+void lancerSequenceIr(const EtapeIr *etapes, uint8_t nb, const __FlashStringHelper *nom) {
+  sequenceIr = etapes;
+  nbEtapesIr = nb;
+  etapeIr = 0;
+  debutSequenceIrMs = millis();
+  Serial.print(F("AMPLI "));
+  Serial.println(nom);
+}
+
+void allumerAmpli() {
+  ampliAllume = true;
+  lancerSequenceIr(ALLUMAGE, sizeof(ALLUMAGE) / sizeof(ALLUMAGE[0]), F("allumage"));
+}
+
+void eteindreAmpli() {
+  ampliAllume = false;
+  lancerSequenceIr(EXTINCTION, sizeof(EXTINCTION) / sizeof(EXTINCTION[0]), F("extinction"));
+}
+
+// Envoie l'étape suivante de la séquence quand son heure est venue (appelé à
+// chaque tour).
+void servirIr() {
+  if (etapeIr >= nbEtapesIr) return;
+  if (millis() - debutSequenceIrMs < sequenceIr[etapeIr].apresMs) return;
+  envoyerNec(sequenceIr[etapeIr].code);
+  etapeIr++;
+}
+
 void changerEtat(Etat e) {
   if (e == etat) return;
   etat = e;
   debutEtatMs = millis();
   Serial.print(F("ETAT "));
   Serial.println(nomEtat(e));
+  // Ampli (D-13) : sur le dernier ordre envoyé, pas sur l'état précédent,
+  // pour ne rien renvoyer après un retour du Pi (attente puis même état).
+  if (e == MARCHE && !ampliAllume) allumerAmpli();
+  else if (e == VEILLE && ampliAllume) eteindreAmpli();
 }
 
 uint8_t crc8(uint8_t a, uint8_t b) {          // polynôme 0x07, valeur initiale 0
@@ -244,7 +365,8 @@ void recevoir() {
   }
 }
 
-// Commandes de test : e0 / e1, n<niveau>, s<index>, h.
+// Commandes de test : e0 / e1, n<niveau>, s<index>, h ; a1 / a0 (ampli),
+// i<code hexadécimal> (un code NEC, par exemple ic03f).
 void lireTest() {
   static char ligne[12];
   static uint8_t n = 0;
@@ -257,6 +379,12 @@ void lireTest() {
       if (ligne[0] == 'e') appliquer(CMD_ETAT, val ? 1 : 0, false);
       else if (ligne[0] == 'n') appliquer(CMD_NIVEAU, (uint8_t)constrain(val, 0, 255), false);
       else if (ligne[0] == 's') appliquer(CMD_SURBRILLANCE, (uint8_t)constrain(val, 0, 255), false);
+      else if (ligne[0] == 'a') {
+        if (val) allumerAmpli(); else eteindreAmpli();
+      }
+      else if (ligne[0] == 'i') {
+        envoyerNec((uint16_t)strtoul(ligne + 1, 0, 16));
+      }
       else if (ligne[0] == 'd') {
         Serial.print(F("etat="));
         Serial.print((uint8_t)etat);
@@ -293,7 +421,9 @@ void lireTest() {
         Serial.print(F(", niveau "));
         Serial.print(niveauMarche);
         Serial.print(F(", surbrillance "));
-        Serial.println(surbrillance);
+        Serial.print(surbrillance);
+        Serial.print(F(", ampli "));
+        Serial.println(ampliAllume ? F("allumé") : F("éteint"));
       }
       n = 0;
     } else if (n < sizeof(ligne) - 1) {
@@ -414,8 +544,12 @@ void setup() {
     digitalWrite(LEDS[i], LOW);
     niveauLed[i] = 0;
   }
+  pinMode(BROCHE_IR, OUTPUT);
+  digitalWrite(BROCHE_IR, LOW);
+  portIr = portOutputRegister(digitalPinToPort(BROCHE_IR));
+  masqueIr = digitalPinToBitMask(BROCHE_IR);
   Serial.begin(115200);
-  Serial.println(F("SpotySalon nano v1.9 #cNumaProd"));
+  Serial.println(F("SpotySalon nano v1.10 #cNumaProd"));
   Serial.print(F("Redémarrage :"));
   afficherCause(cause);
   Serial.println();
@@ -431,4 +565,5 @@ void loop() {
     changerEtat(ATTENTE_PI);
   }
   afficher();
+  servirIr();
 }

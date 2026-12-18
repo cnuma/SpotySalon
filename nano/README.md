@@ -24,6 +24,36 @@ Index des LED (gauche → droite) : 0 M/A (D11), 1 BP1 (D3), 2 BP2 (D5),
 3 BP3 (D6), 4 BP4 (D9), 5 BP5 (D10, en défaut, T21). Le niveau demandé est un niveau perçu,
 corrigé pour l'oeil (rapport cyclique = niveau² / 255).
 
+## Ampli Harman Kardon par infrarouge (v1.10, T23, D-13)
+
+Le Nano commande l'ampli du salon par une LED infrarouge sur **D4**, à
+travers un transistor (montage : `docs/codex/00_CONTEXT.md` § 2).
+
+![Schéma et câblage de l'émetteur infrarouge](../docs/images/ir_ampli_cablage.svg) Il réagit
+aux changements d'état reçus du Pi, sans nouvelle commande sur la liaison :
+
+| Passage | Codes envoyés | Pourquoi |
+|---|---|---|
+| vers marche (lecture lancée du téléphone ou appui sur M/A) | `C03F` (mise en marche), puis `CE31` (entrée VID3, celle du DAC) à 3 s et à 6 s | l'ampli ignore les ordres pendant sa mise en marche |
+| vers veille (appui sur M/A) | `C03F`, puis `9F60` (arrêt) 1 s après | procédure d'arrêt du propriétaire |
+
+Le Nano retient le dernier ordre envoyé (`ampli allumé / éteint`, éteint
+après une mise sous tension) et n'envoie que s'il change : la veille du
+démarrage (D-12) n'envoie rien ; un retour du Pi après un silence (attente
+puis même état) non plus. Un redémarrage du Pi ou de `facade` en marche
+ramène le boîtier en veille (D-12), donc éteint l'ampli.
+
+Limite : si l'ampli est éteint à sa télécommande pendant que le boîtier est
+en marche, une nouvelle lecture ne le rallume pas (pas de changement
+d'état) : deux appuis sur M/A.
+
+Protocole NEC, porteuse 38 kHz produite par le programme (D3, broche
+d'émission de la bibliothèque IRremote, allume déjà la LED de BP1) : 9 ms de
+porteuse, 4,5 ms de silence, 32 bits poids faible d'abord, constructeur
+`80 70`, puis la commande et son complément (`C03F` : `C0`, `3F`) ; chaque
+code est envoyé deux fois (108 ms d'écart). Une émission dure environ
+170 ms : une trame du Pi reçue au même moment est perdue, puis répétée.
+
 ## Liaison Pi → Nano
 
 Ligne JP1-6 (BP1) : sortie GPIO11 du Pi, entrée analogique A7 du Nano (à
@@ -62,5 +92,7 @@ Exemples : `ETAT 1` → `01 01 12` ; `ETAT 0` → `01 00 15`.
 Le Nano écrit ses changements d'état (`ETAT …`) et chaque trame reçue
 (`TRAME cmd val`, ou `TRAME rejetée (CRC)`). Commandes de test, terminées par
 Entrée, traitées comme une trame : `e0`, `e1`, `n<niveau>`, `s<index>`, et
-`h` (état courant). Ouvrir le moniteur série de l'IDE redémarre le Nano, donc
+`h` (état courant, ampli compris). Ampli (v1.10) : `a1` (séquence
+d'allumage), `a0` (séquence d'extinction), `i<code>` (un code NEC en
+hexadécimal, par exemple `ic03f`). Ouvrir le moniteur série de l'IDE redémarre le Nano, donc
 coupe le Pi quelques secondes.
