@@ -201,7 +201,7 @@ sans l'utiliser.
 | `/usr/local/bin/spotify-event.sh` | hook librespot | v1.5 (T12), appelé par `LIBRESPOT_ONEVENT` |
 | `/usr/local/bin/lcd-watcher.py` | affichage | v1.5 (T16), écran de repos, extinction en veille, splash au premier réveil |
 | `/usr/local/bin/lcd-splash.py` | écran de démarrage | v1.2 (T16), éteint l'écran tôt au démarrage |
-| `/usr/local/bin/facade.py` | face avant : M/A, état veille / marche, liaison vers le Nano | v1.0 (T16), Python du système ; v1.1 (T24) : veille après 15 min sans lecture, déployée le 18 déc. 2026 depuis `feature/veille-auto` (`7d22854`), fusionnée dans `main` en 1.12.0 |
+| `/usr/local/bin/facade.py` | face avant : M/A, état veille / marche, liaison vers le Nano | v1.0 (T16), Python du système ; v1.1 (T24) : veille après 15 min sans lecture, déployée le 18 déc. 2026 depuis `feature/veille-auto` (`7d22854`), fusionnée dans `main` en 1.12.0 ; v1.2 (T17) : boutons BP2 à BP4, déployée le 18 déc. 2026 depuis `feature/boutons` (`e25b832`) |
 | `/etc/cnuma-release` | version déployée | écrit par `tools/deploy.ps1` (G5) |
 | `/etc/systemd/system/lcd-watcher.service` | service du watcher | actif, `User=cnuma`, Python de `/opt/lcd-venv` |
 | `/etc/systemd/system/lcd-splash.service` | service du splash | actif, rattaché à `sysinit.target` (T16) |
