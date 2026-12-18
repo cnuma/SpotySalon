@@ -18,7 +18,7 @@ recopier (G14).
 | [02_MATERIEL.md](02_MATERIEL.md) | Carte d'interface, alimentations, brochage du Pi et du Nano, carte infrarouge, schémas | rédigée ; schéma de 2022 et photos attendus |
 | [03_LOGICIEL.md](03_LOGICIEL.md) | Fiche par composant : hook, `lcd-watcher`, `lcd-splash`, `facade`, programme du Nano ; fichiers d'état en RAM | rédigée |
 | [04_FONCTIONNEMENT.md](04_FONCTIONNEMENT.md) | États veille / marche, mise sous tension, liaison Pi → Nano, ampli par infrarouge, cas particuliers | rédigée |
-| `05_EXPLOITATION.md` | Réinstallation complète, déploiement, protection lecture seule, retour arrière, diagnostic | à rédiger |
+| [05_EXPLOITATION.md](05_EXPLOITATION.md) | Mise à jour du Pi, du Nano et du système, retour arrière, réinstallation complète, diagnostic | rédigée ; étapes de réinstallation « à écrire » |
 | `06_EVOLUTION.md` | Ressources libres et prises, points d'extension, invariants à vérifier | à rédiger |
 
 ## Tenue à jour
