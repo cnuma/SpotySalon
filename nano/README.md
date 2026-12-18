@@ -27,7 +27,9 @@ corrigé pour l'oeil (rapport cyclique = niveau² / 255).
 ## Ampli Harman Kardon par infrarouge (v1.10, T23, D-13)
 
 Le Nano commande l'ampli du salon par une LED infrarouge sur **D4**, à
-travers un transistor (montage : `docs/codex/00_CONTEXT.md` § 2). Il réagit
+travers un transistor (montage : `docs/codex/00_CONTEXT.md` § 2).
+
+![Schéma et câblage de l'émetteur infrarouge](../docs/images/ir_ampli_cablage.svg) Il réagit
 aux changements d'état reçus du Pi, sans nouvelle commande sur la liaison :
 
 | Passage | Codes envoyés | Pourquoi |
