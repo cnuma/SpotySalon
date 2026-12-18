@@ -1,7 +1,7 @@
 // -----------------------------------------------------------------------------
 // Projet    : SpotySalon - programme de l'Arduino Nano (carte d'interface)
 // Fichier   : nano/spotysalon-nano/spotysalon-nano.ino
-// Version   : v1.1  (2026-12-18)
+// Version   : v1.2  (2026-12-18)
 // Signature : #cNumaProd
 // Journal   : v1.0 réécriture complète (T16, D-10) : Pi alimenté dès la mise
 //             sous tension, chenillard, attente du Pi, veille (LED M/A qui
@@ -10,6 +10,10 @@
 //             v1.1 chenillard plus lent avec traînée en fondu (propriétaire) ;
 //             niveau de marche par défaut 50 (rapport cyclique 10/255, celui
 //             du programme d'origine).
+//             v1.2 Pi alimenté à la fin du chenillard (environ 3 s après la
+//             mise sous tension) au lieu de la première instruction : le
+//             Nano restait bloqué à la mise sous tension ; cause du dernier
+//             redémarrage (MCUSR) écrite sur le port série.
 // Carte     : Arduino Nano, ATmega328P, clone CH340 ; IDE : « Arduino Nano »,
 //             processeur « ATmega328P (Old Bootloader) ».
 // Protocole : nano/README.md (impulsions sur JP1-6 / A7, trames de 3 octets,
@@ -86,6 +90,10 @@ void toutesLeds(uint8_t niveau) {
 
 void changerEtat(Etat e) {
   if (e == etat) return;
+  if (etat == CHENILLARD) {
+    digitalWrite(BROCHE_PI, HIGH);  // le Pi, une fois l'alimentation stable
+    Serial.println(F("Pi alimenté"));
+  }
   etat = e;
   debutEtatMs = millis();
   Serial.print(F("ETAT "));
@@ -251,14 +259,23 @@ void afficher() {
 }
 
 void setup() {
+  uint8_t cause = MCUSR;            // cause du redémarrage, avant effacement
+  MCUSR = 0;
   pinMode(BROCHE_PI, OUTPUT);
-  digitalWrite(BROCHE_PI, HIGH);    // le Pi démarre avec le Nano (D-10)
+  digitalWrite(BROCHE_PI, LOW);     // Pi alimenté à la fin du chenillard (D-10)
   for (uint8_t i = 0; i < NB_LED; i++) {
     pinMode(LEDS[i], OUTPUT);
     digitalWrite(LEDS[i], LOW);
   }
   Serial.begin(115200);
-  Serial.println(F("SpotySalon nano v1.1 #cNumaProd"));
+  Serial.println(F("SpotySalon nano v1.2 #cNumaProd"));
+  Serial.print(F("Redémarrage :"));
+  if (cause & _BV(PORF)) Serial.print(F(" mise sous tension"));
+  if (cause & _BV(EXTRF)) Serial.print(F(" reset"));
+  if (cause & _BV(BORF)) Serial.print(F(" chute de tension"));
+  if (cause & _BV(WDRF)) Serial.print(F(" chien de garde"));
+  if (cause == 0) Serial.print(F(" inconnue (effacée par le chargeur)"));
+  Serial.println();
   debutEtatMs = millis();
   Serial.println(F("ETAT chenillard"));
 }

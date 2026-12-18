@@ -6,7 +6,9 @@ carte d'interface, téléversé depuis le PC (`docs/codex/05_BUILD_AND_TEST.md`)
 
 ## Rôle
 
-Le Nano alimente le Pi dès la mise sous tension et affiche l'état sur les LED
+Le Nano alimente le Pi à la fin du chenillard, environ 3 s après la mise
+sous tension (v1.2 : alimenté dès la première instruction, le Nano restait
+bloqué), et affiche l'état sur les LED
 des boutons. Il ne lit aucun bouton : le Pi lit M/A et tient seul l'état
 veille / marche (G2) ; il l'envoie au Nano par la ligne de BP1.
 
