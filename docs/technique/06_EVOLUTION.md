@@ -54,7 +54,7 @@ sur sa sortie (D-10).
 | Ressource | Valeur | Source |
 |---|---|---|
 | Mémoire vive | 906 Mi au total, environ 760 Mi disponibles en lecture | `00_CONTEXT.md`, 17 et 18 déc. 2026 |
-| Processeur | `facade.py` environ 6,7 % d'un cœur, librespot moins de 1 % | relevé G6, 18 déc. 2026 |
+| Processeur | `facade.py` v1.1 environ 6,6 % d'un cœur (8,5 Mo), librespot 0,1 % (31 Mo) | relevé G6, 18 déc. 2026 |
 | `/tmp` (RAM) | 454 Mo au plus, partagés avec le tampon des morceaux | T11 |
 | Carte SD | non inscriptible en usage normal (D-09) | — |
 
@@ -64,10 +64,9 @@ sur sa sortie (D-10).
 
 - BP2 à BP5 : GPIO9, 10, 22, 27, à 1 quand on appuie (pont 10 k / 20 k,
   environ 3,45 V : calcul).
-- BP1 partage GPIO11 avec la liaison vers le Nano, dont `facade.py` est le
-  seul propriétaire (G2). Le lire suppose de le faire dans `facade.py`, ou
-  de revoir la propriété de la ligne. Le Pi ne peut pas le lire pendant
-  qu'il émet une trame.
+- Décidé (D-17) : BP2, BP3 et BP4 d'abord, pour les radios ; BP5 après sa
+  réparation ; BP1 n'est pas utilisé tant que sa ligne (GPIO11, propriété
+  de `facade.py`, G2) porte la liaison vers le Nano.
 - BP5 est parasité (T21) : à réparer avant, sinon il se déclencherait seul.
 - Un seul service par broche (G2) : soit `facade.py` s'étend, soit un
   nouveau service prend les broches libérées. Ce choix est à décider.
@@ -76,10 +75,14 @@ sur sa sortie (D-10).
 
 - C'est une nouvelle surface réseau : elle s'inscrit au registre
   `08_RISKS_AND_DEBT.md` avant la fusion.
-- Les réglages doivent survivre au redémarrage malgré la carte en lecture
-  seule (D-09) : l'endroit où les garder est à décider.
-- Décisions en préparation sur `docs/decisions-web-radios` (D-15 à D-17,
-  non fusionnées) : se reporter à cette branche avant de commencer.
+- Décidé (D-15) : page sans mot de passe pour commencer, joignable par
+  `raspotify.local` depuis la maison seulement ; elle règle le délai de
+  veille, les stations des boutons radio et le volume de la radio.
+- Décidé (D-16) : les réglages sont écrits sur la carte SD seulement au
+  clic sur « Enregistrer », en rouvrant brièvement la couche réelle sous la
+  surcouche ; seul écart admis à D-09. À vérifier sur le Pi avant tout code
+  (point de montage, droits) ; `deploy.ps1` ne doit jamais écraser ce
+  fichier.
 
 ### Lancer une playlist Spotify par un bouton (T19)
 
@@ -91,9 +94,14 @@ sur sa sortie (D-10).
 
 ### Radios en direct (T20)
 
-- Il faut un second lecteur : la sortie `hw:1,0` est ouverte par librespot
-  et ne se partage pas telle quelle. Le partage ou l'arrêt de l'un pour
-  l'autre est à concevoir sans jamais casser la lecture Spotify (P2).
+- Décidé (D-17) : Spotify prioritaire (appui radio refusé pendant une
+  lecture Spotify ; une lecture lancée du téléphone arrête la radio) ;
+  volume de la radio réglé dans la page web.
+- Il faut un second lecteur (`mpv` envisagé) : la sortie `hw:1,0` est
+  ouverte par librespot et ne se partage pas telle quelle (mélangeur `dmix`
+  envisagé, à tester avant tout, P2).
+- Une radio qui joue compte comme une lecture pour la veille automatique
+  (D-14) et fait passer en marche (D-10, D-13).
 - L'écran doit afficher la station : c'est une nouvelle source d'état pour
   `lcd-watcher`, qui doit rester le seul à écrire sur l'écran (P4).
 - La surbrillance du bouton est déjà prévue côté Nano (`0x03`).
@@ -110,7 +118,9 @@ sur sa sortie (D-10).
 
 Câblé sur GPIO23, 24, 25, avec un rappel de 10 k vers 3,3 V sur la carte. Il
 est désactivé (D-06) faute de commande locale sur librespot : le réactiver
-suppose de résoudre le même problème que T19.
+suppose de résoudre le même problème que T19. D-17 prévoit de l'utiliser
+plus tard pour le volume de la radio (décision à venir, qui remplacera D-06
+en partie).
 
 ## Ajouter un fichier sur le Pi
 

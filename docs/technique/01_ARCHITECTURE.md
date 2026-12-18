@@ -82,10 +82,9 @@ toutes à niveau réduit en marche) et commande l'ampli par infrarouge :
 allumage puis entrée VID3 au passage en marche, extinction au retour en
 veille (D-13). Il n'envoie un code que si l'état change.
 
-Après une mise sous tension, le boîtier démarre en veille (D-12).
-
-> En cours sur `feature/veille-auto` (T24, D-14), non fusionné : retour en
-> veille après 15 min sans lecture. Décrit ici à sa fusion.
+Après une mise sous tension, le boîtier démarre en veille (D-12). En
+marche, 15 min sans lecture (pause, arrêt, librespot absent) le ramènent
+en veille, et le Nano éteint l'ampli (D-14).
 
 ### 4. Alimentation et stockage
 

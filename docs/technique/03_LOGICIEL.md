@@ -118,7 +118,7 @@ ce moment (D-12). Le nom est historique : le splash lui-même est affiché par
 
 | | |
 |---|---|
-| Fichier | `rootfs/usr/local/bin/facade.py`, v1.0 ; unité `facade.service` |
+| Fichier | `rootfs/usr/local/bin/facade.py`, v1.1 ; unité `facade.service` |
 | Lancé par | systemd, `Restart=always` (3 s), utilisateur `cnuma`, groupe `gpio`, Python du système ; `RuntimeDirectory=spotysalon` (crée `/run/spotysalon`, gardé au redémarrage du service) |
 | Entrées | GPIO17 (M/A), `meta.env` |
 | Sorties | `/run/spotysalon/etat` ; trames vers le Nano sur GPIO11 ; journal (`journalctl -u facade`) |
@@ -130,26 +130,32 @@ Boucle toutes les 20 ms :
    suivant.
 2. **Lecture** : toutes les 0,5 s, lit `meta.env` ; le passage à « en
    lecture » (`STATE=playing` et librespot vivant) fait passer en marche
-   (D-10). L'arrêt de la lecture ne change rien.
-3. **Nano** : l'état (`ETAT`) est envoyé à chaque changement et au moins
+   (D-10).
+3. **Veille automatique** : en marche, sans lecture depuis 15 min, retour
+   en veille (D-14). Le délai repart à chaque passage en marche et tant
+   qu'une lecture est en cours ; « sans lecture » : pause, arrêt ou
+   librespot absent.
+4. **Nano** : l'état (`ETAT`) est envoyé à chaque changement et au moins
    toutes les 2 s (« Pi vivant ») ; le niveau des LED en marche (`NIVEAU`,
    50) toutes les 30 s.
 
 - Démarre toujours en veille (D-12) : un redémarrage du service en marche
   ramène en veille, et le Nano éteint l'ampli (D-13).
 - Chaque changement est écrit dans le journal : `marche (bouton M/A)`,
-  `marche (lecture)`, `veille (bouton M/A)`.
+  `marche (lecture)`, `veille (bouton M/A)`, `veille (15 min sans lecture)`.
 - Une trame est émise par attente active (`time.sleep` n'est pas assez
-  précis) : 60 à 200 ms toutes les 2 s, d'où environ 6,7 % d'un cœur en
-  moyenne (relevé de la v1.0, `00_CONTEXT.md`, checkpoint G6).
+  précis) : 60 à 200 ms toutes les 2 s, d'où environ 6,6 % d'un cœur en
+  moyenne et 8,5 Mo (relevé G6 de la v1.1, 18 déc. 2026, checkpoint
+  `728a2bf`).
 - Erreur GPIO ou `/run` : écrite dans le journal, nouvel essai 1 s plus
   tard ; une panne du service ne touche pas à la musique (P2).
-- `FACADE_RUN_DIR` et `FACADE_META` (variables d'environnement) changent
-  les chemins : utilisés par la simulation sur le PC
-  (`tools/test_facade.py`).
-
-> En cours sur `feature/veille-auto` (T24, D-14) : `facade.py` v1.1, retour
-> en veille après 15 min sans lecture. Fiche mise à jour à la fusion.
+- Variables d'environnement : `FACADE_INACTIVITE_S` (délai de la veille
+  automatique en secondes, 900 par défaut ; réduit pour un test sans
+  modifier le fichier installé, `05_BUILD_AND_TEST.md`) ; `FACADE_RUN_DIR`
+  et `FACADE_META` (chemins, pour la simulation sur le PC,
+  `tools/test_facade.py`).
+- Prévu (D-15) : le délai sera lu dans le fichier de réglages de la page
+  web (T18), 15 min par défaut.
 
 ## Programme du Nano — `spotysalon-nano.ino`
 

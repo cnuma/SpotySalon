@@ -20,11 +20,9 @@ ne décide rien.
 |---|---|---|
 | appui sur M/A | → marche | → veille |
 | lecture lancée depuis le téléphone | → marche | rien |
-| pause, arrêt, téléphone déconnecté | rien | rien : l'écran passe au repos, le boîtier reste en marche |
+| pause, arrêt, téléphone déconnecté | rien | l'écran passe au repos ; si aucune lecture ne reprend, veille 15 min plus tard (D-14) |
+| 15 min en marche sans lecture | — | → veille (D-14) |
 | mise sous tension, redémarrage du Pi ou de `facade` | → veille (D-12) | → veille (D-12) |
-
-> En cours sur `feature/veille-auto` (T24, D-14), non fusionné : en marche,
-> 15 min sans lecture → veille.
 
 ## Mise sous tension
 
@@ -74,7 +72,8 @@ et commit) n'apparaît qu'au premier passage en marche (D-12).
 
 ## Passage en veille
 
-1. Appui sur M/A en marche (ou redémarrage du Pi ou de `facade`).
+1. Appui sur M/A en marche, 15 min sans lecture (D-14), ou redémarrage du
+   Pi ou de `facade`.
 2. `facade.py` écrit `ETAT=veille` et envoie `ETAT 0`.
 3. `lcd-watcher` efface l'écran et éteint le rétroéclairage.
 4. Le Nano fait respirer M/A et, si l'ampli était allumé par lui, lance la
