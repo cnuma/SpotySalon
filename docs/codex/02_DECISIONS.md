@@ -244,3 +244,18 @@ qui cite la précédente. Prochain numéro : D-13.
   boîtier reste en marche (`nano/README.md`). `C03F` est supposé être une
   mise en marche, pas une bascule (la procédure d'arrêt du propriétaire
   commence par lui) : test I5.
+
+## D-14 — Veille automatique après 15 minutes sans lecture
+
+- Date : 18 décembre 2026 — Statut : accepté
+- Contexte : l'ampli chauffe même quand il ne joue pas ; avec D-13, il
+  reste allumé tant que le boîtier est en marche, c'est-à-dire jusqu'à un
+  appui sur M/A.
+- Décision (propriétaire) : en marche, sans lecture pendant 15 minutes, le
+  boîtier repasse en veille (écran noir, LED de veille) et le Nano éteint
+  l'ampli. « Sans lecture » : en pause, à l'arrêt, ou librespot absent. Un
+  nouveau stream réveille tout (D-10, D-13).
+- Mise en œuvre : `facade.py` v1.1 (seul propriétaire de l'état, G2) ; le
+  délai repart à chaque passage en marche et tant qu'une lecture est en
+  cours. Réglable pour les tests par la variable d'environnement
+  `FACADE_INACTIVITE_S` (secondes), sans modifier le fichier installé.

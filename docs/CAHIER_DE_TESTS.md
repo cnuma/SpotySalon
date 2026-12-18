@@ -113,6 +113,20 @@ n'est pas modifié.
 | I8 | En marche : pause, reprise, changement de morceau, avance rapide | Aucun code envoyé, ampli inchangé, musique jamais coupée (P2) | `feature/ir-ampli` | OK 18 déc. 2026 (retour du propriétaire) |
 | I9 | En marche, ampli allumé : `sudo systemctl restart facade` | Boîtier en veille (D-12), l'ampli s'éteint (conséquence de D-13) ; musique non coupée par le Pi | `feature/ir-ampli` | OK 18 déc. 2026 (retour du propriétaire) |
 
+## V — Veille automatique (T24, D-14)
+
+`facade.py` v1.1 déployé depuis `feature/veille-auto` ; Nano v1.10 et carte
+infrarouge en place (T23).
+
+| Code | Action | Attendu | Bloque la fusion de | OK / KO, date |
+|---|---|---|---|---|
+| V1 | Sur le PC : `python tools/test_facade.py . <dossier temporaire>` | `RESULTAT OK` (23 contrôles, dont 9 pour la veille automatique) | `feature/veille-auto` | OK 18 déc. 2026 (PC) |
+| V2 | Délai réduit à 1 min (procédure de `05_BUILD_AND_TEST.md`), lecture en cours puis pause | 1 min après la pause : écran noir, M/A qui respire, l'ampli s'éteint ; `journalctl -u facade` : `veille (1 min sans lecture)` ; puis délai remis à 15 min | `feature/veille-auto` | |
+| V3 | Délai de 15 min : une lecture continue de plus de 15 min (album) | Reste en marche, ampli allumé, musique jamais coupée | `feature/veille-auto` | |
+| V4 | Délai de 15 min : mettre en pause, attendre 15 min | Veille, ampli éteint, vers 15 min après la pause | `feature/veille-auto` | |
+| V5 | Après V4 : relancer la lecture depuis le téléphone | Marche, ampli rallumé sur VID3, musique | `feature/veille-auto` | |
+| V6 | Délai de 15 min : appui sur M/A sans lancer de lecture, attendre 15 min | Veille, ampli éteint | `feature/veille-auto` | |
+
 ## Résultats
 
 | Date | Version / branche | Partie | Résultat | Suite |

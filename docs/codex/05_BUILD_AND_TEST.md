@@ -338,6 +338,22 @@ redémarrer le Nano si le programme qui l'ouvre laisse DTR inactif (par
 exemple `System.IO.Ports.SerialPort` de PowerShell, `DtrEnable` à faux, sa
 valeur par défaut) ; le moniteur de l'IDE, lui, le redémarre.
 
+## Délai de la veille automatique réduit pour un test (T24, D-14)
+
+Réglage provisoire, en RAM (`/run`), perdu au redémarrage : le fichier
+installé n'est pas modifié (P1). Le redémarrage de `facade` ramène le
+boîtier en veille (D-12), donc éteint l'ampli.
+
+```bash
+# sur le Pi : délai de 60 s
+sudo mkdir -p /run/systemd/system/facade.service.d
+printf '[Service]\nEnvironment=FACADE_INACTIVITE_S=60\n' | sudo tee /run/systemd/system/facade.service.d/test.conf
+sudo systemctl daemon-reload && sudo systemctl restart facade
+# retour au délai de 15 min
+sudo rm /run/systemd/system/facade.service.d/test.conf
+sudo systemctl daemon-reload && sudo systemctl restart facade
+```
+
 ## Tests sur le Pi
 
 ```bash
