@@ -71,7 +71,10 @@ Fichiers déployés : `spotify-event.sh`, `lcd-watcher.py`, `lcd-splash.py`,
 (`deploy.ps1` v1.1). `deploy-install.sh` v1.2 réactive chaque unité modifiée
 (`systemctl reenable`, selon sa section `[Install]` : `lcd-splash` passe de
 `multi-user.target` à `sysinit.target`) et redémarre `facade` si `facade.py`
-ou son unité a changé, avant `lcd-watcher`. Restent hors déploiement, avec
+ou son unité a changé, avant `lcd-watcher`. Depuis T18 et T20
+(`deploy.ps1` v1.3, `deploy-install.sh` v1.4) : aussi `reglages.py` et ses
+trois unités, `radio.py` et `radio.service` ; `radio` est redémarré si
+l'un des deux a changé. Restent hors déploiement, avec
 une procédure à la main écrite ici : `/etc/raspotify/conf` et
 `/etc/asound.conf` (y toucher coupe le son), `tmp.mount` (exige un
 redémarrage du Pi, T11), et l'ancienne génération
@@ -414,6 +417,53 @@ téléphone (le cas qui fait planter librespot sans mélangeur,
 scp tools/pi/essai-dmix.sh cnuma@<HOTE_PI>:/tmp/
 ssh -t cnuma@<HOTE_PI> "bash /tmp/essai-dmix.sh"
 ```
+
+## Radios en direct (T20, D-17, D-20)
+
+Prérequis, une seule fois, protection ouverte (`/` en `ext4`, voir « Carte
+SD en lecture seule ») et accès internet : le lecteur `mpg123` (9 paquets,
+environ 4 Mo) et le mélangeur `dmix` dans `/etc/asound.conf`. Changer
+`asound.conf` exige un redémarrage de Raspotify : **coupure de la
+musique**. Ordre : ouvrir la protection, ces deux étapes, `deploy.ps1`,
+refermer la protection.
+
+```powershell
+# sur le PC, depuis la racine du dépôt
+scp rootfs/etc/asound.conf cnuma@<HOTE_PI>:~
+```
+
+```bash
+# sur le Pi, protection ouverte (attendu : ext4)
+findmnt -n -o FSTYPE /
+sudo apt-get update
+sudo apt-get install -y --no-install-recommends mpg123
+sudo cp /etc/asound.conf /etc/asound.conf.avant-dmix
+sudo install -m 644 ~/asound.conf /etc/asound.conf
+sudo systemctl restart raspotify
+```
+
+Puis `tools\deploy.ps1 -Hote <HOTE_PI>` (installe et démarre `radio`), puis
+refermer la protection. Retour arrière du mélangeur, protection ouverte :
+`sudo install -m 644 /etc/asound.conf.avant-dmix /etc/asound.conf && sudo
+systemctl restart raspotify` ; sans `dmix`, `radio.py` refuse de jouer
+(message « melangeur absent »).
+
+Liens de flux : MP3 seulement, lien direct (`…-midfi.mp3` pour Radio
+France) ; la page refuse `.aac`, `.m3u8`, `.pls`… (D-20). Un réglage déjà
+enregistré avec un lien `.aac` reste affiché pour être corrigé.
+
+```bash
+# sur le Pi : état de la radio
+systemctl status radio --no-pager -n 10
+journalctl -u radio -b --no-pager -n 30
+cat /run/spotysalon-radio/etat
+cat /proc/asound/card1/pcm0p/sub0/hw_params   # attendu : rate 44100, buffer_size 8192
+ps -o pid,%cpu,rss,etime,args -C mpg123,librespot
+```
+
+Sur le PC : `python tools/test_radio.py . <dossier temporaire vide>` (faux
+`mpg123`), `python tools/test_watcher.py . <dossier temporaire vide>`
+(faux écran).
 
 ## Tests sur le Pi
 

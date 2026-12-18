@@ -1,0 +1,26 @@
+# /etc/systemd/system/radio.service
+# Radios en direct lancées par BP2 à BP4 (T20, D-17, D-20) : lecteur mpg123
+# piloté par radio.py, d'après /run/spotysalon/bouton (facade.py) ; état dans
+# /run/spotysalon-radio/etat, lu par lcd-watcher et facade. Sous cnuma, groupe
+# audio ; le DAC est partagé avec librespot par le mélangeur dmix
+# (/etc/asound.conf) : sans lui, radio.py refuse de jouer.
+[Unit]
+Description=Radios en direct SpotySalon (#cNumaProd)
+After=facade.service sound.target network-online.target
+Wants=network-online.target
+
+[Service]
+ExecStart=/usr/bin/python3 /usr/local/bin/radio.py
+Restart=always
+RestartSec=3
+User=cnuma
+SupplementaryGroups=audio
+RuntimeDirectory=spotysalon-radio
+RuntimeDirectoryMode=0755
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

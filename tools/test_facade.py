@@ -2,13 +2,14 @@
 # -----------------------------------------------------------------------------
 # Projet    : SpotySalon
 # Fichier   : tools/test_facade.py (lancé sur le PC, jamais installé)
-# Version   : v1.3  (2026-12-18)
+# Version   : v1.4  (2026-12-18)
 # Signature : #cNumaProd
 # Journal   : v1.0 logique de facade.py simulée (faux GPIO, faux meta.env) et
 #             CRC comparé à nano/README.md (T16, test F1)
 #             v1.1 veille après 15 min sans lecture (T24, D-14)
 #             v1.2 boutons BP2 à BP4 : réveil, surbrillance, fichier bouton (T17, D-18)
 #             v1.3 délai de veille lu dans le fichier de réglages (T18, D-19)
+#             v1.4 radio en cours comptée comme une lecture (T20, D-17)
 # Usage     : python tools/test_facade.py . <dossier temporaire vide>
 # -----------------------------------------------------------------------------
 import sys, os, importlib.util, time
@@ -17,6 +18,7 @@ os.makedirs(tmp + "/run", exist_ok=True); os.makedirs(tmp + "/rl", exist_ok=True
 os.environ["FACADE_RUN_DIR"] = tmp + "/run"
 os.environ["FACADE_META"] = tmp + "/rl/meta.env"
 os.environ["FACADE_REGLAGES"] = tmp + "/reglages.json"
+os.environ["FACADE_RADIO"] = tmp + "/run/radio"
 os.environ.pop("FACADE_INACTIVITE_S", None)
 spec = importlib.util.spec_from_file_location("facade", racine + "/rootfs/usr/local/bin/facade.py")
 f = importlib.util.module_from_spec(spec); spec.loader.exec_module(f)
@@ -147,5 +149,20 @@ for mauvais in ('{"veille": 3}', '{"veille": 121}', '{"veille": true}', '{"veill
     verif(f"fichier invalide {mauvais!r} : 15 min", fa.inactivite == 900)
 os.remove(tmp+"/reglages.json"); fa.dernier_reglages = 0; fa.passe()
 verif("fichier supprimé : 15 min", fa.inactivite == 900)
+# --- v1.4 : radio en cours (T20, D-17) ---
+def radio(etat, age=0):
+    open(tmp+"/run/radio","w").write(f"ETAT={etat}\nUPDATED_TS={int(time.time()) - age}\n")
+open(tmp+"/rl/meta.env","w").write("STATE=paused\n")
+if fa.etat != "marche": appui(2)
+radio("lecture"); fa.dernier_meta = 0; fa.derniere_activite = il_y_a(901); fa.passe()
+verif("radio en lecture : reste en marche malgré le délai", fa.etat == "marche")
+radio("connexion"); fa.dernier_meta = 0; fa.derniere_activite = il_y_a(901); fa.passe()
+verif("radio en connexion : reste en marche", fa.etat == "marche")
+radio("lecture", age=60); fa.dernier_meta = 0; fa.derniere_activite = il_y_a(901); fa.passe()
+verif("état de radio périmé (service arrêté) : veille", fa.etat == "veille")
+radio("lecture"); fa.dernier_meta = 0; fa.passe()
+verif("radio qui démarre en veille -> marche", fa.etat == "marche")
+radio("arret"); fa.dernier_meta = 0; fa.derniere_activite = il_y_a(901); fa.passe()
+verif("radio arrêtée depuis le délai : veille", fa.etat == "veille")
 print("RESULTAT", "OK" if ok else "KO")
 sys.exit(0 if ok else 1)

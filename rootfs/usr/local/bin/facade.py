@@ -2,7 +2,7 @@
 # -----------------------------------------------------------------------------
 # Project   : SpotySalon - face avant : veille / marche, liaison Pi -> Nano
 # File      : /usr/local/bin/facade.py
-# Version   : v1.3  (2026-12-18)
+# Version   : v1.4  (2026-12-18)
 # Signature : #cNumaProd
 # Changelog : v1.0 état veille / marche tenu par le Pi (D-10, D-12) : bouton
 #                  M/A (GPIO17), passage en marche quand une lecture démarre,
@@ -17,6 +17,9 @@
 #           v1.3 délai de veille lu dans /etc/spotysalon/reglages.json (page
 #                de réglage, T18, D-19) : 5 à 120 min ou « jamais », relu
 #                quand le fichier change ; 15 min s'il manque ou est invalide
+#           v1.4 une radio en cours (radio.py, /run/spotysalon-radio/etat,
+#                T20, D-17) compte comme une lecture : pas de veille
+#                automatique, passage en marche
 # -----------------------------------------------------------------------------
 # Seul propriétaire de GPIO17, GPIO11, GPIO9, GPIO10 et GPIO22 (G2). Python du
 # système : il faut python3-libgpiod (API v1), absent de /opt/lcd-venv. Ne touche jamais à
@@ -41,6 +44,8 @@ RUN_DIR     = os.environ.get("FACADE_RUN_DIR", "/run/spotysalon")
 ETAT_FILE   = f"{RUN_DIR}/etat"
 BOUTON_FILE = f"{RUN_DIR}/bouton"
 META_FILE   = os.environ.get("FACADE_META", "/run/librespot/meta.env")
+RADIO_FILE  = os.environ.get("FACADE_RADIO", "/run/spotysalon-radio/etat")
+RADIO_VIEUX_S = 15        # radio.py réécrit son état toutes les 5 s
 
 PAS_S          = 0.02     # boucle principale (G1 : sommeil entre les passes)
 ANTIREBOND     = 3        # passes stables pour valider un appui / relâchement
@@ -121,10 +126,10 @@ class Lignes:
             self.lien.request(consumer="facade", type=gpiod.LINE_REQ_DIR_IN)
 
 
-def lire_meta():
+def lire_meta(chemin=None):
     d = {}
     try:
-        with open(META_FILE, encoding="utf-8", errors="ignore") as f:
+        with open(chemin or META_FILE, encoding="utf-8", errors="ignore") as f:
             for ligne in f:
                 if "=" in ligne:
                     k, v = ligne.split("=", 1)
@@ -146,6 +151,16 @@ def librespot_vivant(pid):
 
 def lecture_en_cours(meta):
     return meta.get("STATE") == "playing" and librespot_vivant(meta.get("LIBRESPOT_PID", ""))
+
+
+def radio_en_cours():
+    """Radio en connexion ou en lecture, état récent (service vivant)."""
+    r = lire_meta(RADIO_FILE)
+    try:
+        frais = time.time() - int(r.get("UPDATED_TS", "0")) <= RADIO_VIEUX_S
+    except ValueError:
+        frais = False
+    return frais and r.get("ETAT") in ("connexion", "lecture")
 
 
 def lire_inactivite():
@@ -286,7 +301,7 @@ class Facade:
         # Lecture lancée depuis le téléphone : passage en marche (D-10)
         if maintenant - self.dernier_meta >= META_PERIODE_S:
             self.dernier_meta = maintenant
-            lecture = lecture_en_cours(lire_meta())
+            lecture = lecture_en_cours(lire_meta()) or radio_en_cours()
             if lecture and not self.lecture:
                 self.changer("marche", "lecture")
             self.lecture = lecture

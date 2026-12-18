@@ -3,7 +3,7 @@
 # Projet     : SpotySalon
 # Fichier    : tools/deploy-install.sh (copié par tools/deploy.ps1 dans un
 #              dossier temporaire du Pi, jamais installé)
-# Version    : v1.3  (2026-12-18)
+# Version    : v1.4  (2026-12-18)
 # Signature  : #cNumaProd
 # Journal    : v1.0 installation des fichiers du manifeste avec sauvegarde,
 #                   /etc/cnuma-release, contrôle sha256 (T04, G5, P1) ;
@@ -15,14 +15,15 @@
 #                   son unité a changé (T16, D-10) ;
 #              v1.3 unités .path ; réactivation seulement des unités qui ont
 #                   une section [Install] ; reglages-web et
-#                   reglages-sauver.path (re)démarrés s'ils ont changé (T18)
+#                   reglages-sauver.path (re)démarrés s'ils ont changé (T18) ;
+#              v1.4 radio redémarré si radio.py ou son unité a changé (T20)
 # Usage      : sudo bash install.sh install   # installe puis contrôle
 #              bash install.sh verify         # contrôle seulement
 # Manifeste  : manifest.txt, une ligne par fichier : <mode> <chemin> <sha256>
 #              (chemin relatif à /, fichier source dans files/<chemin>)
 # -----------------------------------------------------------------------------
 # Ne touche jamais à raspotify.service (P2) : seuls lcd-watcher, facade,
-# reglages-web et reglages-sauver.path sont redémarrés.
+# reglages-web, reglages-sauver.path et radio sont redémarrés.
 # Le splash n'est pas lancé : l'écran appartient au watcher (G2, P4).
 
 set -u
@@ -57,7 +58,7 @@ else
   echo "protection lecture seule : inactive"
 fi
 
-ko=0; units_changed=0; restart_watcher=0; restart_facade=0; restart_web=0; restart_path=0; units=""; reenable=""
+ko=0; units_changed=0; restart_watcher=0; restart_facade=0; restart_web=0; restart_path=0; restart_radio=0; units=""; reenable=""
 while read -r mode rel sum; do
   [ -n "${rel:-}" ] || continue
   dst="$ROOT/$rel"; src="$DIR/files/$rel"
@@ -78,6 +79,7 @@ while read -r mode rel sum; do
       case "$rel" in usr/local/bin/lcd-watcher.py|etc/systemd/system/lcd-watcher.service) restart_watcher=1 ;; esac
       case "$rel" in usr/local/bin/reglages.py|etc/systemd/system/reglages-web.service) restart_web=1 ;; esac
       case "$rel" in etc/systemd/system/reglages-sauver.path) restart_path=1 ;; esac
+      case "$rel" in usr/local/bin/radio.py|etc/systemd/system/radio.service) restart_radio=1 ;; esac
     fi
   fi
   got="$(sha256sum "$dst" 2>/dev/null | cut -d' ' -f1)"
@@ -104,6 +106,9 @@ if [ "$ACTION" = install ]; then
   fi
   if [ "$restart_path" = 1 ]; then
     $SYSTEMCTL restart reglages-sauver.path && echo "reglages-sauver.path redémarré" || ko=1
+  fi
+  if [ "$restart_radio" = 1 ]; then
+    $SYSTEMCTL restart radio && echo "radio redémarré" || ko=1
   fi
   # La version n'est écrite que si tous les fichiers sont conformes (G5)
   if [ "$ko" = 0 ]; then

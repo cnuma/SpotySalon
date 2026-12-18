@@ -1,0 +1,372 @@
+#!/usr/bin/env python3
+# -----------------------------------------------------------------------------
+# Project   : SpotySalon - radios en direct lancées par BP2 à BP4
+# File      : /usr/local/bin/radio.py
+# Version   : v1.0  (2026-12-18)
+# Signature : #cNumaProd
+# Changelog : v1.0 lecteur mpg123 (mode commande -R) piloté par les appuis
+#                  inscrits par facade.py dans /run/spotysalon/bouton (T20,
+#                  D-17, D-18, D-20) : Spotify prioritaire (appui refusé
+#                  pendant une lecture Spotify, radio arrêtée quand Spotify
+#                  démarre ou reprend), appui sur la station en cours =
+#                  arrêt, radio arrêtée au passage en veille ; volume et
+#                  stations lus dans /etc/spotysalon/reglages.json ; état,
+#                  station, titre ICY et messages écrits dans
+#                  /run/spotysalon-radio/etat pour lcd-watcher et facade
+# -----------------------------------------------------------------------------
+# Ne possède ni GPIO ni écran (G2, P4) : il lit les fichiers de facade.py et
+# du hook, et n'écrit que dans son propre dossier en RAM (G3). Ne touche
+# jamais à raspotify.service (P2). Refuse de jouer si /etc/asound.conf n'a
+# pas de mélangeur dmix : sans lui, une lecture Spotify lancée pendant la
+# radio ferait planter librespot (09_PIEGES.md, D-20). Python du système,
+# bibliothèque standard seulement.
+
+import json, os, queue, shlex, subprocess, sys, threading, time
+
+# --- Réglages -----------------------------------------------------------------
+RUN_DIR       = os.environ.get("RADIO_RUN_DIR", "/run/spotysalon-radio")
+ETAT_FILE     = f"{RUN_DIR}/etat"
+BOUTON_FILE   = os.environ.get("RADIO_BOUTON", "/run/spotysalon/bouton")
+FACADE_FILE   = os.environ.get("RADIO_FACADE", "/run/spotysalon/etat")
+META_FILE     = os.environ.get("RADIO_META", "/run/librespot/meta.env")
+REGLAGES_FILE = os.environ.get("RADIO_REGLAGES", "/etc/spotysalon/reglages.json")
+ASOUND_FILE   = os.environ.get("RADIO_ASOUND", "/etc/asound.conf")
+MPG123        = shlex.split(os.environ.get("RADIO_MPG123", "mpg123 -R --rate 44100"))
+
+BOUTONS        = ("2", "3", "4")   # D-17 : BP2 à BP4
+VOLUME_DEFAUT  = 50
+PAS_S          = 0.2               # boucle principale (G1)
+REGLAGES_PERIODE_S = 2.0
+VIVANT_S       = 5.0               # état réécrit au moins toutes les 5 s
+CONNEXION_MAX_S = 15.0             # pas de son au bout de ce délai : échec
+RELANCE_S      = 5.0               # attente avant de se reconnecter
+ESSAIS_MAX     = 3                 # échecs de suite avant d'abandonner
+LECTURE_STABLE_S = 30.0            # une lecture plus longue remet les échecs à 0
+ARRET_S        = 1.0               # QUIT laissé à mpg123 avant de le tuer
+
+
+def lire_cles(chemin):
+    d = {}
+    try:
+        with open(chemin, encoding="utf-8", errors="ignore") as f:
+            for ligne in f:
+                if "=" in ligne:
+                    k, v = ligne.split("=", 1)
+                    d[k.strip()] = v.strip()
+    except OSError:
+        pass
+    return d
+
+
+def librespot_vivant(pid):
+    if not pid.isdigit():
+        return True
+    try:
+        with open(f"/proc/{pid}/comm", encoding="utf-8") as f:
+            return f.read().strip() == "librespot"
+    except OSError:
+        return False
+
+
+def spotify_joue():
+    """Comme facade.py : STATE=playing et librespot toujours là."""
+    meta = lire_cles(META_FILE)
+    return meta.get("STATE") == "playing" and librespot_vivant(meta.get("LIBRESPOT_PID", ""))
+
+
+def melangeur_present():
+    try:
+        with open(ASOUND_FILE, encoding="utf-8", errors="ignore") as f:
+            lignes = [l.split("#", 1)[0].split() for l in f]
+    except OSError:
+        return False
+    return any(l[:2] == ["type", "dmix"] for l in lignes)
+
+
+def lire_reglages():
+    """(stations {n: (nom, url)}, volume) ; stations vides si fichier absent."""
+    try:
+        with open(REGLAGES_FILE, encoding="utf-8") as f:
+            r = json.load(f)
+    except (OSError, ValueError):
+        r = {}
+    if not isinstance(r, dict):
+        r = {}
+    boutons = r.get("boutons") if isinstance(r.get("boutons"), dict) else {}
+    stations = {}
+    for n in BOUTONS:
+        b = boutons.get(n) if isinstance(boutons.get(n), dict) else {}
+        nom, url = b.get("nom", ""), b.get("url", "")
+        if isinstance(nom, str) and isinstance(url, str) and nom.strip() and url.strip():
+            stations[n] = (nom.strip(), url.strip())
+    v = r.get("volume_radio")
+    volume = v if isinstance(v, int) and not isinstance(v, bool) and 0 <= v <= 100 else VOLUME_DEFAUT
+    return stations, volume
+
+
+def date_fichier(chemin):
+    try:
+        return os.stat(chemin).st_mtime
+    except OSError:
+        return 0.0
+
+
+def une_ligne(s):
+    """Valeur sur une seule ligne, pour les fichiers KEY=valeur."""
+    return " ".join(str(s).split())[:120]
+
+
+def titre_icy(ligne):
+    """StreamTitle='…'; d'une ligne @I ICY-META, ou None."""
+    i = ligne.find("StreamTitle='")
+    if i < 0:
+        return None
+    reste = ligne[i + len("StreamTitle='"):]
+    fin = reste.find("';")
+    return une_ligne(reste[:fin] if fin >= 0 else reste.rstrip("'; \r\n"))
+
+
+class Lecteur:
+    """Un processus mpg123 -R par lecture ; ses lignes arrivent dans une file."""
+
+    def __init__(self, url, volume):
+        self.lignes = queue.Queue()
+        self.proc = subprocess.Popen(MPG123, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                     stderr=subprocess.STDOUT, text=True, encoding="utf-8",
+                                     errors="replace", bufsize=1)
+        threading.Thread(target=self._lire, daemon=True).start()
+        self.envoyer("SILENCE")          # pas de ligne @F à chaque trame
+        self.envoyer(f"VOLUME {volume}")
+        self.envoyer(f"LOAD {url}")
+
+    def _lire(self):
+        for ligne in self.proc.stdout:
+            self.lignes.put(ligne.rstrip("\r\n"))
+        self.lignes.put(None)            # fin du processus
+
+    def envoyer(self, commande):
+        try:
+            self.proc.stdin.write(commande + "\n")
+            self.proc.stdin.flush()
+        except (OSError, ValueError):
+            pass
+
+    def arreter(self):
+        self.envoyer("QUIT")
+        try:
+            self.proc.wait(timeout=ARRET_S)
+        except subprocess.TimeoutExpired:
+            self.proc.kill()
+            try:
+                self.proc.wait(timeout=ARRET_S)
+            except subprocess.TimeoutExpired:
+                pass
+
+
+class Radio:
+    def __init__(self):
+        self.lecteur = None
+        self.bouton = None               # station voulue (BPn) ou None
+        self.station = ""
+        self.url = ""
+        self.etat = "arret"              # arret | connexion | lecture
+        self.titre = ""
+        self.message = ("", "")
+        self.message_ts = 0
+        self.echecs = 0
+        self.debut = 0.0                 # début de la tentative ou de la lecture
+        self.relance_a = None            # heure de la prochaine reconnexion
+        self.stations, self.volume = lire_reglages()
+        self.date_reglages = date_fichier(REGLAGES_FILE)
+        self.dernier_reglages = time.monotonic()
+        self.dernier_ecrit = 0.0
+        self.dernier_appui = self.lire_appui()     # un ancien appui n'est pas rejoué
+        self.etat_facade = lire_cles(FACADE_FILE).get("ETAT", "")
+        self.ecrire()
+
+    # --- fichier d'état -------------------------------------------------------
+    def ecrire(self):
+        os.makedirs(RUN_DIR, exist_ok=True)
+        tmp = f"{ETAT_FILE}.tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            f.write(f"ETAT={self.etat}\nBOUTON={self.bouton or ''}\n"
+                    f"STATION={une_ligne(self.station)}\nTITRE={une_ligne(self.titre)}\n"
+                    f"MESSAGE1={une_ligne(self.message[0])}\nMESSAGE2={une_ligne(self.message[1])}\n"
+                    f"MESSAGE_TS={self.message_ts}\nUPDATED_TS={int(time.time())}\n")
+        os.replace(tmp, ETAT_FILE)
+        self.dernier_ecrit = time.monotonic()
+
+    def annoncer(self, ligne1, ligne2, journal):
+        self.message = (ligne1, ligne2)
+        self.message_ts = int(time.time())
+        print(journal, flush=True)
+        self.ecrire()
+
+    # --- lecture --------------------------------------------------------------
+    def demarrer(self, n):
+        self.couper()
+        nom, url = self.stations[n]
+        self.bouton, self.station, self.url = n, nom, url
+        self.echecs = 0
+        print(f"radio BP{n} : {nom} ({url})", flush=True)
+        self.lancer()
+
+    def lancer(self):
+        self.relance_a = None
+        self.titre = ""
+        self.etat = "connexion"
+        self.debut = time.monotonic()
+        try:
+            self.lecteur = Lecteur(self.url, self.volume)
+        except OSError as e:             # mpg123 absent ou impossible à lancer
+            self.lecteur = None
+            self.arreter("Radio : mpg123", "introuvable", f"mpg123 impossible à lancer : {e}")
+            return
+        self.ecrire()
+
+    def couper(self):
+        if self.lecteur:
+            self.lecteur.arreter()
+            self.lecteur = None
+
+    def arreter(self, ligne1="", ligne2="", cause="arrêt"):
+        self.couper()
+        etait = self.bouton
+        self.bouton, self.station, self.url, self.titre = None, "", "", ""
+        self.etat = "arret"
+        self.relance_a = None
+        if etait:
+            print(f"radio arrêtée ({cause})", flush=True)
+        if ligne1:
+            self.annoncer(ligne1, ligne2, f"message : {ligne1} / {ligne2}")
+        else:
+            self.ecrire()
+
+    def echec(self, raison):
+        """Flux perdu ou illisible : nouvelle tentative, puis abandon."""
+        self.couper()
+        if self.etat == "lecture" and time.monotonic() - self.debut >= LECTURE_STABLE_S:
+            self.echecs = 0
+        self.echecs += 1
+        print(f"radio BP{self.bouton} : {raison} (échec {self.echecs}/{ESSAIS_MAX})", flush=True)
+        if self.echecs >= ESSAIS_MAX:
+            self.arreter(f"BP{self.bouton} : flux", "indisponible", "trop d'échecs")
+            return
+        self.etat, self.titre = "connexion", ""
+        self.relance_a = time.monotonic() + RELANCE_S
+        self.ecrire()
+
+    def traiter_ligne(self, ligne):
+        if ligne is None:
+            self.echec("mpg123 s'est arrêté")
+        elif ligne.startswith("@E"):
+            self.echec(ligne[2:].strip() or "erreur de mpg123")
+        elif ligne.startswith("@P 0"):
+            # fin du flux ; ignorée juste après le lancement (aucun flux chargé)
+            if self.etat == "lecture" or time.monotonic() - self.debut > 2.0:
+                self.echec("fin du flux")
+        elif ligne.startswith("@S") or ligne.startswith("@P 2"):
+            if self.etat != "lecture":
+                self.etat = "lecture"
+                self.debut = time.monotonic()
+                print(f"radio BP{self.bouton} : en lecture", flush=True)
+                self.ecrire()
+        elif ligne.startswith("@I") and "StreamTitle=" in ligne:
+            titre = titre_icy(ligne)
+            if titre is not None and titre != self.titre:
+                self.titre = titre
+                self.ecrire()
+
+    # --- appuis ---------------------------------------------------------------
+    def lire_appui(self):
+        b = lire_cles(BOUTON_FILE)
+        return (b.get("APPUIS", ""), b.get("UPDATED_TS", ""), b.get("BOUTON", ""))
+
+    def appui(self, n):
+        if n not in BOUTONS:
+            return
+        if spotify_joue():
+            self.annoncer("Spotify en cours", "radio refusee", f"BP{n} refusé : Spotify joue")
+        elif self.bouton == n:
+            self.arreter(cause=f"BP{n} appuyé de nouveau")
+        elif n not in self.stations:
+            self.annoncer(f"BP{n} : aucune", "station reglee", f"BP{n} : aucune station réglée")
+        elif not melangeur_present():
+            self.annoncer("Radio impossible", "melangeur absent", f"BP{n} refusé : pas de dmix dans {ASOUND_FILE}")
+        else:
+            self.demarrer(n)
+
+    # --- boucle ---------------------------------------------------------------
+    def passe(self):
+        maintenant = time.monotonic()
+
+        appui = self.lire_appui()
+        if appui != self.dernier_appui:
+            self.dernier_appui = appui
+            self.appui(appui[2])
+
+        # Passage en veille (M/A ou veille automatique) : la radio s'arrête.
+        # Seulement au changement : un appui en veille est inscrit juste avant
+        # le réveil par facade.py.
+        etat_facade = lire_cles(FACADE_FILE).get("ETAT", "")
+        if etat_facade != self.etat_facade:
+            self.etat_facade = etat_facade
+            if etat_facade == "veille" and self.bouton:
+                self.arreter(cause="veille")
+
+        # Spotify démarre ou reprend : il est prioritaire (D-17)
+        if self.bouton and spotify_joue():
+            self.arreter(cause="Spotify joue")
+
+        if self.lecteur:
+            try:
+                while True:
+                    self.traiter_ligne(self.lecteur.lignes.get_nowait())
+                    if not self.lecteur:
+                        break
+            except queue.Empty:
+                pass
+        if self.bouton and self.etat == "connexion" and self.lecteur \
+                and maintenant - self.debut > CONNEXION_MAX_S:
+            self.echec("pas de son au bout de 15 s")
+        if self.bouton and self.relance_a is not None and maintenant >= self.relance_a:
+            self.lancer()
+
+        # Stations et volume changés par la page de réglage (D-15)
+        if maintenant - self.dernier_reglages >= REGLAGES_PERIODE_S:
+            self.dernier_reglages = maintenant
+            date = date_fichier(REGLAGES_FILE)
+            if date != self.date_reglages:
+                self.date_reglages = date
+                volume = self.volume
+                self.stations, self.volume = lire_reglages()
+                print(f"réglages relus : volume {self.volume}, stations {sorted(self.stations)}", flush=True)
+                if self.lecteur and self.volume != volume:
+                    self.lecteur.envoyer(f"VOLUME {self.volume}")
+
+        if maintenant - self.dernier_ecrit >= VIVANT_S:
+            self.ecrire()
+
+
+def main():
+    os.umask(0o022)                      # P3 : lisible par lcd-watcher et facade
+    radio = Radio()
+    print(f"démarré : stations {sorted(radio.stations)}, volume {radio.volume}, "
+          f"mélangeur {'présent' if melangeur_present() else 'ABSENT'}", flush=True)
+    try:
+        while True:
+            try:
+                radio.passe()
+            except OSError as e:         # /run momentanément indisponible
+                print(f"erreur : {e}", file=sys.stderr, flush=True)
+                time.sleep(1)
+            time.sleep(PAS_S)
+    finally:
+        radio.couper()
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except KeyboardInterrupt:
+        pass

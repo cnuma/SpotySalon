@@ -166,6 +166,34 @@ réglage ».
 | W11 | Enregistrer pendant une lecture Spotify | Musique jamais coupée (P2) | `feature/page-web` (fusionnée) || OK 18 déc. 2026 (retour du propriétaire) : musique jamais coupée |
 | W12 | Remettre 15 min, Enregistrer ; `ps -o pid,%cpu,rss,etime,args -C python3` (G6) | `reglages-web` : charge quasi nulle au repos, quelques Mo | `feature/page-web` (fusionnée) || OK 18 déc. 2026 (retour du propriétaire) ; chiffres de charge non rapportés (G6, à relever) |
 
+## R — Radios en direct (T20, D-17, D-20)
+
+`radio.py` v1.0, `lcd-watcher` v1.6, `facade.py` v1.4, `reglages.py`
+v1.1 depuis `feature/radios`. Journal : `journalctl -u radio -b --no-pager
+-n 30` ; état : `cat /run/spotysalon-radio/etat`.
+
+| Code | Action | Attendu | Bloque la fusion de | OK / KO, date |
+|---|---|---|---|---|
+| R1 | Sur le PC : `python tools/test_radio.py . <dossier temporaire>` | `RESULTAT OK` (28 contrôles : appuis, refus, arrêt, Spotify prioritaire, veille, volume, échecs, reconnexion) | `feature/radios` | OK 18 déc. 2026 (PC) ; contre-épreuve : sans l'arrêt quand Spotify reprend, le contrôle correspondant échoue |
+| R2 | Sur le PC : `python tools/test_watcher.py . <dossier temporaire>` | `RESULTAT OK` (12 contrôles : écran radio, titre qui défile, message 3 s, priorité de Spotify, veille, état périmé) | `feature/radios` | OK 18 déc. 2026 (PC) |
+| R3 | Sur le PC : `python tools/test_facade.py` et `python tools/test_reglages.py` (même usage) | `RESULTAT OK` (51 et 44 contrôles, dont radio comptée comme lecture et liens non MP3 refusés) | `feature/radios` | OK 18 déc. 2026 (PC) |
+| R4 | Sur le PC : `deploy.ps1 -Simulation`, puis `install.sh install` dans une racine factice (`ROOT=…`, `SYSTEMCTL=echo`), deux fois | 13 fichiers installés ; `radio.service` activé et `radio` redémarré ; `asound.conf` et `/etc/spotysalon` non touchés ; 2ᵉ passe : rien ne change | `feature/radios` | OK 18 déc. 2026 (PC) |
+| R5 | Essai du mélangeur, protection active : `tools/pi/essai-dmix.sh` (`05_BUILD_AND_TEST.md`), étapes A, B, C | A : Spotify normal à travers `dmix` ; B : radio et Spotify entendus ensemble ; C : radio seule, Spotify lancé du téléphone : démarre aussitôt, librespot jamais relancé | `feature/radios` | A et B OK 18 déc. 2026 (retour du propriétaire, librespot 5,7 %, `mpg123` 5,7 % et 6,5 Mo) ; **C non fait** (maison occupée) : couvert par R10 ; repère `t20-essai-dmix` |
+| R6 | Installation (`05_BUILD_AND_TEST.md`, « Radios en direct ») : `mpg123`, `asound.conf`, `deploy.ps1`, protection refermée ; `journalctl -u radio -b -n 5` | `radio` actif : `démarré : stations […], volume 50, mélangeur présent` ; Spotify normal après le redémarrage de Raspotify ; `hw_params` : `rate 44100`, `buffer_size 8192` | `feature/radios` |  |
+| R7 | Sur la page : BP2 et BP3 en `…-midfi.mp3` (France Culture, France Inter), Enregistrer ; essayer aussi un lien `…-hifi.aac` | MP3 enregistrés ; `.aac` refusé (message « ne lit que le MP3 ») ; journal de `radio` : `réglages relus` | `feature/radios` |  |
+| R8 | Boîtier en veille : appui sur BP2 | Réveil, ampli sur VID3 ; écran : nom de la station, « Connexion... » puis « En direct » ; France Culture entendue en quelques secondes | `feature/radios` |  |
+| R9 | Radio BP2 en cours : appui sur BP3, puis de nouveau sur BP3 | BP3 : France Inter remplace France Culture ; 2ᵉ appui : silence, écran de repos `SpotiPi - Salon` | `feature/radios` |  |
+| R10 | Radio en cours : lancer une lecture Spotify depuis le téléphone | **Spotify démarre aussitôt, sans erreur sur le téléphone** ; radio arrêtée ; écran Spotify ; `journalctl -u raspotify` sans `Device or resource busy`, librespot non relancé (P2) | `feature/radios` |  |
+| R11 | Spotify en lecture : appui sur BP2 | Musique jamais interrompue ; écran 3 s « Spotify en cours / radio refusee », puis écran Spotify | `feature/radios` |  |
+| R12 | Spotify en pause : appui sur BP2, puis reprise de Spotify au téléphone | Radio jouée ; à la reprise, radio arrêtée et Spotify entendu seul | `feature/radios` |  |
+| R13 | Appui sur BP4 (sans station) | Écran 3 s « BP4 : aucune / station reglee », rien ne joue | `feature/radios` |  |
+| R14 | Radio en cours : changer le volume de la radio sur la page, Enregistrer | Volume changé quelques secondes après, sans coupure | `feature/radios` |  |
+| R15 | Délai de veille 5 min : radio pendant 10 min, puis M/A | Pas de veille pendant la radio ; M/A : veille, radio coupée, ampli éteint | `feature/radios` |  |
+| R16 | Station au lien faux (par exemple `…-midfi2.mp3`), appui | Environ 3 essais en 15 à 20 s, puis écran « BPn : flux / indisponible », rien ne joue | `feature/radios` |  |
+| R17 | Radio en cours : `sudo systemctl restart raspotify`, puis `sudo reboot` | Redémarrage de Raspotify : radio non coupée ; après le redémarrage du Pi : veille, rien ne joue | `feature/radios` |  |
+| R18 | Radio en cours 5 min : `ps -o pid,%cpu,rss,etime,args -C mpg123,python3` ; `vcgencmd get_throttled` (G6) | `mpg123` vers 6 % d'un cœur ; `radio.py` quasi nul ; `0x0` | `feature/radios` |  |
+| R19 | Station dont le flux donne le titre (ICY, par exemple une station de fluxradios.com) | Ligne 2 : titre en cours, qui défile s'il dépasse 16 caractères | — (Radio France ne donne pas de titre) |  |
+
 ## Résultats
 
 | Date | Version / branche | Partie | Résultat | Suite |

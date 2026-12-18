@@ -2,12 +2,16 @@
 # -----------------------------------------------------------------------------
 # Project   : SpotySalon - page de réglage et enregistrement sur la carte SD
 # File      : /usr/local/bin/reglages.py
-# Version   : v1.0  (2026-12-18)
+# Version   : v1.1  (2026-12-18)
 # Signature : #cNumaProd
 # Changelog : v1.0 page web http://raspotify.local (délai de veille, stations
 #                  des boutons BP2 à BP4, volume de la radio) et copie des
 #                  réglages sur la couche réelle de la carte (T18, D-15,
 #                  D-16, D-19)
+#           v1.1 la page refuse les liens que mpg123 ne lit pas (AAC, Ogg,
+#                listes .m3u / .pls…), repérés par leur extension (T20,
+#                D-20) ; un fichier déjà enregistré avec un tel lien reste
+#                lisible (affiché pour être corrigé)
 # Usage     : reglages.py web      # reglages-web.service, utilisateur cnuma
 #             reglages.py sauver   # reglages-sauver.service, root, lancé par
 #                                  # reglages-sauver.path
@@ -34,6 +38,9 @@ VEILLE_DEFAUT, VEILLE_MIN, VEILLE_MAX = 15, 5, 120   # D-14, D-19 (minutes)
 VOLUME_DEFAUT = 50
 NOM_MAX, URL_MAX, TAILLE_MAX = 32, 500, 8192
 ESSAIS_REFERMER = 5
+# D-20 : mpg123 ne lit que le MP3, et pas les listes de lecture
+NON_LUS = (".aac", ".aacp", ".m4a", ".mp4", ".ogg", ".oga", ".opus", ".flac",
+           ".m3u", ".m3u8", ".pls", ".asx", ".xspf")
 
 
 def defaut():
@@ -96,6 +103,17 @@ def valider(d):
     if err:
         return None, err
     return {"version": 1, "veille": veille, "volume_radio": volume, "boutons": boutons}, []
+
+
+def formats_refuses(r):
+    """Erreurs pour les liens que le lecteur ne lira pas (page seulement)."""
+    err = []
+    for n in BOUTONS:
+        chemin = urllib.parse.urlsplit(r["boutons"][n]["url"]).path.lower()
+        if chemin.endswith(NON_LUS):
+            err.append(f"BP{n} : la radio ne lit que le MP3 (lien direct du flux, "
+                       f"par exemple …-midfi.mp3), pas « {chemin.rsplit('.', 1)[-1]} »")
+    return err
 
 
 def lire_reglages():
@@ -302,11 +320,14 @@ def page(r, erreurs=(), etat=""):
 <fieldset><legend>Radio</legend>
 <label for="volume">Volume de la radio (0 à 100)</label>
 <input type="number" id="volume" name="volume" min="0" max="100" value="{e(r['volume_radio'])}">
-<p class="aide">Utilisé par les radios en direct (T20), à venir.</p>
+<p class="aide">Volume des radios en direct, appliqué aussi à la radio en cours.</p>
 </fieldset>
 <button type="submit">Enregistrer</button>
 </form>
-<p class="aide">Liens de flux : par exemple sur fluxradios.com. Les réglages sont écrits
+<p class="aide">Liens de flux : MP3 seulement, lien direct (par exemple sur
+fluxradios.com, ou http://icecast.radiofrance.fr/franceinter-midfi.mp3).
+Un appui sur le bouton lance la station, un second l'arrête ; refusé
+pendant une lecture Spotify. Les réglages sont écrits
 sur la carte SD à chaque enregistrement.</p>
 </body></html>"""
 
@@ -379,6 +400,8 @@ class Page(BaseHTTPRequestHandler):
         corps = self.rfile.read(taille).decode("utf-8", errors="replace")
         saisie = depuis_formulaire(corps)
         r, err = valider(saisie)
+        if not err:
+            err = formats_refuses(r)
         if err:
             affiche = lire_reglages()
             affiche["veille"] = saisie["veille"] if saisie["veille"] == "jamais" else (entier(saisie["veille"]) or VEILLE_DEFAUT)

@@ -2,10 +2,12 @@
 # -----------------------------------------------------------------------------
 # Projet    : SpotySalon
 # Fichier   : tools/test_reglages.py (lancé sur le PC, jamais installé)
-# Version   : v1.0  (2026-12-18)
+# Version   : v1.1  (2026-12-18)
 # Signature : #cNumaProd
 # Journal   : v1.0 contrôles, page web (vrai serveur sur 127.0.0.1) et
 #             sauvegarde sur une fausse couche réelle (T18, D-15, D-16, D-19)
+#             v1.1 liens non MP3 refusés par la page, lus s'ils sont déjà
+#             enregistrés (T20, D-20)
 # Usage     : python tools/test_reglages.py . <dossier temporaire vide>
 # -----------------------------------------------------------------------------
 import sys, os, json, threading, importlib.util, urllib.request, urllib.parse, urllib.error
@@ -46,6 +48,12 @@ for nom, d in [("délai 4 min", dict(bon, veille=4)), ("délai 121 min", dict(bo
                ("pas un objet", [1, 2])]:
     verif(f"refusé : {nom}", g.valider(d)[1])
 verif("sans fichier : valeurs par défaut (15 min, volume 50)", g.lire_reglages() == g.defaut())
+aac = dict(bon, boutons={"2": {"nom": "France Inter", "url": "http://icecast.radiofrance.fr/franceinter-hifi.aac"}})
+r_aac, err = g.valider(aac)
+verif("lien .aac : accepté par la validation commune (fichier existant lisible)", not err)
+verif("lien .aac : refusé par la page (D-20)", g.formats_refuses(r_aac))
+verif("lien .m3u8 : refusé par la page", g.formats_refuses(g.valider(dict(bon, boutons={"2": {"nom": "X", "url": "https://a/b/live.M3U8?x=1"}}))[0]))
+verif("liens .mp3 et sans extension : acceptés par la page", not g.formats_refuses(r))
 
 # --- Page web : vrai serveur sur 127.0.0.1 ---
 serveur = g.creer_serveur("127.0.0.1", 0)
@@ -72,6 +80,8 @@ code, _ = requete(formulaire(veille="3"))
 verif("POST délai 3 min : refusé (400), aucune demande déposée", code == 400 and not os.path.exists(os.environ["REGLAGES_DEMANDE"]))
 code, corps = requete(formulaire(nom2="<script>", url2="javascript:alert(1)"))
 verif("POST lien javascript: refusé, texte saisi échappé", code == 400 and "<script>" not in corps and "&lt;script&gt;" in corps)
+code, corps = requete(formulaire(url2="http://icecast.radiofrance.fr/franceinter-hifi.aac"))
+verif("POST lien .aac : refusé (400), message MP3, rien déposé", code == 400 and "MP3" in corps and not os.path.exists(os.environ["REGLAGES_DEMANDE"]))
 code, _ = requete(formulaire(), {"Origin": "http://autre-site.test"})
 verif("POST depuis une autre origine : refusé (403)", code == 403 and not os.path.exists(os.environ["REGLAGES_DEMANDE"]))
 code, _ = requete(b"x" * (g.TAILLE_MAX + 1))

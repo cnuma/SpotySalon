@@ -25,7 +25,7 @@ les fichiers installés ; les décisions sont dans `02_DECISIONS.md`.
 | Arduino Nano (sur la carte d'interface) | clone à puce CH340 (port série par USB), **ATmega168** (chargeur d'origine, 19200 bauds) : le Nano d'origine, remis en place par le propriétaire le 18 déc. 2026 et reprogrammé avec `nano/spotysalon-nano` (v1.2 à v1.9 ; v1.10, ampli par infrarouge, téléversée le 18 déc. 2026, T23, fusionnée dans `main` en 1.11.0) ; son programme d'origine n'y est plus, l'image est dans `nano/origine/`. Clones ATmega328P à ancien chargeur (57600 bauds, signature `1E 95 0F`) essayés le même jour, hors de la carte : le premier n'alimentait plus le Pi après le téléversement du programme v1.0 (D2 à 1 d'après le programme, Pi éteint ; Pi rallumé avec le Nano d'origine, donc chemin Q7 → IRF4905 → nappe bon), suspect (sortie D2), à ne pas réutiliser sans test ; le second ne démarre pas seul à la mise sous tension (F2). Le Nano pilote l'éclairage des boutons de la face avant (pour en décharger le Pi) et met le Pi sous tension par l'IRF4905 ; coupe l'alimentation du Pi brutalement, sans arrêt propre (R8). Source du programme d'origine non retrouvé (absent de `cnuma/volumioCase`), image sauvegardée dans `nano/origine/` : au démarrage, seul le Nano est alimenté, la LED du bouton marche/arrêt « respire », un appui met le Pi sous tension. Liaisons avec le Pi : voir « Carte d'interface » ci-dessous (le relevé du 17 déc. 2026, « transistors d'adaptation de tension », et le rétroéclairage du LCD fourni par le Nano ne sont pas confirmés par le schéma) | propriétaire, 17 et 18 déc. 2026 |
 | Hub USB | Waveshare USB-HUB-4U, alimenté directement par le Mean Well | photo et propriétaire, 17 déc. 2026 |
 | DAC | USB, Topping (logo sur la photo du 17 déc. 2026), carte ALSA n° 1 « D10s » : Topping D10s probable ; branché sur le hub à confirmer ; mixeur matériel `'D10s '` | `aplay -l`, `amixer -c 1 scontrols` |
-| Sortie par défaut | `hw:1,0` (`/etc/asound.conf`) | fichier |
+| Sortie par défaut | `hw:1,0` (`/etc/asound.conf`) ; T20 (D-20) : mélangeur `dmix` à 44,1 kHz devant `hw:1,0`, partagé par librespot et la radio (à installer) | fichier |
 | Écran | LCD 16×2 HD44780, interface I2C PCF8574, adresse `0x27`, bus 1 | `i2cdetect -y 1` |
 | Ampli | Harman Kardon ancien (modèle à préciser), entrée VID3 pour le DAC ; télécommande infrarouge NEC, constructeur `80 70` : mise en marche `C03F`, VID3 `CE31`, arrêt `C03F` puis `9F60` | propriétaire, 18 déc. 2026 |
 | LED infrarouge (T23, D-13) | petite carte en place sur D4 (I4 OK le 18 déc. 2026) : montage de l'émetteur de HAPanel (`cnuma/HAPanel`, `docs/INFRAROUGE.md`, validé au banc le 10 déc. 2026 : diode IR 940 nm, NPN 2N4401 (retenu, en stock ; pattes E, B, C de gauche à droite, face plate vers soi), R2 1 kΩ de D4 à la base, R3 10 kΩ de la base à la masse), mais alimenté par le **+5V** de la carte d'interface (le 3,3 V du Nano vient du CH340, trop faible) ; R1 = **68 Ω** (environ 53 mA de crête, le courant validé sur HAPanel ; calcul, non mesuré) ; si la portée manque, deux 100 Ω en parallèle (50 Ω, environ 73 mA) ; LED tournée vers la fenêtre infrarouge de l'ampli ; schéma et câblage : `docs/images/ir_ampli_cablage.svg` ; carte montée par le propriétaire le 18 déc. 2026, connecteur à 3 broches vu côté composants : GND – D4 – +5V ; l'ampli répond (tests I2 à I9, sauf I3). Essai sur table : AE2 à AE5 de HAPanel en 5 V, attendu environ 3,6 V aux bornes de R1 (68 Ω) | propriétaire, 18 déc. 2026 |
@@ -144,6 +144,7 @@ sont perdus.
 | Tampon des morceaux | `TMPDIR=/tmp` : librespot télécharge chaque morceau dans `/tmp` ; `/tmp` en RAM (tmpfs de 454 Mo, `tmp.mount`) depuis T11, 17 déc. 2026 ; `raspotify.service` a un `/tmp` privé (`/tmp/systemd-private-…-raspotify.service-…`), dans ce tmpfs ; avant T11, `/tmp` était sur la carte SD |
 | Autre librespot | `/usr/local/bin/librespot` 0.7.1, compilé à la main (nov. 2025), **non utilisé** par le service |
 | MPRIS / D-Bus | absent des deux librespot : pas de commande locale de la lecture |
+| Lecteur des radios (T20, D-20) | `mpg123` 1.31.2 (paquet Debian, candidat relevé le 18 déc. 2026), MP3 seulement, piloté en mode commande (`-R`) par `radio.py` ; à installer protection ouverte. Mesure du 18 déc. 2026 (essai en RAM, `dmix`) : 5,7 % d'un cœur et 6,5 Mo en lecture, librespot 5,7 % en même temps |
 | Environnement Python de l'écran | `/opt/lcd-venv` (RPLCD 1.4.0, unidecode) |
 | Carte SD en lecture seule (T15, D-09) | `overlayroot` 0.18 (et `cryptsetup`, dépendance) installé le 17 déc. 2026 ; `/` en overlay sur tmpfs et partition de démarrage en lecture seule ; échange supprimé ; minuteries `apt-daily`, `apt-daily-upgrade`, `man-db` désactivées ; 49 paquets du système en attente de mise à jour au 17 déc. 2026 (à faire protection désactivée) ; relevé du 18 déc. 2026 (`findmnt`) : `/` monté par `overlayroot`, couche réelle `/media/root-ro` (`/dev/mmcblk0p2`, ext4, `ro,relatime`), surcouche `/media/root-rw/overlay` en RAM (D-16) |
 
@@ -188,6 +189,18 @@ affiche le splash au premier réveil ; `lcd-splash` v1.2 ne fait plus que
 infrarouge et le met sur VID3 ; au retour en veille, il l'éteint
 (`nano/README.md`).
 
+Radios (T20, D-17, D-20, branche `feature/radios`, non déployée) : un
+appui sur BP2 à BP4, inscrit par `facade.py` dans
+`/run/spotysalon/bouton`, est lu par `radio.py` (`radio.service`), qui
+lance `mpg123` sur le lien de la station (`/etc/spotysalon/reglages.json`)
+et écrit `ETAT` (`arret`, `connexion`, `lecture`), la station, le titre
+ICY et les messages dans `/run/spotysalon-radio/etat`. Refusé pendant une
+lecture Spotify ; un second appui sur la même station l'arrête ; arrêtée
+quand Spotify démarre ou reprend, et au passage en veille.
+`lcd-watcher` v1.6 affiche la station (ligne 1) et le titre ou « En
+direct » (ligne 2), sauf si Spotify joue ; les messages 3 s. `facade.py`
+v1.4 compte une radio en cours comme une lecture (veille automatique).
+
 Au démarrage (jusqu'à v1.9.0), `lcd-splash.service` affiche 3 s `#cNumaProd` et, ligne 2, la
 version et le commit déployé lus dans `/etc/cnuma-release` (par exemple `v1.7.0 63939da` ;
 `*` après le commit si des fichiers non commités ont été déployés). Ce fichier
@@ -213,6 +226,9 @@ sans l'utiliser.
 | `/etc/systemd/system/reglages-web.service` | page `http://raspotify.local`, port 80 | T18 |
 | `/etc/systemd/system/reglages-sauver.path`, `reglages-sauver.service` | copie sur la carte à chaque demande déposée dans `/run/reglages-web/demande.json` | T18 |
 | `/etc/spotysalon/reglages.json` | réglages (délai de veille, stations de BP2 à BP4, volume de la radio), écrits par `reglages-sauver`, lus par `facade.py` v1.3 ; **jamais déployé ni versionné** (valeurs du propriétaire) | T18 |
+| `/usr/local/bin/radio.py` | radios en direct : `mpg123` piloté d'après les appuis | v1.0 (T20, D-20), branche `feature/radios`, non déployée |
+| `/etc/systemd/system/radio.service` | service des radios, `cnuma`, groupe `audio` | T20, non déployé |
+| `/etc/asound.conf` | sortie par défaut | T20 : `dmix` (`rootfs/etc/asound.conf`), installé à la main (`05_BUILD_AND_TEST.md`) ; sur le Pi au 18 déc. 2026 : plug direct vers `hw:1,0` (essai `dmix` en RAM seulement) |
 | `/etc/systemd/system/lcd-daemon.service` | ancienne génération | désactivé (D-03), fichier conservé (T09) |
 | `/etc/raspotify/conf` | configuration de librespot | `LIBRESPOT_ONEVENT=/usr/local/bin/spotify-event.sh` ajouté en fin de fichier |
 | `/etc/systemd/system/tmp.mount` | `/tmp` en RAM (T11), copie de `/usr/share/systemd/tmp.mount` | installé et actif depuis le 17 déc. 2026, procédure T11 de `05_BUILD_AND_TEST.md` (hors `deploy.ps1`) |
