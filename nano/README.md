@@ -12,10 +12,10 @@ veille / marche (G2) ; il l'envoie au Nano par la ligne de BP1.
 
 | État du Nano | Entrée | LED |
 |---|---|---|
-| chenillard | mise sous tension | une LED à la fois, M/A → BP5 puis BP5 → M/A (90 ms par pas) |
+| chenillard | mise sous tension | tête qui va de M/A à BP5 puis revient (160 ms par pas), chaque LED s'éteignant en fondu en 480 ms derrière elle |
 | attente du Pi | fin du chenillard ; aucune trame valide depuis 7 s | M/A : double clignotement court toutes les 1,5 s |
 | veille | trame `ETAT 0` | M/A respire (4 s), autres éteintes |
-| marche | trame `ETAT 1` | toutes au niveau de marche (défaut 64/255 perçu, environ 25 %), le bouton en surbrillance à 255 |
+| marche | trame `ETAT 1` | toutes au niveau de marche (défaut 50/255 perçu, soit un rapport cyclique de 10/255 comme le programme d'origine), le bouton en surbrillance à 255 |
 
 Index des LED (gauche → droite) : 0 M/A (D10), 1 BP1 (D3), 2 BP2 (D5),
 3 BP3 (D6), 4 BP4 (D9), 5 BP5 (D11). Le niveau demandé est un niveau perçu,

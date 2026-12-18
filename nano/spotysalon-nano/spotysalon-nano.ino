@@ -1,12 +1,15 @@
 // -----------------------------------------------------------------------------
 // Projet    : SpotySalon - programme de l'Arduino Nano (carte d'interface)
 // Fichier   : nano/spotysalon-nano/spotysalon-nano.ino
-// Version   : v1.0  (2026-12-18)
+// Version   : v1.1  (2026-12-18)
 // Signature : #cNumaProd
 // Journal   : v1.0 réécriture complète (T16, D-10) : Pi alimenté dès la mise
 //             sous tension, chenillard, attente du Pi, veille (LED M/A qui
 //             respire), marche (LED à niveau réduit, surbrillance d'un
 //             bouton), réception des ordres du Pi sur la ligne de BP1.
+//             v1.1 chenillard plus lent avec traînée en fondu (propriétaire) ;
+//             niveau de marche par défaut 50 (rapport cyclique 10/255, celui
+//             du programme d'origine).
 // Carte     : Arduino Nano, ATmega328P, clone CH340 ; IDE : « Arduino Nano »,
 //             processeur « ATmega328P (Old Bootloader) ».
 // Protocole : nano/README.md (impulsions sur JP1-6 / A7, trames de 3 octets,
@@ -38,11 +41,12 @@ const uint8_t CMD_NIVEAU = 0x02;          // niveau perçu des LED en marche
 const uint8_t CMD_SURBRILLANCE = 0x03;    // index 0..5, 255 = aucune
 
 // --- Comportement -------------------------------------------------------------
-const unsigned long PAS_CHENILLARD_MS = 90;
+const unsigned long PAS_CHENILLARD_MS = 160;   // avance de la tête
+const unsigned long TRAINEE_MS = 480;          // extinction en fondu derrière la tête
 const unsigned long DELAI_SILENCE_MS = 7000;   // sans trame : retour en attente
 const unsigned long PERIODE_RESPIRATION_MS = 4000;
 const uint8_t RESPIRATION_MIN = 8, RESPIRATION_MAX = 150;  // niveaux perçus
-const uint8_t NIVEAU_DEFAUT = 64;              // ~25 % perçu (pièce sombre)
+const uint8_t NIVEAU_DEFAUT = 50;              // rapport cyclique 10/255 (origine)
 
 enum Etat : uint8_t { CHENILLARD, ATTENTE_PI, VEILLE, MARCHE };
 Etat etat = CHENILLARD;
@@ -200,15 +204,28 @@ void afficher() {
   unsigned long t = millis() - debutEtatMs;
   switch (etat) {
     case CHENILLARD: {
-      // gauche -> droite puis droite -> gauche, une LED à la fois
-      uint8_t pas = t / PAS_CHENILLARD_MS;
-      if (pas >= 2 * NB_LED) {
+      // gauche -> droite puis droite -> gauche ; chaque LED s'éteint en
+      // fondu pendant TRAINEE_MS après le passage de la tête
+      const uint8_t nbPas = 2 * NB_LED;
+      if (t >= nbPas * PAS_CHENILLARD_MS + TRAINEE_MS) {
         toutesLeds(0);
         changerEtat(ATTENTE_PI);
         break;
       }
-      uint8_t allumee = pas < NB_LED ? pas : (2 * NB_LED - 1 - pas);
-      for (uint8_t i = 0; i < NB_LED; i++) ecrireLed(i, i == allumee ? 255 : 0);
+      uint8_t pasCourant = t / PAS_CHENILLARD_MS;
+      if (pasCourant >= nbPas) pasCourant = nbPas - 1;
+      for (uint8_t i = 0; i < NB_LED; i++) {
+        // dernier pas où la tête était sur la LED i (aller : i, retour : 2n-1-i)
+        int8_t dernier = -1;
+        if (pasCourant >= nbPas - 1 - i) dernier = nbPas - 1 - i;
+        else if (pasCourant >= i) dernier = i;
+        uint8_t niveau = 0;
+        if (dernier >= 0) {
+          unsigned long depuis = t - (unsigned long)dernier * PAS_CHENILLARD_MS;
+          if (depuis < TRAINEE_MS) niveau = 255 - (uint8_t)(255UL * depuis / TRAINEE_MS);
+        }
+        ecrireLed(i, niveau);
+      }
       break;
     }
     case ATTENTE_PI: {
@@ -241,7 +258,7 @@ void setup() {
     digitalWrite(LEDS[i], LOW);
   }
   Serial.begin(115200);
-  Serial.println(F("SpotySalon nano v1.0 #cNumaProd"));
+  Serial.println(F("SpotySalon nano v1.1 #cNumaProd"));
   debutEtatMs = millis();
   Serial.println(F("ETAT chenillard"));
 }
