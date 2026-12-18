@@ -73,6 +73,17 @@ n'en recopie aucun. Un piège qui ne vaut plus est barré, avec sa date.
 - **« Last login » figé sous la surcouche** (17 déc. 2026) : les connexions
   faites protection active sont notées en RAM et perdues au redémarrage ;
   « Last login » montre la dernière connexion faite protection ouverte.
+- **Couche réelle impossible à refermer après une suppression** (18 déc.
+  2026, essai de D-16) : `mount -o remount,rw /media/root-ro`, création
+  d'un fichier, `remount,ro` : OK, le fichier est visible tout de suite
+  par `/` et survit au redémarrage. Mais après avoir **supprimé** dans
+  `/media/root-ro` un fichier déjà lu par `/` (la surcouche garde une
+  référence à l'ancien fichier), `remount,ro` refuse (« mount point is
+  busy ») et la couche reste en écriture. Même risque pour une écriture
+  atomique par renommage, qui supprime l'ancien fichier. Hypothèse à
+  vérifier : vider le cache des répertoires (`echo 2 >
+  /proc/sys/vm/drop_caches`) libère la référence ; sinon, redémarrer
+  referme la couche.
 
 ## Fichiers et outils
 
