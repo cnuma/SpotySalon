@@ -160,7 +160,15 @@ ligne 1 `SpotiPi - Salon`, ligne 2 vide, rétroéclairage allumé. Le hook v1.5
 (`LIBRESPOT_PID`) ; le watcher vérifie qu'il existe toujours
 (`/proc/<pid>/comm`).
 
-Au démarrage, `lcd-splash.service` affiche 3 s `#cNumaProd` et, ligne 2, la
+Veille / marche (D-10 à D-12, branche `feature/nano-veille`, pas encore
+déployé) : `facade.py` (`facade.service`, Python du système, `python3-libgpiod`
+1.6.3) lit M/A sur GPIO17, passe en marche quand une lecture démarre, écrit
+`ETAT=veille|marche` dans `/run/spotysalon/etat` et envoie l'état au Nano sur
+GPIO11 (`nano/README.md`) ; `lcd-watcher` v1.5 éteint l'écran en veille et
+affiche le splash au premier réveil ; `lcd-splash` v1.2 ne fait plus que
+éteindre l'écran tôt au démarrage.
+
+Au démarrage (jusqu'à v1.9.0), `lcd-splash.service` affiche 3 s `#cNumaProd` et, ligne 2, la
 version et le commit déployé lus dans `/etc/cnuma-release` (par exemple `v1.7.0 63939da` ;
 `*` après le commit si des fichiers non commités ont été déployés). Ce fichier
 est écrit par `tools/deploy.ps1` (G5) ; `rootfs/etc/cnuma-release` est la

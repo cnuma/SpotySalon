@@ -3,7 +3,7 @@
 # Données écrites par /usr/local/bin/spotify-event.sh (hook librespot) dans /run/librespot.
 [Unit]
 Description=LCD 16x2 Spotify watcher (#cNumaProd)
-After=lcd-splash.service
+After=lcd-splash.service facade.service
 
 [Service]
 ExecStart=/opt/lcd-venv/bin/python /usr/local/bin/lcd-watcher.py

@@ -62,12 +62,16 @@ Sur le Pi, `deploy-install.sh` installe seulement les fichiers qui ont changé,
 sauvegarde chaque fichier remplacé dans
 `/var/backups/spotysalon/<date-heure>/`, recharge systemd si une unité a
 changé (`systemd-analyze verify` sur chaque unité), redémarre `lcd-watcher`
-si le watcher ou son unité a changé, contrôle le sha256 de chaque fichier
+si le watcher ou son unité a changé (et `facade` si le sien a changé, v1.2), contrôle le sha256 de chaque fichier
 installé, puis écrit `/etc/cnuma-release` seulement si tout est conforme. Il
 ne touche jamais à `raspotify.service` (P2) et ne lance pas le splash (G2).
 
 Fichiers déployés : `spotify-event.sh`, `lcd-watcher.py`, `lcd-splash.py`,
-`lcd-watcher.service`, `lcd-splash.service`. Restent hors déploiement, avec
+`facade.py`, `lcd-watcher.service`, `lcd-splash.service`, `facade.service`
+(`deploy.ps1` v1.1). `deploy-install.sh` v1.2 réactive chaque unité modifiée
+(`systemctl reenable`, selon sa section `[Install]` : `lcd-splash` passe de
+`multi-user.target` à `sysinit.target`) et redémarre `facade` si `facade.py`
+ou son unité a changé, avant `lcd-watcher`. Restent hors déploiement, avec
 une procédure à la main écrite ici : `/etc/raspotify/conf` et
 `/etc/asound.conf` (y toucher coupe le son), `tmp.mount` (exige un
 redémarrage du Pi, T11), et l'ancienne génération

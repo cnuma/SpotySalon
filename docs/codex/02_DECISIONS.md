@@ -3,7 +3,7 @@
 Format : contexte, décision, options étudiées, justification, conséquences,
 date, statut (proposé, accepté, remplacé, abandonné). Une décision acceptée
 ne se modifie pas en silence : elle est remplacée par une nouvelle décision
-qui cite la précédente. Prochain numéro : D-12.
+qui cite la précédente. Prochain numéro : D-13.
 
 ## D-01 — Raspotify comme seul lecteur
 
@@ -201,3 +201,21 @@ qui cite la précédente. Prochain numéro : D-12.
 - Conséquences : `lcd-watcher` (seul propriétaire de l'écran, P4) lit l'état
   veille / marche écrit en RAM par le service du Pi qui lit M/A ; une
   lecture lancée du téléphone fait passer en marche (D-10).
+## D-12 — Démarrage discret : veille dès la mise sous tension
+
+- Date : 18 décembre 2026 — Statut : accepté
+- Contexte : avec D-10, le Pi démarre avec le Nano ; le splash et
+  l'écran allumé au démarrage rendaient le boîtier « visible ».
+- Décision (propriétaire) : après une mise sous tension, le boîtier est en
+  veille : écran noir, pas de splash ; seuls un appui sur M/A ou une lecture
+  lancée depuis le téléphone le réveillent. Le splash (version, commit) est
+  affiché 3 s au premier réveil après une mise sous tension, puis plus
+  jusqu'à la coupure suivante.
+- Limite acceptée (propriétaire) : le PCF8574 du LCD démarre sorties à 1,
+  rétroéclairage allumé, jusqu'à ce que le Pi l'éteigne : quelques
+  secondes après une coupure du secteur.
+- Mise en œuvre : `lcd-splash.service` v1.2 lancé tôt (`sysinit.target`,
+  sans attendre le réseau) éteint le rétroéclairage ; `facade.py` écrit
+  `ETAT=veille` dans `/run/spotysalon/etat` ; `lcd-watcher` v1.5 éteint
+  l'écran en veille et affiche le splash au premier réveil (repère
+  `/run/spotysalon/splash_vu`, en RAM).

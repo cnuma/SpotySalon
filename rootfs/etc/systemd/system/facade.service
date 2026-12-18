@@ -1,0 +1,20 @@
+# /etc/systemd/system/facade.service
+# Face avant : bouton M/A, état veille / marche (/run/spotysalon/etat),
+# trames vers l'Arduino Nano (D-10, D-12, nano/README.md).
+[Unit]
+Description=Face avant SpotySalon : veille / marche et Nano (#cNumaProd)
+After=lcd-splash.service
+Before=lcd-watcher.service
+
+[Service]
+ExecStart=/usr/bin/python3 /usr/local/bin/facade.py
+Restart=always
+RestartSec=3
+User=cnuma
+SupplementaryGroups=gpio
+RuntimeDirectory=spotysalon
+RuntimeDirectoryMode=0755
+RuntimeDirectoryPreserve=restart
+
+[Install]
+WantedBy=multi-user.target

@@ -3,19 +3,23 @@
 # Projet     : SpotySalon
 # Fichier    : tools/deploy-install.sh (copié par tools/deploy.ps1 dans un
 #              dossier temporaire du Pi, jamais installé)
-# Version    : v1.1  (2026-12-17)
+# Version    : v1.2  (2026-12-18)
 # Signature  : #cNumaProd
 # Journal    : v1.0 installation des fichiers du manifeste avec sauvegarde,
 #                   /etc/cnuma-release, contrôle sha256 (T04, G5, P1) ;
 #              v1.1 refuse d'installer si la protection lecture seule est
 #                   active : / en overlay, fichiers perdus au redémarrage
-#                   (T15, D-09)
+#                   (T15, D-09) ;
+#              v1.2 unité modifiée : réactivée selon sa section [Install]
+#                   (systemctl reenable) ; facade redémarré si facade.py ou
+#                   son unité a changé (T16, D-10)
 # Usage      : sudo bash install.sh install   # installe puis contrôle
 #              bash install.sh verify         # contrôle seulement
 # Manifeste  : manifest.txt, une ligne par fichier : <mode> <chemin> <sha256>
 #              (chemin relatif à /, fichier source dans files/<chemin>)
 # -----------------------------------------------------------------------------
-# Ne touche jamais à raspotify.service (P2) : seul lcd-watcher est redémarré.
+# Ne touche jamais à raspotify.service (P2) : seuls lcd-watcher et facade sont
+# redémarrés.
 # Le splash n'est pas lancé : l'écran appartient au watcher (G2, P4).
 
 set -u
@@ -50,7 +54,7 @@ else
   echo "protection lecture seule : inactive"
 fi
 
-ko=0; units_changed=0; restart_watcher=0; units=""
+ko=0; units_changed=0; restart_watcher=0; restart_facade=0; units=""; reenable=""
 while read -r mode rel sum; do
   [ -n "${rel:-}" ] || continue
   dst="$ROOT/$rel"; src="$DIR/files/$rel"
@@ -65,6 +69,8 @@ while read -r mode rel sum; do
       mkdir -p "$(dirname "$dst")"
       if install -m "$mode" "$src" "$dst"; then echo "installé  /$rel"; else echo "ÉCHEC     /$rel"; ko=1; fi
       case "$rel" in etc/systemd/system/*) units_changed=1 ;; esac
+      case "$rel" in etc/systemd/system/*.service) reenable="$reenable $(basename "$rel")" ;; esac
+      case "$rel" in usr/local/bin/facade.py|etc/systemd/system/facade.service) restart_facade=1 ;; esac
       case "$rel" in usr/local/bin/lcd-watcher.py|etc/systemd/system/lcd-watcher.service) restart_watcher=1 ;; esac
     fi
   fi
@@ -77,6 +83,12 @@ if [ "$ACTION" = install ]; then
   if [ "$units_changed" = 1 ]; then $SYSTEMCTL daemon-reload; fi
   if [ -z "$ROOT" ]; then
     for u in $units; do systemd-analyze verify "$u" || ko=1; done
+  fi
+  for u in $reenable; do
+    $SYSTEMCTL reenable "$u" && echo "activé    $u" || ko=1
+  done
+  if [ "$restart_facade" = 1 ]; then
+    $SYSTEMCTL restart facade && echo "facade redémarré"
   fi
   if [ "$restart_watcher" = 1 ]; then
     $SYSTEMCTL restart lcd-watcher && echo "lcd-watcher redémarré"

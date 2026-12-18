@@ -76,6 +76,23 @@ vu (et l'heure, pour retrouver les journaux).
 | S10 | Couper l'alimentation par le Nano en pleine lecture, puis rallumer | Le Pi redémarre normalement ; musique et écran comme S8 | `feature/sd-lecture-seule` | OK 17 déc. 2026 (retour du propriétaire) |
 | S11 | Cycle de mise à jour : ouvrir l'écriture, redémarrer, `deploy.ps1`, refermer, redémarrer | Déploiement OK protection inactive ; S6 de nouveau OK ensuite ; splash avec la nouvelle version | `feature/sd-lecture-seule` (fusionnée avant correction) | OK 17 déc. 2026 au 2ᵉ essai, depuis `main` `070f886` : `/etc/cnuma-release` en `v1.9.0 070f886`, S6 de nouveau OK (splash non rapporté) ; partition de démarrage restée en lecture seule (`disable_bootro` refusé sous la surcouche, procédure corrigée) ; 1er essai KO : splash `v1.7.0 63939da`, `/etc/cnuma-release` non réécrit |
 
+## F — Face avant : veille / marche, Nano (T16, D-10 à D-12)
+
+| Code | Action | Attendu | Bloque la fusion de | OK / KO, date |
+|---|---|---|---|---|
+| F1 | Sur le PC : `python tools/test_facade.py . <dossier temporaire>` | `RESULTAT OK` (14 contrôles : CRC, rebond, M/A, lecture, état renvoyé) | `feature/nano-veille` | OK 18 déc. 2026 (PC) |
+| F2 | Câble USB du Nano débranché : couper le secteur 10 s, remettre | Chenillard en fondu sans appui sur reset, puis le Pi démarre (LED rouge) | `feature/nano-veille` | |
+| F3 | Suite de F2, sans rien toucher | Rétroéclairage du LCD allumé quelques secondes au plus, puis écran noir ; pas de splash ; LED M/A : double clignotement puis respiration (veille) | `feature/nano-veille` | |
+| F4 | Appui sur M/A | Splash 3 s (`#cNumaProd`, version et commit), puis `SpotiPi - Salon` ; toutes les LED allumées à niveau réduit | `feature/nano-veille` | |
+| F5 | Appui sur M/A, musique en cours | Écran noir, LED M/A qui respire, autres éteintes ; la musique continue | `feature/nano-veille` | |
+| F6 | En veille, lancer un morceau depuis le téléphone | Réveil : affichage du morceau, sans splash (déjà vu depuis la mise sous tension), LED à niveau réduit | `feature/nano-veille` | |
+| F7 | En lecture, M/A (veille), puis pause et reprise depuis le téléphone | Reste noir pendant la lecture ; réveil à la reprise | `feature/nano-veille` | |
+| F8 | Appuis sur BP1 (ligne de la liaison), en veille puis en marche | Aucun effet sur les LED ni sur l'état | `feature/nano-veille` | |
+| F9 | `sudo systemctl stop facade` en pleine lecture, attendre 10 s, puis `sudo systemctl start facade` | Musique jamais coupée ; LED M/A en double clignotement après 7 s environ ; au redémarrage, veille (ou marche si la lecture continue) | `feature/nano-veille` | |
+| F10 | `sudo reboot` (le Nano reste alimenté) | Le Pi redémarre en veille, écran noir ; LED : double clignotement pendant le démarrage, puis respiration | `feature/nano-veille` | |
+| F11 | `systemctl is-enabled facade lcd-splash` ; `journalctl -u facade -b --no-pager -n 30` | `enabled` deux fois ; aucune ligne `erreur` | `feature/nano-veille` | |
+| F12 | Pendant la lecture : `top -b -n 3 -d 2 \| grep -E 'python3\|librespot'` (G6) | Charge de `facade.py` notée au checkpoint ; aucune coupure du son | `feature/nano-veille` | |
+
 ## Résultats
 
 | Date | Version / branche | Partie | Résultat | Suite |

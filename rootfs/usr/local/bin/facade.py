@@ -1,0 +1,211 @@
+#!/usr/bin/env python3
+# -----------------------------------------------------------------------------
+# Project   : SpotySalon - face avant : veille / marche, liaison Pi -> Nano
+# File      : /usr/local/bin/facade.py
+# Version   : v1.0  (2026-12-18)
+# Signature : #cNumaProd
+# Changelog : v1.0 état veille / marche tenu par le Pi (D-10, D-12) : bouton
+#                  M/A (GPIO17), passage en marche quand une lecture démarre,
+#                  état écrit dans /run/spotysalon/etat pour lcd-watcher,
+#                  trames envoyées au Nano sur GPIO11 (nano/README.md)
+# -----------------------------------------------------------------------------
+# Seul propriétaire de GPIO17 et GPIO11 (G2). Python du système : il faut
+# python3-libgpiod (API v1), absent de /opt/lcd-venv. Ne touche jamais à
+# raspotify.service (P2) ; une panne de ce service laisse la musique jouer.
+
+import os, sys, time
+
+try:
+    import gpiod
+except ImportError:                      # simulation sur le PC
+    gpiod = None
+
+# --- Réglages -----------------------------------------------------------------
+CHIP        = "gpiochip0"
+GPIO_MA     = 17          # JP1-1, bouton M/A (pont 10 k / 20 k : appui = 1)
+GPIO_LIEN   = 11          # JP1-6, ligne de BP1 vers l'entrée A7 du Nano
+RUN_DIR     = os.environ.get("FACADE_RUN_DIR", "/run/spotysalon")
+ETAT_FILE   = f"{RUN_DIR}/etat"
+META_FILE   = os.environ.get("FACADE_META", "/run/librespot/meta.env")
+
+PAS_S          = 0.02     # boucle principale (G1 : sommeil entre les passes)
+ANTIREBOND     = 3        # passes stables pour valider un appui / relâchement
+META_PERIODE_S = 0.5
+VIVANT_S       = 2.0      # ETAT renvoyé au moins toutes les 2 s
+NIVEAU_PERIODE_S = 30.0
+NIVEAU_MARCHE  = 50       # niveau perçu des LED en marche (origine : 10/255)
+
+# Protocole (nano/README.md) : durées des impulsions hautes, en secondes
+T_DEBUT, T_BIT0, T_BIT1, T_BAS = 0.012, 0.002, 0.006, 0.002
+CMD_ETAT, CMD_NIVEAU, CMD_SURBRILLANCE = 0x01, 0x02, 0x03
+
+
+def crc8(octets):
+    crc = 0
+    for b in octets:
+        crc ^= b
+        for _ in range(8):
+            crc = ((crc << 1) ^ 0x07) & 0xFF if crc & 0x80 else (crc << 1) & 0xFF
+    return crc
+
+
+def trame_bits(cmd, val):
+    """24 bits, poids fort d'abord : commande, valeur, CRC-8."""
+    mot = (cmd << 16) | (val << 8) | crc8((cmd, val))
+    return [(mot >> (23 - i)) & 1 for i in range(24)]
+
+
+def attendre_jusqu_a(t):
+    # attente active courte : time.sleep() dépasse de plusieurs centaines de µs
+    while time.perf_counter() < t:
+        pass
+
+
+class Lignes:
+    """GPIO17 en entrée ; GPIO11 en entrée au repos, en sortie pour une trame."""
+
+    def __init__(self):
+        self.chip = gpiod.Chip(CHIP)
+        self.ma = self.chip.get_line(GPIO_MA)
+        self.ma.request(consumer="facade", type=gpiod.LINE_REQ_DIR_IN)
+        self.lien = self.chip.get_line(GPIO_LIEN)
+        self.lien.request(consumer="facade", type=gpiod.LINE_REQ_DIR_IN)
+
+    def ma_appuye(self):
+        return self.ma.get_value() == 1
+
+    def envoyer(self, cmd, val):
+        bits = trame_bits(cmd, val)
+        self.lien.release()
+        self.lien.request(consumer="facade", type=gpiod.LINE_REQ_DIR_OUT, default_vals=[0])
+        try:
+            t = time.perf_counter() + T_BAS
+            attendre_jusqu_a(t)
+            for duree in [T_DEBUT] + [T_BIT1 if b else T_BIT0 for b in bits]:
+                self.lien.set_value(1)
+                t += duree
+                attendre_jusqu_a(t)
+                self.lien.set_value(0)
+                t += T_BAS
+                attendre_jusqu_a(t)
+        finally:
+            self.lien.set_value(0)
+            self.lien.release()
+            self.lien.request(consumer="facade", type=gpiod.LINE_REQ_DIR_IN)
+
+
+def lire_meta():
+    d = {}
+    try:
+        with open(META_FILE, encoding="utf-8", errors="ignore") as f:
+            for ligne in f:
+                if "=" in ligne:
+                    k, v = ligne.split("=", 1)
+                    d[k.strip()] = v.strip()
+    except OSError:
+        pass
+    return d
+
+
+def librespot_vivant(pid):
+    if not pid.isdigit():
+        return True
+    try:
+        with open(f"/proc/{pid}/comm", encoding="utf-8") as f:
+            return f.read().strip() == "librespot"
+    except OSError:
+        return False
+
+
+def lecture_en_cours(meta):
+    return meta.get("STATE") == "playing" and librespot_vivant(meta.get("LIBRESPOT_PID", ""))
+
+
+def ecrire_etat(etat, reveils):
+    """Écriture atomique, lisible par lcd-watcher (P3)."""
+    os.makedirs(RUN_DIR, exist_ok=True)
+    tmp = f"{ETAT_FILE}.tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        f.write(f"ETAT={etat}\nREVEILS={reveils}\nUPDATED_TS={int(time.time())}\n")
+    os.replace(tmp, ETAT_FILE)
+
+
+class Facade:
+    def __init__(self, lignes):
+        self.lignes = lignes
+        self.etat = "veille"               # D-12 : veille après la mise sous tension
+        self.reveils = 0
+        self.lecture = False
+        self.stable = 0
+        self.appui_en_cours = False
+        self.dernier_meta = 0.0
+        self.dernier_vivant = 0.0
+        self.dernier_niveau = 0.0
+        ecrire_etat(self.etat, self.reveils)
+
+    def changer(self, etat, cause):
+        if etat == self.etat:
+            return
+        self.etat = etat
+        if etat == "marche":
+            self.reveils += 1
+        ecrire_etat(self.etat, self.reveils)
+        print(f"{etat} ({cause})", flush=True)
+        self.envoyer_etat()
+
+    def envoyer_etat(self):
+        self.lignes.envoyer(CMD_ETAT, 1 if self.etat == "marche" else 0)
+        self.dernier_vivant = time.monotonic()
+
+    def passe(self):
+        maintenant = time.monotonic()
+
+        # Bouton M/A : bascule à l'appui validé, puis attend le relâchement
+        appuye = self.lignes.ma_appuye()
+        if appuye != self.appui_en_cours:
+            self.stable += 1
+            if self.stable >= ANTIREBOND:
+                self.appui_en_cours = appuye
+                self.stable = 0
+                if appuye:
+                    self.changer("veille" if self.etat == "marche" else "marche", "bouton M/A")
+        else:
+            self.stable = 0
+
+        # Lecture lancée depuis le téléphone : passage en marche (D-10)
+        if maintenant - self.dernier_meta >= META_PERIODE_S:
+            self.dernier_meta = maintenant
+            lecture = lecture_en_cours(lire_meta())
+            if lecture and not self.lecture:
+                self.changer("marche", "lecture")
+            self.lecture = lecture
+
+        # Nano : niveau des LED de temps en temps, état toutes les 2 s
+        if maintenant - self.dernier_niveau >= NIVEAU_PERIODE_S:
+            self.dernier_niveau = maintenant
+            self.lignes.envoyer(CMD_NIVEAU, NIVEAU_MARCHE)
+        if maintenant - self.dernier_vivant >= VIVANT_S:
+            self.envoyer_etat()
+
+
+def main():
+    os.umask(0o022)                        # P3 : lisible par lcd-watcher
+    if gpiod is None:
+        print("python3-libgpiod absent", file=sys.stderr)
+        return 1
+    facade = Facade(Lignes())
+    print(f"démarré : {facade.etat}", flush=True)
+    while True:
+        try:
+            facade.passe()
+        except OSError as e:               # GPIO ou /run momentanément indisponible
+            print(f"erreur : {e}", file=sys.stderr, flush=True)
+            time.sleep(1)
+        time.sleep(PAS_S)
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except KeyboardInterrupt:
+        pass

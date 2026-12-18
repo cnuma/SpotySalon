@@ -2,7 +2,7 @@
 # -----------------------------------------------------------------------------
 # Project   : Spotify LCD Watcher (Raspberry Pi, HD44780 I²C)
 # File      : /usr/local/bin/lcd-watcher.py
-# Version   : v1.4  (2026-12-17)
+# Version   : v1.5  (2026-12-18)
 # Signature : #cNumaProd
 # Changelog : v1.0 base (scroll title/artist)
 #             v1.1 stable loop, no clear/flicker
@@ -10,9 +10,14 @@
 #             v1.3 2-col icons (play triangle 1-char + pause centred), fixed-width header
 #             v1.4 idle screen (D-08): device name only when nothing plays
 #                  (stopped, no state yet, librespot gone); backlight stays on
+#             v1.5 standby (D-11, D-12): blank screen, backlight off while
+#                  /run/spotysalon/etat says ETAT=veille (written by
+#                  facade.py); splash (version + commit, from lcd-splash v1.1)
+#                  for 3 s at the first wake after power-up; no state file:
+#                  behaves as v1.4 (screen on)
 # -----------------------------------------------------------------------------
 
-import os, time, hashlib
+import os, re, time, hashlib
 from unidecode import unidecode
 from RPLCD.i2c import CharLCD
 
@@ -20,6 +25,10 @@ from RPLCD.i2c import CharLCD
 STATE_DIR = "/run/librespot"
 RAW_FILE  = f"{STATE_DIR}/lcd_raw.txt"
 META_FILE = f"{STATE_DIR}/meta.env"
+FACADE_DIR  = "/run/spotysalon"          # written by facade.py (D-10)
+ETAT_FILE   = f"{FACADE_DIR}/etat"
+SPLASH_FLAG = f"{FACADE_DIR}/splash_vu"   # RAM: shown once per power-up
+SPLASH_S    = 3
 
 COLS     = 16
 LCD_ADDR = 0x27      # set to 0x3f if your backpack is 0x3F
@@ -73,6 +82,30 @@ def volume_percent(vol_raw):
     if v<=65535:return max(0,min(100, round(v*100/65535)))
     return max(0,min(100, round(v*100/65535)))
 
+def facade_state():
+    """'veille', 'marche', or '' when facade.py has written nothing."""
+    m = re.search(r"^ETAT=(\w+)", rf(ETAT_FILE), re.M)
+    return m.group(1) if m else ""
+
+def read_release():
+    data = {"VERSION":"v?.?", "BUILD_DATE":"(unknown)", "SHA":""}
+    for line in rf("/etc/cnuma-release").splitlines():
+        m=re.match(r'(VERSION|BUILD_DATE|SHA)=(.*)\s*$', line.strip())
+        if m:
+            data[m.group(1)] = m.group(2)
+    return data
+
+def splash_lines():
+    # same text as lcd-splash.py v1.1 (moved here by D-12)
+    meta = read_release()
+    sha = meta['SHA']
+    if sha:                                   # ex: v1.6.0 79a5557 (or 79a5557*)
+        mark = "*" if sha.endswith("+modif") else ""
+        line2 = f"{meta['VERSION']} {sha[:7]}{mark}"
+    else:                                     # release written by hand (old)
+        line2 = f"{meta['VERSION']}  {meta['BUILD_DATE'][0:5]}"
+    return "#cNumaProd".ljust(COLS)[:COLS], line2.ljust(COLS)[:COLS]
+
 def librespot_alive(pid):
     # no PID recorded (old hook, shell in between): cannot tell, assume alive
     if not pid.isdigit():
@@ -96,7 +129,9 @@ def make_cycle(text, width):
 # --- Main --------------------------------------------------------------------
 def main():
     lcd = CharLCD(i2c_expander='PCF8574', address=LCD_ADDR, port=LCD_BUS,
-                  cols=COLS, rows=2, charmap='A02', auto_linebreaks=False)
+                  cols=COLS, rows=2, charmap='A02', auto_linebreaks=False,
+                  backlight_enabled=False)
+    backlight = None                    # unknown until the first pass
 
     # Custom glyphs
     # ▶ Play : 1 char (triangle)
@@ -127,6 +162,25 @@ def main():
 
     while True:
         try:
+            # Standby (D-11): blank screen, backlight off
+            if facade_state() == "veille":
+                if backlight is not False:
+                    lcd.clear(); lcd.backlight_enabled = False; backlight = False
+                    cur1 = cur2 = None; last_sig = None; it2 = None
+                time.sleep(STEP_MS/1000.0)
+                continue
+            if backlight is not True:
+                lcd.backlight_enabled = True; backlight = True
+                # first wake after power-up: splash (D-12)
+                if facade_state() == "marche" and not os.path.exists(SPLASH_FLAG):
+                    l1, l2 = splash_lines()
+                    lcd.cursor_pos=(0,0); lcd.write_string(l1)
+                    lcd.cursor_pos=(1,0); lcd.write_string(l2)
+                    try: open(SPLASH_FLAG, "w").close()
+                    except OSError: pass
+                    time.sleep(SPLASH_S)
+                    cur1 = cur2 = None; last_sig = None; it2 = None
+
             s, raw, meta_s = signature()
             meta = parse_meta(meta_s)
             artist, title = meta.get("ARTIST",""), meta.get("TITLE","")
