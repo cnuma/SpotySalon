@@ -178,7 +178,7 @@ qui cite la précédente. Prochain numéro : D-13.
   une ligne (un appui mettrait le +5V sur sa sortie). R8 change de nature :
   le Pi n'est plus coupé par le bouton.
 - Relevé du 18 déc. 2026 (`diag-boutons`) : commun des boutons au +5V ;
-  M/A sur JP1-1 (A0, GPIO17), sa LED sur D10 ; BP5 (JP1-2) en défaut, à
+  M/A sur JP1-1 (A0, GPIO17), sa LED sur D11 (D10 d'abord, inversion corrigée) ; BP5 (JP1-2) en défaut, à
   écarter de la liaison. Ligne de la liaison proposée : JP1-6 (BP1, A7,
   GPIO11).
 - Réponses du propriétaire (18 déc. 2026) : une lecture lancée du téléphone

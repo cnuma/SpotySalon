@@ -71,12 +71,16 @@ de gauche à droite, M/A puis BP1 à BP5 (noms du propriétaire).
 
 | Bouton | Ligne | Nano | Pi | LED (sortie Nano, J3) |
 |---|---|---|---|---|
-| M/A | JP1-1 | A0 | GPIO17 | D10 (J3-5) |
+| M/A | JP1-1 | A0 | GPIO17 | D11 (J3-6) |
 | BP1 | JP1-6 | A7 | GPIO11 | D3 (J3-1) |
 | BP2 | JP1-5 | A6 | GPIO9 | D5 (J3-2) |
 | BP3 | JP1-4 | A3 | GPIO10 | D6 (J3-3) |
 | BP4 | JP1-3 | A2 | GPIO22 | D9 (J3-4) |
-| BP5 | JP1-2 | A1 | GPIO27 | D11 (J3-6) : ne s'allume pas |
+| BP5 | JP1-2 | A1 | GPIO27 | D10 (J3-5) : ne s'allume pas |
+
+LED de M/A et de BP5 corrigées le 18 déc. 2026 : le relevé du test des LED
+les avait inversées (D10 notée M/A) ; vérifié en faisant clignoter D10 seule
+(rien ne s'allume : c'est BP5, en défaut).
 
 Un appui donne 1023/1023 sur l'entrée du Nano (5 258 mV d'après sa référence
 interne, à 10 % près) : le commun des boutons est le +5V (mesure, confirme le

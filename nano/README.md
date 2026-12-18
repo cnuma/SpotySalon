@@ -19,8 +19,8 @@ veille / marche (G2) ; il l'envoie au Nano par la ligne de BP1.
 | veille | trame `ETAT 0` | M/A respire (4 s), autres éteintes |
 | marche | trame `ETAT 1` | toutes au niveau de marche (défaut 50/255 perçu, soit un rapport cyclique de 10/255 comme le programme d'origine), le bouton en surbrillance à 255 |
 
-Index des LED (gauche → droite) : 0 M/A (D10), 1 BP1 (D3), 2 BP2 (D5),
-3 BP3 (D6), 4 BP4 (D9), 5 BP5 (D11). Le niveau demandé est un niveau perçu,
+Index des LED (gauche → droite) : 0 M/A (D11), 1 BP1 (D3), 2 BP2 (D5),
+3 BP3 (D6), 4 BP4 (D9), 5 BP5 (D10, en défaut, T21). Le niveau demandé est un niveau perçu,
 corrigé pour l'oeil (rapport cyclique = niveau² / 255).
 
 ## Liaison Pi → Nano

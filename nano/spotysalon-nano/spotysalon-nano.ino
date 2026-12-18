@@ -1,7 +1,7 @@
 // -----------------------------------------------------------------------------
 // Projet    : SpotySalon - programme de l'Arduino Nano (carte d'interface)
 // Fichier   : nano/spotysalon-nano/spotysalon-nano.ino
-// Version   : v1.2  (2026-12-18)
+// Version   : v1.5  (2026-12-18)
 // Signature : #cNumaProd
 // Journal   : v1.0 réécriture complète (T16, D-10) : Pi alimenté dès la mise
 //             sous tension, chenillard, attente du Pi, veille (LED M/A qui
@@ -14,6 +14,16 @@
 //             mise sous tension) au lieu de la première instruction : le
 //             Nano restait bloqué à la mise sous tension ; cause du dernier
 //             redémarrage (MCUSR) écrite sur le port série.
+//             v1.3 mise sous tension progressive du Pi (impulsions de plus
+//             en plus longues sur D2 pendant 400 ms) : le chenillard se
+//             jouait deux fois (Nano redémarré par l'appel de courant) ;
+//             commande de test d (état interne et LED).
+//             v1.4 rampe retirée (chenillard -> Pi en 9 s au lieu de 0,4 s,
+//             transistor à moitié ouvert) ; cause de chaque redémarrage
+//             gardée en EEPROM (16 derniers) : commandes r (relire), z
+//             (effacer), pour comprendre les redémarrages en boucle sans
+//             USB.
+//             v1.5 LED de M/A sur D11 et de BP5 sur D10 (inversées au relevé)
 // Carte     : Arduino Nano, ATmega328P, clone CH340 ; IDE : « Arduino Nano »,
 //             processeur « ATmega328P (Old Bootloader) ».
 // Protocole : nano/README.md (impulsions sur JP1-6 / A7, trames de 3 octets,
@@ -24,12 +34,14 @@
 //             avec DTR) fait retomber D2 : le Pi est coupé quelques secondes.
 // -----------------------------------------------------------------------------
 
+#include <EEPROM.h>
+
 // --- Brochage (docs/codex/00_CONTEXT.md § 2, relevé du 18 déc. 2026) ---------
 const uint8_t BROCHE_PI = 2;      // D2 -> Q7 -> IRF4905 : 1 = Pi alimenté
 const uint8_t BROCHE_LIEN = A7;   // JP1-6 (BP1), entrée analogique seulement
 const uint8_t NB_LED = 6;
 // Index = bouton de gauche à droite : 0 M/A, 1 BP1 ... 5 BP5
-const uint8_t LEDS[NB_LED] = {10, 3, 5, 6, 9, 11};
+const uint8_t LEDS[NB_LED] = {11, 3, 5, 6, 9, 10};
 const uint8_t LED_MA = 0;
 
 // --- Protocole (nano/README.md) -----------------------------------------------
@@ -53,6 +65,9 @@ const uint8_t RESPIRATION_MIN = 8, RESPIRATION_MAX = 150;  // niveaux perçus
 const uint8_t NIVEAU_DEFAUT = 50;              // rapport cyclique 10/255 (origine)
 
 enum Etat : uint8_t { CHENILLARD, ATTENTE_PI, VEILLE, MARCHE };
+// Journal des redémarrages en EEPROM : octets 0..15 = MCUSR, 16 = prochain
+const uint8_t EE_NB = 16, EE_INDEX = 16;
+
 Etat etat = CHENILLARD;
 uint8_t niveauMarche = NIVEAU_DEFAUT;
 uint8_t surbrillance = 255;
@@ -65,6 +80,22 @@ bool enTrame = false;
 unsigned long frontUs = 0;
 uint32_t trame = 0;
 uint8_t nbBits = 0;
+
+void noterRedemarrage(uint8_t cause) {
+  uint8_t i = EEPROM.read(EE_INDEX);
+  if (i >= EE_NB) i = 0;
+  EEPROM.update(i, cause);
+  EEPROM.update(EE_INDEX, (uint8_t)((i + 1) % EE_NB));
+}
+
+void afficherCause(uint8_t cause) {
+  if (cause == 0xFF) { Serial.print(F(" (vide)")); return; }
+  if (cause & _BV(PORF)) Serial.print(F(" mise sous tension"));
+  if (cause & _BV(EXTRF)) Serial.print(F(" reset"));
+  if (cause & _BV(BORF)) Serial.print(F(" chute de tension"));
+  if (cause & _BV(WDRF)) Serial.print(F(" chien de garde"));
+  if ((cause & 0x0F) == 0) Serial.print(F(" inconnue (effacée par le chargeur)"));
+}
 
 const char *nomEtat(Etat e) {
   switch (e) {
@@ -192,6 +223,36 @@ void lireTest() {
       if (ligne[0] == 'e') appliquer(CMD_ETAT, val ? 1 : 0, false);
       else if (ligne[0] == 'n') appliquer(CMD_NIVEAU, (uint8_t)constrain(val, 0, 255), false);
       else if (ligne[0] == 's') appliquer(CMD_SURBRILLANCE, (uint8_t)constrain(val, 0, 255), false);
+      else if (ligne[0] == 'd') {
+        Serial.print(F("etat="));
+        Serial.print((uint8_t)etat);
+        Serial.print(F(" depuis_ms="));
+        Serial.print(millis() - debutEtatMs);
+        Serial.print(F(" derniere_trame_ms="));
+        Serial.print(millis() - derniereTrameMs);
+        Serial.print(F(" D2="));
+        Serial.print(digitalRead(BROCHE_PI));
+        Serial.print(F(" OCR1B="));
+        Serial.print(OCR1B);
+        Serial.print(F(" TCCR1A="));
+        Serial.println(TCCR1A, HEX);
+      }
+      else if (ligne[0] == 'r') {
+        uint8_t i = EEPROM.read(EE_INDEX);
+        if (i >= EE_NB) i = 0;
+        Serial.println(F("Redémarrages, du plus ancien au plus récent :"));
+        for (uint8_t k = 0; k < EE_NB; k++) {
+          uint8_t c = EEPROM.read((i + k) % EE_NB);
+          Serial.print(F("  0x"));
+          Serial.print(c, HEX);
+          afficherCause(c);
+          Serial.println();
+        }
+      }
+      else if (ligne[0] == 'z') {
+        for (uint8_t k = 0; k <= EE_INDEX; k++) EEPROM.update(k, k == EE_INDEX ? 0 : 0xFF);
+        Serial.println(F("Journal des redémarrages effacé"));
+      }
       else if (ligne[0] == 'h') {
         Serial.print(F("ETAT "));
         Serial.print(nomEtat(etat));
@@ -261,6 +322,7 @@ void afficher() {
 void setup() {
   uint8_t cause = MCUSR;            // cause du redémarrage, avant effacement
   MCUSR = 0;
+  noterRedemarrage(cause);
   pinMode(BROCHE_PI, OUTPUT);
   digitalWrite(BROCHE_PI, LOW);     // Pi alimenté à la fin du chenillard (D-10)
   for (uint8_t i = 0; i < NB_LED; i++) {
@@ -268,13 +330,9 @@ void setup() {
     digitalWrite(LEDS[i], LOW);
   }
   Serial.begin(115200);
-  Serial.println(F("SpotySalon nano v1.2 #cNumaProd"));
+  Serial.println(F("SpotySalon nano v1.5 #cNumaProd"));
   Serial.print(F("Redémarrage :"));
-  if (cause & _BV(PORF)) Serial.print(F(" mise sous tension"));
-  if (cause & _BV(EXTRF)) Serial.print(F(" reset"));
-  if (cause & _BV(BORF)) Serial.print(F(" chute de tension"));
-  if (cause & _BV(WDRF)) Serial.print(F(" chien de garde"));
-  if (cause == 0) Serial.print(F(" inconnue (effacée par le chargeur)"));
+  afficherCause(cause);
   Serial.println();
   debutEtatMs = millis();
   Serial.println(F("ETAT chenillard"));
