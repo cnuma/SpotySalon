@@ -1,0 +1,109 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1020" height="640" viewBox="0 0 1020 640" font-family="Arial, Helvetica, sans-serif" font-size="14">
+  <title>SpotySalon - liaison filaire du Nano vers la prise Remote IR Input de l'ampli AVR 235 (T31, D-23)</title>
+  <rect width="1020" height="640" fill="#ffffff"/>
+
+  <!-- ===================== Schéma électrique ===================== -->
+  <text x="20" y="28" font-size="18" font-weight="bold">Schéma</text>
+  <g stroke="#000000" stroke-width="2" fill="none">
+    <!-- Nano -->
+    <rect x="30" y="60" width="150" height="150" rx="6" fill="#e8f0ff"/>
+    <!-- D7 vers R -->
+    <line x1="180" y1="100" x2="260" y2="100" stroke="#d07000"/>
+    <rect x="260" y="91" width="60" height="18" fill="#f3e2c0"/>
+    <line x1="320" y1="100" x2="470" y2="100" stroke="#d07000"/>
+    <!-- GND -->
+    <line x1="180" y1="180" x2="470" y2="180"/>
+    <!-- Fiche jack 3,5 mm mono (vue schématique) -->
+    <rect x="470" y="80" width="40" height="120" fill="#dddddd"/>
+    <line x1="510" y1="100" x2="560" y2="100" stroke="#d07000"/>
+    <line x1="510" y1="180" x2="560" y2="180"/>
+    <!-- Câble blindé : tresse = masse -->
+    <path d="M560,100 L700,100" stroke="#d07000"/>
+    <path d="M560,180 L700,180"/>
+    <rect x="580" y="88" width="100" height="104" rx="10" stroke="#888888" stroke-dasharray="5,3"/>
+    <!-- Ampli -->
+    <rect x="700" y="60" width="290" height="150" rx="6" fill="#f4f4f4"/>
+    <circle cx="760" cy="100" r="5" fill="#d07000" stroke="#d07000"/>
+    <circle cx="760" cy="180" r="5" fill="#000000"/>
+    <!-- Intérieur supposé de l'entrée -->
+    <line x1="760" y1="100" x2="800" y2="100" stroke="#999999" stroke-dasharray="4,3"/>
+    <rect x="800" y="91" width="44" height="18" fill="#ffffff" stroke="#999999" stroke-dasharray="4,3"/>
+    <line x1="844" y1="100" x2="880" y2="100" stroke="#999999" stroke-dasharray="4,3"/>
+    <rect x="880" y="84" width="90" height="34" fill="#ffffff" stroke="#999999" stroke-dasharray="4,3"/>
+    <line x1="760" y1="180" x2="925" y2="180" stroke="#999999" stroke-dasharray="4,3"/>
+  </g>
+  <g fill="#000000">
+    <text x="40" y="80" font-weight="bold">Arduino Nano</text>
+    <text x="40" y="128" font-size="12">(carte d'interface)</text>
+    <text x="172" y="104" text-anchor="end" font-weight="bold" fill="#d07000">D7</text>
+    <text x="172" y="184" text-anchor="end" font-weight="bold">GND</text>
+    <text x="40" y="150" font-size="12">code sans porteuse,</text>
+    <text x="40" y="166" font-size="12">5 V en salve (f1)</text>
+    <text x="290" y="84" text-anchor="middle" font-weight="bold">R 220 Ω</text>
+    <text x="290" y="128" text-anchor="middle" font-size="12">1/4 W</text>
+    <text x="490" y="72" text-anchor="middle" font-size="12" font-weight="bold">jack 3,5 mm</text>
+    <text x="490" y="214" text-anchor="middle" font-size="12">mono</text>
+    <text x="530" y="94" font-size="12">pointe</text>
+    <text x="530" y="174" font-size="12">corps</text>
+    <text x="630" y="140" text-anchor="middle" font-size="12">câble blindé</text>
+    <text x="630" y="156" text-anchor="middle" font-size="12">(tresse = masse)</text>
+    <text x="845" y="56" text-anchor="middle" font-weight="bold">AVR 235, face arrière</text>
+    <text x="772" y="140" font-size="12">REMOTE « IN » (repère 3)</text>
+    <text x="772" y="156" font-size="12">pas la prise « OUT » (repère 4)</text>
+    <text x="925" y="106" text-anchor="middle" font-size="11" fill="#777777">entrée IR</text>
+    <text x="822" y="86" text-anchor="middle" font-size="10" fill="#777777">R interne</text>
+    <text x="845" y="200" text-anchor="middle" font-size="10" fill="#777777">intérieur supposé (non documenté)</text>
+  </g>
+
+  <!-- ===================== Résistance : nécessaire ? ===================== -->
+  <g fill="#000000" font-size="13">
+    <text x="20" y="252" font-size="16" font-weight="bold">La résistance de 220 Ω : pas indispensable au fonctionnement, mais à poser</text>
+    <text x="20" y="274">• Le signal passe sans elle : l'ampli a déjà une résistance en série à son entrée (selon l'auteur d'un montage sur l'AVR 320, même génération).</text>
+    <text x="20" y="294">• Elle protège D7 : pointe touchée à la masse (fiche à moitié enfoncée, câble pincé) → 5 V / 220 Ω ≈ 23 mA, sous les 40 mA</text>
+    <text x="34" y="312">au plus d'une broche du Nano. Sans elle, un court-circuit franc peut détruire la broche.</text>
+    <text x="20" y="332">• Elle limite le courant renvoyé vers le Nano si l'ampli est sous tension alors que le boîtier est coupé.</text>
+    <text x="20" y="352">• Sa chute de tension est négligeable : une entrée de ce type consomme très peu (montage de l'AVR 320 qui fonctionne avec 220 Ω).</text>
+    <text x="20" y="372">• Place : côté Nano (soudée sur le fil de D7 ou à la fiche, gaine thermorétractable par-dessus). Toute valeur de 150 à 470 Ω convient.</text>
+  </g>
+
+  <!-- ===================== Chronogramme ===================== -->
+  <line x1="20" y1="392" x2="1000" y2="392" stroke="#bbbbbb" stroke-width="1"/>
+  <text x="20" y="418" font-size="16" font-weight="bold">Même code, deux sorties (début d'une trame NEC)</text>
+  <g stroke-width="2" fill="none">
+    <!-- D4 : porteuse -->
+    <polyline points="140,470 160,470" stroke="#000000"/>
+    <g stroke="#000000">
+      <path d="M160,470 V446 H164 V470 H168 V446 H172 V470 H176 V446 H180 V470 H184 V446 H188 V470 H192 V446 H196 V470 H200 V446 H204 V470 H208 V446 H212 V470 H216 V446 H220 V470 H224 V446 H228 V470 H232 V446 H236 V470 H240 V446 H244 V470 H248 V446 H252 V470 H256 V446 H260 V470 H264 V446 H268 V470 H272 V446 H276 V470 H280 V446 H284 V470 H288 V446 H292 V470 H296 V446 H300 V470 H304 V446 H308 V470 H312 V446 H316 V470 H320 V446 H324 V470"/>
+      <polyline points="324,470 404,470"/>
+      <path d="M404,470 V446 H408 V470 H412 V446 H416 V470 H420 V446 H424 V470"/>
+      <polyline points="424,470 444,470"/>
+      <path d="M444,470 V446 H448 V470 H452 V446 H456 V470 H460 V446 H464 V470"/>
+      <polyline points="464,470 524,470"/>
+      <path d="M524,470 V446 H528 V470 H532 V446 H536 V470 H540 V446 H544 V470"/>
+      <polyline points="544,470 600,470"/>
+    </g>
+    <!-- D7 : enveloppe -->
+    <polyline points="140,540 160,540 160,516 324,516 324,540 404,540 404,516 424,516 424,540 444,540 444,516 464,516 464,540 524,540 524,516 544,516 544,540 600,540" stroke="#d07000"/>
+  </g>
+  <g fill="#000000" font-size="12">
+    <text x="20" y="456" font-weight="bold">D4 → LED D1</text>
+    <text x="20" y="472">porteuse 38 kHz</text>
+    <text x="20" y="526" font-weight="bold" fill="#d07000">D7 → prise IN</text>
+    <text x="20" y="542">sans porteuse (f1)</text>
+    <text x="242" y="440" text-anchor="middle">9 ms</text>
+    <text x="364" y="440" text-anchor="middle">4,5 ms</text>
+    <text x="414" y="440" text-anchor="middle">bit</text>
+    <text x="620" y="466">5 V pendant chaque salve, 0 V au repos (réglage f1, par défaut).</text>
+    <text x="620" y="484">Si l'ampli ne réagit pas : f2 (0 V pendant les salves, 5 V au repos),</text>
+    <text x="620" y="502">par le port série, sans retéléverser ; le réglage est gardé.</text>
+    <text x="620" y="520">f0 coupe la sortie (haute impédance) ; f affiche le réglage.</text>
+    <text x="620" y="546">La LED D1 continue d'émettre comme avant (secours).</text>
+  </g>
+
+  <!-- ===================== Notes ===================== -->
+  <g fill="#000000" font-size="13">
+    <text x="20" y="586" font-weight="bold">Où prendre D7 sur le Nano (à vérifier sur la sérigraphie) : rangée D2…D12, trois broches après D4 (D4, D5, D6, D7).</text>
+    <text x="20" y="606">Fiche mono de préférence ; une fiche stéréo convient si sa bague (anneau du milieu) n'est reliée à rien.</text>
+    <text x="20" y="626">Masses : la tresse relie la masse du boîtier à celle de l'ampli, déjà reliées par le câble audio du DAC. Écouter s'il apparaît un ronflement.</text>
+  </g>
+</svg>

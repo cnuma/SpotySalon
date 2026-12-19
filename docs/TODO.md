@@ -6,7 +6,7 @@ Liste unique du reste à faire (G14).
   dépendances (décider avant de coder, le matériel avant le code). Un changement
   d'ordre se décide avec le propriétaire.
 - **Numéro :** la colonne « N° » identifie le sujet (`T01`, `T02`…). Il ne change
-  jamais et n'est jamais réattribué (prochain : `T30` ; `T26` non attribué). Les documents citent ce
+  jamais et n'est jamais réattribué (prochain : `T32` ; `T30` pris par `docs/ir-deux-diodes` ; `T26` non attribué). Les documents citent ce
   numéro, jamais l'ordre.
 - **Tests :** ils sont dans `docs/CAHIER_DE_TESTS.md` (G13).
 - **Fini :** une ligne terminée passe dans l'historique, en bas, avec sa date.
@@ -26,6 +26,7 @@ Liste unique du reste à faire (G14).
 | 9 | T22 | 18 déc. 2026 | DJ de Spotify : la lecture s'arrête au changement de morceau avec librespot 0.8.0 (`09_PIEGES.md`) ; voir si une version plus récente de Raspotify / librespot le prend en charge | — | — | Gêne d'usage, contournable (playlist ordinaire) ; mise à jour de Raspotify protection ouverte, à décider avec le propriétaire |
 | 10 | T28 | 18 déc. 2026 | Relevés sur le boîtier : conformité de la carte d'interface au schéma de 2022 ; modèle de l'ampli ; DAC branché sur le hub ; résistances de tirage du module I2C du LCD (P6) ; console série sur GPIO14/15 ; accès réel aux GPIO libres depuis la carte d'interface ; durée du démarrage du Pi jusqu'à la première trame ; liaison réseau du Pi (câble Ethernet vers une prise arrière, vu sur photo : Ethernet ou Wi-Fi en service ?) ; LED de BP5 allumée sur la photo de face alors que BP5 est noté en défaut (T21) : photo antérieure au défaut ou défaut intermittent ? | — | — | Remonté par T25 (`02_MATERIEL.md`, `04_FONCTIONNEMENT.md`, `06_EVOLUTION.md`, « à confirmer ») ; à faire avant de câbler une évolution (T13, T17). Résultats dans `00_CONTEXT.md` § 2 et le référentiel. |
 | 11 | T29 | 18 déc. 2026 | Corrections : phrase sur D3 et la porteuse infrarouge de `nano/README.md`, ambiguë ; le hook écrit encore `lcd_cache.txt`, que plus rien ne lit (avec le ménage T09) | — | — | Remonté par T25 ; petites corrections, sans effet sur le fonctionnement. |
+| 12 | T31 | 19 déc. 2026 | Ampli commandé aussi par fil : prise « Remote IR Input » de l'AVR 235, D7 du Nano par 220 Ω, même code sans porteuse (Nano v1.11, D-23 ; schéma `ir_filaire.svg`) ; tests L0 à L5 | — | `feature/ir-filaire` | La LED de D4 n'atteint l'ampli que par reflet ; solution choisie par le propriétaire le 19 déc. 2026 à la place de la seconde diode (T30), gardée en repli. |
 
 ## Historique
 

@@ -1,7 +1,7 @@
 // -----------------------------------------------------------------------------
 // Projet    : SpotySalon - programme de l'Arduino Nano (carte d'interface)
 // Fichier   : nano/spotysalon-nano/spotysalon-nano.ino
-// Version   : v1.10 (2026-12-18)
+// Version   : v1.11 (2026-12-19)
 // Signature : #cNumaProd
 // Journal   : v1.0 réécriture complète (T16, D-10) : Pi alimenté dès la mise
 //             sous tension, chenillard, attente du Pi, veille (LED M/A qui
@@ -45,6 +45,13 @@
 //             C03F puis arrêt (9F60) ; protocole NEC, constructeur 80 70,
 //             porteuse 38 kHz produite par le programme ; commandes de test
 //             a1, a0, i<code>.
+//             v1.11 liaison filaire vers la prise « Remote IR Input » de
+//             l'ampli (AVR 235, T31) : chaque code NEC sort aussi sur D7,
+//             sans porteuse (enveloppe : 5 V pendant les salves, 0 V au
+//             repos), en même temps que la LED de D4, gardée ; sens réglable
+//             sans téléversement et gardé en EEPROM (octet 17) : commande
+//             f0 (sortie coupée, haute impédance), f1 (5 V pendant les
+//             salves, défaut), f2 (0 V pendant les salves), f (afficher).
 // Carte     : Arduino Nano, clone CH340, ATmega168 (Nano d'origine) ; IDE :
 //             « Arduino Nano », processeur « ATmega168 ». Compile aussi pour
 //             un ATmega328P (« ATmega328P (Old Bootloader) »).
@@ -52,7 +59,8 @@
 //             CRC-8). Le Nano ne lit aucun bouton : le Pi tient l'état (G2).
 // Port série: 115200 bauds, journal des états et des trames ; commandes de
 //             test équivalentes aux trames (e0, e1, n64, s2, s255, h) ;
-//             ampli : a1 (allumer), a0 (éteindre), ic03f (un code).
+//             ampli : a1 (allumer), a0 (éteindre), ic03f (un code) ;
+//             liaison filaire : f0, f1, f2, f (v1.11).
 // Attention : un redémarrage du Nano (téléversement, ouverture du port série
 //             avec DTR) fait retomber D2 : le Pi est coupé quelques secondes.
 // -----------------------------------------------------------------------------
@@ -70,6 +78,10 @@ const uint8_t LED_MA = 0;
 // Broche libre quelconque : la porteuse est produite par le programme (D3,
 // sortie MLI du Timer2 que prend IRremote, allume la LED de BP1).
 const uint8_t BROCHE_IR = 4;
+// Liaison filaire vers la prise « Remote IR Input » de l'ampli (T31) : même
+// code NEC que D4, sans porteuse ; câblage D7 -> 220 ohms -> pointe du jack
+// 3,5 mm, masse -> corps (docs/images/ir_filaire.svg).
+const uint8_t BROCHE_FILAIRE = 7;
 
 // --- Protocole (nano/README.md) -----------------------------------------------
 const int SEUIL_HAUT = 300;       // sur 1023 : Pi à 3,3 V ~ 650
@@ -117,6 +129,9 @@ const EtapeIr EXTINCTION[] = {{IR_MARCHE, 0}, {IR_ARRET, 1000}};
 enum Etat : uint8_t { CHENILLARD, ATTENTE_PI, FIN_ATTENTE, VEILLE, MARCHE };
 // Journal des redémarrages en EEPROM : octets 0..15 = MCUSR, 16 = prochain
 const uint8_t EE_NB = 16, EE_INDEX = 16;
+// Octet 17 : sens de la liaison filaire (hors journal, gardé par z).
+const uint8_t EE_FILAIRE = 17;
+enum ModeFilaire : uint8_t { FIL_COUPE = 0, FIL_ACTIF_HAUT = 1, FIL_ACTIF_BAS = 2 };
 
 Etat etat = CHENILLARD;
 uint8_t niveauMarche = NIVEAU_DEFAUT;
@@ -134,6 +149,9 @@ uint8_t nbEtapesIr = 0, etapeIr = 0;
 unsigned long debutSequenceIrMs = 0;
 volatile uint8_t *portIr;
 uint8_t masqueIr;
+uint8_t modeFilaire = FIL_ACTIF_HAUT;
+volatile uint8_t *portFil;
+uint8_t masqueFil;
 
 // Réception
 bool haut = false;
@@ -190,15 +208,47 @@ void toutesLeds(uint8_t niveau) {
 // (au plus 9 ms : millis() prend un peu de retard, sans effet ici).
 // Durée donnée en périodes de porteuse, calculée à la compilation.
 #define PERIODES(us) ((unsigned int)((us) * 38UL / 1000UL))
+
+// Liaison filaire (T31) : état de repos et état « salve » de D7, selon le sens.
+inline void filaireRepos() {
+  if (modeFilaire == FIL_ACTIF_BAS) *portFil |= masqueFil;
+  else *portFil &= ~masqueFil;
+}
+
+inline void filaireSalve() {
+  if (modeFilaire == FIL_ACTIF_HAUT) *portFil |= masqueFil;
+  else if (modeFilaire == FIL_ACTIF_BAS) *portFil &= ~masqueFil;
+}
+
+void reglerFilaire(uint8_t mode) {
+  modeFilaire = mode > FIL_ACTIF_BAS ? (uint8_t)FIL_ACTIF_HAUT : mode;
+  if (modeFilaire == FIL_COUPE) {
+    pinMode(BROCHE_FILAIRE, INPUT);   // haute impédance : rien n'est imposé
+    *portFil &= ~masqueFil;           // sans résistance de tirage interne
+  } else {
+    filaireRepos();                   // niveau de repos avant de passer en sortie
+    pinMode(BROCHE_FILAIRE, OUTPUT);
+  }
+}
+
+void afficherFilaire() {
+  Serial.print(F("FILAIRE D7 "));
+  if (modeFilaire == FIL_COUPE) Serial.println(F("coupée (f0)"));
+  else if (modeFilaire == FIL_ACTIF_HAUT) Serial.println(F("5 V pendant les salves (f1)"));
+  else Serial.println(F("0 V pendant les salves (f2)"));
+}
+
 void salveIr(unsigned int n) {
   uint8_t sreg = SREG;
   cli();
+  filaireSalve();                      // hors de la boucle : porteuse inchangée
   while (n--) {
     *portIr |= masqueIr;
     __builtin_avr_delay_cycles(140);
     *portIr &= ~masqueIr;
     __builtin_avr_delay_cycles(253);   // 421 - 140 - 28 (boucle)
   }
+  filaireRepos();
   SREG = sreg;
 }
 
@@ -366,7 +416,8 @@ void recevoir() {
 }
 
 // Commandes de test : e0 / e1, n<niveau>, s<index>, h ; a1 / a0 (ampli),
-// i<code hexadécimal> (un code NEC, par exemple ic03f).
+// i<code hexadécimal> (un code NEC, par exemple ic03f) ; f0 / f1 / f2 / f
+// (liaison filaire : coupée, 5 V ou 0 V pendant les salves, afficher).
 void lireTest() {
   static char ligne[12];
   static uint8_t n = 0;
@@ -384,6 +435,13 @@ void lireTest() {
       }
       else if (ligne[0] == 'i') {
         envoyerNec((uint16_t)strtoul(ligne + 1, 0, 16));
+      }
+      else if (ligne[0] == 'f') {
+        if (ligne[1] != '\0' && val >= FIL_COUPE && val <= FIL_ACTIF_BAS) {
+          reglerFilaire((uint8_t)val);
+          EEPROM.update(EE_FILAIRE, modeFilaire);
+        }
+        afficherFilaire();
       }
       else if (ligne[0] == 'd') {
         Serial.print(F("etat="));
@@ -424,6 +482,7 @@ void lireTest() {
         Serial.print(surbrillance);
         Serial.print(F(", ampli "));
         Serial.println(ampliAllume ? F("allumé") : F("éteint"));
+        afficherFilaire();
       }
       n = 0;
     } else if (n < sizeof(ligne) - 1) {
@@ -548,11 +607,15 @@ void setup() {
   digitalWrite(BROCHE_IR, LOW);
   portIr = portOutputRegister(digitalPinToPort(BROCHE_IR));
   masqueIr = digitalPinToBitMask(BROCHE_IR);
+  portFil = portOutputRegister(digitalPinToPort(BROCHE_FILAIRE));
+  masqueFil = digitalPinToBitMask(BROCHE_FILAIRE);
+  reglerFilaire(EEPROM.read(EE_FILAIRE));   // 0xFF (jamais écrit) : défaut f1
   Serial.begin(115200);
-  Serial.println(F("SpotySalon nano v1.10 #cNumaProd"));
+  Serial.println(F("SpotySalon nano v1.11 #cNumaProd"));
   Serial.print(F("Redémarrage :"));
   afficherCause(cause);
   Serial.println();
+  afficherFilaire();
   debutEtatMs = millis();
   Serial.println(F("ETAT chenillard"));
 }

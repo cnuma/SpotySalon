@@ -415,3 +415,25 @@ qui cite la précédente. Prochain numéro : D-23 (D-20 et D-21 sont pris sur `f
   l'ampli. `/etc/raspotify/conf` reste hors déploiement : le fichier du
   dépôt suit le Pi, il ne l'écrase pas. Enregistrement sur la carte
   vérifié par la copie `/media/root-ro/etc/raspotify/conf`.
+
+## D-23 — Ampli commandé aussi par fil, par sa prise « Remote IR Input » (complète D-13)
+
+- Date : 19 décembre 2026 — Statut : accepté, à valider aux tests L1 à L5
+- Contexte : l'ampli (AVR 235) est posé au-dessus du boîtier ; la LED de D4
+  ne l'atteint que par reflet, avec des pertes (échec d'un réveil, poêle à
+  bois à proximité). L'AVR 235 a une prise « Remote IR Input » à l'arrière.
+  Une seconde LED collée sur la façade (T30, `docs/ir-deux-diodes`) était
+  l'autre solution.
+- Décision (propriétaire) : le Nano envoie chaque code aussi sur **D7**,
+  sans porteuse, vers cette prise (220 Ω, jack 3,5 mm). La LED de D4 reste,
+  en secours. Sens du signal réglable sans téléversement (f0, f1, f2,
+  gardé en EEPROM), car le format attendu par l'AVR 235 n'est pas
+  documenté.
+- Raisons : liaison par fil insensible aux reflets, à l'éclairage et aux
+  obstacles ; rien de visible en façade ; le capteur de façade reste actif
+  (télécommande d'origine). Signal sans porteuse : chaîne Harman Kardon
+  (la sortie IR retire la porteuse, manuel de l'AVR 745) et montage publié
+  sur l'AVR 320.
+- Conséquences : D7 n'est plus libre ; les codes, les séquences et la
+  logique de D-13 ne changent pas ; une émission dure le même temps. Si
+  l'AVR 235 refuse ce signal dans les deux sens, on revient à T30.

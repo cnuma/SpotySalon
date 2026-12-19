@@ -319,7 +319,8 @@ $cli = "$env:LOCALAPPDATA\Programs\Arduino IDE\resources\app\lib\backend\resourc
 
 Sur l'ATmega168, v1.5 occupe 5 422 octets sur 14 336 et 273 octets de
 mémoire vive sur 1 024 ; v1.10 (infrarouge) 7 694 octets et 344 octets
-(compilations du 18 déc. 2026).
+(compilations du 18 déc. 2026) ; v1.11 (liaison filaire) 8 128 octets et
+349 octets, boucle de `salveIr` toujours à 28 cycles (19 déc. 2026).
 
 Contrôle de la porteuse infrarouge (v1.10), sans appareil de mesure :
 désassembler `salveIr` et compter les cycles d'un tour de boucle (attendu

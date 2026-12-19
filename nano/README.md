@@ -54,6 +54,25 @@ porteuse, 4,5 ms de silence, 32 bits poids faible d'abord, constructeur
 code est envoyé deux fois (108 ms d'écart). Une émission dure environ
 170 ms : une trame du Pi reçue au même moment est perdue, puis répétée.
 
+### Liaison filaire vers la prise « Remote IR Input » (v1.11, T31, D-23)
+
+Chaque code sort aussi sur **D7**, sans porteuse, vers la prise « Remote
+IR Input » (repère 3) à l'arrière de l'AVR 235 : D7 → 220 Ω → pointe d'un
+jack 3,5 mm, GND → corps. La LED de D4 émet toujours, en même temps.
+
+![Liaison filaire du Nano vers la prise Remote IR Input](../docs/images/ir_filaire.svg)
+
+| Commande | Sortie D7 |
+|---|---|
+| `f1` (défaut) | 5 V pendant chaque salve, 0 V au repos (montage publié sur l'AVR 320) |
+| `f2` | 0 V pendant chaque salve, 5 V au repos (si l'ampli ne réagit pas à `f1`) |
+| `f0` | coupée : haute impédance, rien n'est imposé |
+| `f` | affiche le réglage (aussi au démarrage et dans `h`) |
+
+Le réglage est gardé en EEPROM (octet 17, non effacé par `z`) : il survit
+aux redémarrages, sans téléversement. D7 change d'état hors de la boucle de
+porteuse : la fréquence de 38 kHz de D4 n'est pas modifiée.
+
 ## Liaison Pi → Nano
 
 Ligne JP1-6 (BP1) : sortie GPIO11 du Pi, entrée analogique A7 du Nano (à
@@ -94,5 +113,6 @@ Le Nano écrit ses changements d'état (`ETAT …`) et chaque trame reçue
 Entrée, traitées comme une trame : `e0`, `e1`, `n<niveau>`, `s<index>`, et
 `h` (état courant, ampli compris). Ampli (v1.10) : `a1` (séquence
 d'allumage), `a0` (séquence d'extinction), `i<code>` (un code NEC en
-hexadécimal, par exemple `ic03f`). Ouvrir le moniteur série de l'IDE redémarre le Nano, donc
+hexadécimal, par exemple `ic03f`). Liaison filaire (v1.11) : `f1`, `f2`,
+`f0`, `f` (ci-dessus). Ouvrir le moniteur série de l'IDE redémarre le Nano, donc
 coupe le Pi quelques secondes.

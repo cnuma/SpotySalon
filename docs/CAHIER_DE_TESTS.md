@@ -113,6 +113,21 @@ n'est pas modifié.
 | I8 | En marche : pause, reprise, changement de morceau, avance rapide | Aucun code envoyé, ampli inchangé, musique jamais coupée (P2) | `feature/ir-ampli` | OK 18 déc. 2026 (retour du propriétaire) |
 | I9 | En marche, ampli allumé : `sudo systemctl restart facade` | Boîtier en veille (D-12), l'ampli s'éteint (conséquence de D-13) ; musique non coupée par le Pi | `feature/ir-ampli` | OK 18 déc. 2026 (retour du propriétaire) |
 
+## L — Liaison filaire vers l'ampli (T31, D-23)
+
+Nano v1.11 téléversé (`05_BUILD_AND_TEST.md`, câble USB débranché ensuite
+sauf pour L2), fil D7 → 220 Ω → pointe d'une fiche jack 3,5 mm, GND → corps
+(`docs/images/ir_filaire.svg`). La LED de D4 reste en place.
+
+| Code | Action | Attendu | Bloque la fusion de | OK / KO, date |
+|---|---|---|---|---|
+| L0 | Sur le PC : compilation pour l'ATmega168 (`05_BUILD_AND_TEST.md`) ; boucle de la porteuse au désassemblage | Sans erreur ni avertissement ; 8 128 octets de programme, 349 de mémoire vive ; boucle de `salveIr` toujours à 28 cycles (porteuse inchangée) | `feature/ir-filaire` | OK 19 déc. 2026 (PC) |
+| L1 | Fiche branchée dans « Remote IR Input » (repère 3), boîtier en veille : télécommande d'origine (volume, mise en marche) | L'ampli obéit à sa télécommande : le capteur de façade reste actif | `feature/ir-filaire` | |
+| L2 | Port série ouvert (le Pi redémarre, R9) : `f` puis `a1`, `a0` ; LED D1 masquée (carton sur la LED du boîtier) | Journal `FILAIRE D7 5 V pendant les salves (f1)` ; l'ampli s'allume sur VID3 puis s'éteint par le fil seul. Sinon `f2` puis `a1`, `a0` ; noter le sens retenu | `feature/ir-filaire` | |
+| L3 | D1 masquée, câble USB débranché : refaire I3, I4, I6 et I7 | Mêmes attendus que I3, I4, I6, I7 par le fil seul | `feature/ir-filaire` | |
+| L4 | Ampli allumé, musique à faible volume puis volume nul, fiche branchée puis débranchée | Aucun ronflement ni bruit ajouté par la fiche | `feature/ir-filaire` | |
+| L5 | Couper le secteur du boîtier 10 s, remettre ; `h` au port série si ouvert | Réglage du sens gardé (f1 ou f2 retenu en L2) ; démarrage normal (F13), aucun code envoyé | `feature/ir-filaire` | |
+
 ## V — Veille automatique (T24, D-14)
 
 `facade.py` v1.1 déployé depuis `feature/veille-auto` ; Nano v1.10 et carte
