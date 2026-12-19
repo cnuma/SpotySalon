@@ -2,7 +2,7 @@
 # -----------------------------------------------------------------------------
 # Project   : SpotySalon - face avant : veille / marche, liaison Pi -> Nano
 # File      : /usr/local/bin/facade.py
-# Version   : v1.3  (2026-12-18)
+# Version   : v1.5  (2026-12-19)
 # Signature : #cNumaProd
 # Changelog : v1.0 état veille / marche tenu par le Pi (D-10, D-12) : bouton
 #                  M/A (GPIO17), passage en marche quand une lecture démarre,
@@ -17,6 +17,13 @@
 #           v1.3 délai de veille lu dans /etc/spotysalon/reglages.json (page
 #                de réglage, T18, D-19) : 5 à 120 min ou « jamais », relu
 #                quand le fichier change ; 15 min s'il manque ou est invalide
+#           v1.4 attente de l'heure (T33, D-24) : tant que l'horloge n'est pas
+#                synchronisée et librespot pas lancé, aucune trame ETAT (le
+#                Nano garde son animation d'attente), trame ATTENTE à la
+#                place ; boutons et lecture ignorés pendant ce temps
+#           v1.5 phase du démarrage pour l'écran (T35, D-25) : pendant
+#                l'attente, ETAT=attente et PHASE=reseau|heure|spotify dans
+#                /run/spotysalon/etat ; puis ETAT=veille comme avant
 # -----------------------------------------------------------------------------
 # Seul propriétaire de GPIO17, GPIO11, GPIO9, GPIO10 et GPIO22 (G2). Python du
 # système : il faut python3-libgpiod (API v1), absent de /opt/lcd-venv. Ne touche jamais à
@@ -41,6 +48,8 @@ RUN_DIR     = os.environ.get("FACADE_RUN_DIR", "/run/spotysalon")
 ETAT_FILE   = f"{RUN_DIR}/etat"
 BOUTON_FILE = f"{RUN_DIR}/bouton"
 META_FILE   = os.environ.get("FACADE_META", "/run/librespot/meta.env")
+# Écrit par systemd-timesyncd à la première synchronisation (D-24)
+HEURE_OK_FILE = "/run/systemd/timesync/synchronized"
 
 PAS_S          = 0.02     # boucle principale (G1 : sommeil entre les passes)
 ANTIREBOND     = 3        # passes stables pour valider un appui / relâchement
@@ -53,10 +62,11 @@ INACTIVITE_S   = float(INACTIVITE_ENV or 15 * 60)         # D-14 : défaut
 REGLAGES_FILE  = os.environ.get("FACADE_REGLAGES", "/etc/spotysalon/reglages.json")
 REGLAGES_PERIODE_S = 5.0
 VEILLE_MIN, VEILLE_MAX = 5, 120                           # D-19 (minutes)
+PRET_PERIODE_S = 1.0      # attente de l'heure : contrôle toutes les secondes
 
 # Protocole (nano/README.md) : durées des impulsions hautes, en secondes
 T_DEBUT, T_BIT0, T_BIT1, T_BAS = 0.012, 0.002, 0.006, 0.002
-CMD_ETAT, CMD_NIVEAU, CMD_SURBRILLANCE = 0x01, 0x02, 0x03
+CMD_ETAT, CMD_NIVEAU, CMD_SURBRILLANCE, CMD_ATTENTE = 0x01, 0x02, 0x03, 0x04
 
 
 def crc8(octets):
@@ -148,6 +158,43 @@ def lecture_en_cours(meta):
     return meta.get("STATE") == "playing" and librespot_vivant(meta.get("LIBRESPOT_PID", ""))
 
 
+def librespot_lance():
+    """Vrai si un processus librespot tourne (raspotify passé son attente de l'heure)."""
+    try:
+        pids = [p for p in os.listdir("/proc") if p.isdigit()]
+    except OSError:
+        return False
+    return any(librespot_vivant(p) for p in pids)
+
+
+def systeme_pret():
+    """D-24 : horloge synchronisée et librespot lancé."""
+    return os.path.exists(HEURE_OK_FILE) and librespot_lance()
+
+
+def route_par_defaut():
+    """Vrai si une route par défaut IPv4 est active (réseau prêt)."""
+    try:
+        with open("/proc/net/route", encoding="utf-8") as f:
+            next(f, None)
+            for ligne in f:
+                champs = ligne.split()
+                if len(champs) > 3 and champs[1] == "00000000" and int(champs[3], 16) & 1:
+                    return True
+    except (OSError, ValueError):
+        pass
+    return False
+
+
+def phase_demarrage():
+    """D-25 : ce qu'attend le démarrage, affiché par lcd-watcher."""
+    if not route_par_defaut():
+        return "reseau"
+    if not os.path.exists(HEURE_OK_FILE):
+        return "heure"
+    return "spotify"
+
+
 def lire_inactivite():
     """Délai en secondes, None pour « jamais » (D-19) ; défaut si invalide."""
     if INACTIVITE_ENV:
@@ -175,12 +222,15 @@ def texte_delai(inactivite):
     return "jamais" if inactivite is None else f"{inactivite / 60:g} min"
 
 
-def ecrire_etat(etat, reveils):
-    """Écriture atomique, lisible par lcd-watcher (P3)."""
+def ecrire_etat(etat, reveils, phase=""):
+    """Écriture atomique, lisible par lcd-watcher (P3) ; PHASE en attente (D-25)."""
     os.makedirs(RUN_DIR, exist_ok=True)
     tmp = f"{ETAT_FILE}.tmp"
     with open(tmp, "w", encoding="utf-8") as f:
-        f.write(f"ETAT={etat}\nREVEILS={reveils}\nUPDATED_TS={int(time.time())}\n")
+        f.write(f"ETAT={etat}\nREVEILS={reveils}\n")
+        if phase:
+            f.write(f"PHASE={phase}\n")
+        f.write(f"UPDATED_TS={int(time.time())}\n")
     os.replace(tmp, ETAT_FILE)
 
 
@@ -213,8 +263,13 @@ class Antirebond:
 
 
 class Facade:
-    def __init__(self, lignes):
+    def __init__(self, lignes, pret=systeme_pret, phase=phase_demarrage):
         self.lignes = lignes
+        self.pret = pret                   # D-24 : fin de l'attente de l'heure
+        self.phase_fn = phase              # D-25 : phase affichée par l'écran
+        self.attente = not pret()          # service relancé, Pi prêt : pas d'attente
+        self.phase = ""
+        self.dernier_pret = 0.0
         self.etat = "veille"               # D-12 : veille après la mise sous tension
         self.reveils = 0
         self.lecture = False
@@ -230,7 +285,11 @@ class Facade:
         self.inactivite = lire_inactivite()
         self.date_reglages = date_reglages()
         self.dernier_reglages = time.monotonic()
-        ecrire_etat(self.etat, self.reveils)
+        if self.attente:
+            self.phase = self.phase_fn()
+            ecrire_etat("attente", self.reveils, self.phase)
+        else:
+            ecrire_etat(self.etat, self.reveils)
 
     def changer(self, etat, cause):
         if etat == self.etat:
@@ -263,8 +322,38 @@ class Facade:
         self.lignes.envoyer(CMD_ETAT, 1 if self.etat == "marche" else 0)
         self.dernier_vivant = time.monotonic()
 
+    def passe_attente(self, maintenant):
+        """Attente de l'heure (D-24) : pas d'ETAT, donc le Nano reste dans son
+        animation d'attente ; boutons suivis (antirebond) mais sans effet.
+        Rend vrai quand l'attente se termine."""
+        self.appui_en_cours = self.lignes.ma_appuye()
+        self.stable = 0
+        for n, appuye in self.lignes.boutons_appuyes().items():
+            self.boutons[n].appui_en_cours = appuye
+            self.boutons[n].stable = 0
+        if maintenant - self.dernier_pret >= PRET_PERIODE_S:
+            self.dernier_pret = maintenant
+            if self.pret():
+                self.attente = False
+                self.dernier_niveau = self.dernier_vivant = 0.0   # tout part dans cette même passe
+                self.derniere_activite = maintenant
+                ecrire_etat(self.etat, self.reveils)          # veille : l'écran s'éteint
+                print("heure synchronisée et librespot lancé : fin de l'attente", flush=True)
+                return True
+            phase = self.phase_fn()
+            if phase != self.phase:
+                self.phase = phase
+                ecrire_etat("attente", self.reveils, phase)
+                print(f"attente : {phase}", flush=True)
+        if maintenant - self.dernier_vivant >= VIVANT_S:
+            self.lignes.envoyer(CMD_ATTENTE, 1)
+            self.dernier_vivant = time.monotonic()
+        return False
+
     def passe(self):
         maintenant = time.monotonic()
+        if self.attente and not self.passe_attente(maintenant):
+            return
 
         # Bouton M/A : bascule à l'appui validé, puis attend le relâchement
         appuye = self.lignes.ma_appuye()
@@ -323,7 +412,8 @@ def main():
         print("python3-libgpiod absent", file=sys.stderr)
         return 1
     facade = Facade(Lignes())
-    print(f"démarré : {facade.etat}, délai de veille : {texte_delai(facade.inactivite)}", flush=True)
+    print(f"démarré : {facade.etat}, délai de veille : {texte_delai(facade.inactivite)}"
+          ", attente de l'heure et de librespot", flush=True)
     while True:
         try:
             facade.passe()

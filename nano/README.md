@@ -84,8 +84,10 @@ Trame : début, puis 24 bits, poids fort d'abord : commande, valeur, CRC-8
 | `0x01` ETAT | 0 veille, 1 marche ; sert aussi de « Pi vivant », envoyée au moins toutes les 2 s |
 | `0x02` NIVEAU | niveau perçu des LED en marche (0 à 255) |
 | `0x03` SURBRILLANCE | index du bouton à mettre en avant (0 à 5), 255 = aucun ; prévu pour les radios (T19, T20) |
+| `0x04` ATTENTE | 1 : Pi vivant, mais horloge pas encore synchronisée ou librespot pas lancé (D-24) ; envoyée toutes les 2 s par `facade.py` v1.4 à la place de `ETAT`. Ignorée jusqu'à v1.11 (la vague continue) ; animation propre prévue en T34 (les six LED respirent ensemble) |
 
-Exemples : `ETAT 1` → `01 01 12` ; `ETAT 0` → `01 00 15`.
+Exemples : `ETAT 1` → `01 01 12` ; `ETAT 0` → `01 00 15` ; `ATTENTE 1` →
+`04 01 53`.
 
 ## Port série (115200 bauds)
 
