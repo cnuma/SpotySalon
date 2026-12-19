@@ -225,7 +225,7 @@ sans l'utiliser.
 | `/etc/systemd/system/reglages-web.service` | page `http://raspotify.local`, port 80 | T18 |
 | `/etc/systemd/system/reglages-sauver.path`, `reglages-sauver.service` | copie sur la carte à chaque demande déposée dans `/run/reglages-web/demande.json` | T18 |
 | `/etc/systemd/system/raspotify.service.d/attente-heure.conf` | complément de l'unité du paquet : librespot attend l'horloge synchronisée (D-24) | T33, installé le 19 déc. 2026 (`bbe85ad`), fusionné dans `main` en 1.15.0 |
-| `/usr/local/bin/raspotify-garde.sh`, `/etc/systemd/system/raspotify-garde.service`, `raspotify-garde.timer` | chien de garde : relance raspotify quand la liaison avec Spotify reste perdue (D-24) | T33, idem ; timer activé |
+| `/usr/local/bin/raspotify-garde.sh`, `/etc/systemd/system/raspotify-garde.service`, `raspotify-garde.timer` | chien de garde : relance raspotify quand la liaison avec Spotify reste perdue (D-24), ou 60 s après `Spirc shut down unexpectedly` (v1.1, D-26) | T33, idem ; timer activé ; v1.1 (T36) installée le 19 déc. 2026, fusionnée dans `main` en 1.16.0 |
 | `/etc/spotysalon/reglages.json` | réglages (délai de veille, stations de BP2 à BP4, volume de la radio), écrits par `reglages-sauver`, lus par `facade.py` v1.3 ; **jamais déployé ni versionné** (valeurs du propriétaire) | T18 |
 | `/etc/systemd/system/lcd-daemon.service` | ancienne génération | désactivé (D-03), fichier conservé (T09) |
 | `/etc/raspotify/conf` | configuration de librespot | `LIBRESPOT_ONEVENT=/usr/local/bin/spotify-event.sh` ajouté en fin de fichier |

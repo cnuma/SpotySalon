@@ -492,8 +492,8 @@ qui cite la précédente. Prochain numéro : D-26 (D-20 et D-21 sont pris sur `f
 
 ## D-26 — Le chien de garde relance aussi après « Spirc shut down unexpectedly » (complète D-24)
 
-- Date : 19 décembre 2026 — Statut : proposé (branche
-  `fix/raspotify-garde-spirc`, T36)
+- Date : 19 décembre 2026 — Statut : accepté (H13 et H14 OK le 19 déc.
+  2026, fusionnée dans `main` en 1.16.0 ; H15 à la prochaine panne)
 - Contexte : le 19 déc. 2026 à 17:22:50, librespot a de nouveau perdu sa
   liaison (`Connection to server closed`, puis `Spirc shut down
   unexpectedly` à 17:24:56). Cette fois, un seul `Websocket connection
