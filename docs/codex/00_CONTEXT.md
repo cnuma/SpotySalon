@@ -189,6 +189,12 @@ affiche le splash au premier réveil ; `lcd-splash` v1.2 ne fait plus que
 infrarouge et le met sur VID3 ; au retour en veille, il l'éteint
 (`nano/README.md`).
 
+Démarrage (D-25, T35, branche `fix/raspotify-chien-de-garde`) : `lcd-splash`
+v1.3 affiche `Demarrage` / `Systeme...` ; `facade.py` v1.5 écrit la phase
+attendue (`ETAT=attente`, `PHASE=reseau|heure|spotify`) ; `lcd-watcher`
+v1.6 l'affiche avec le temps écoulé, puis `Pret, en veille` 2 s avant
+l'écran noir.
+
 Au démarrage (jusqu'à v1.9.0), `lcd-splash.service` affiche 3 s `#cNumaProd` et, ligne 2, la
 version et le commit déployé lus dans `/etc/cnuma-release` (par exemple `v1.7.0 63939da` ;
 `*` après le commit si des fichiers non commités ont été déployés). Ce fichier

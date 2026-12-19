@@ -193,6 +193,9 @@ chien de garde de Raspotify ».
 | H6 | Câble réseau débranché : couper le secteur, remettre, attendre 2 min, rebrancher | Vague tant que le réseau manque, raspotify en `activating` ; au retour du réseau, fin d'attente sans autre action | `fix/raspotify-chien-de-garde` | |
 | H7 | Musique en cours, plus de 5 min après le démarrage : `journalctl -u raspotify-garde -b --no-pager` | Aucune relance ; aucune ligne écrite (rien à signaler) | `fix/raspotify-chien-de-garde` | |
 | H8 | Relevé G6 : `systemctl show raspotify-garde -p CPUUsageNSec` après une passe | Quelques dizaines de ms par passe ; `get_throttled` à `0x0` | `fix/raspotify-chien-de-garde` | |
+| H10 | Sur le PC : `python tools/test_lcd_demarrage.py . <dossier vide>` | `RESULTAT OK` (textes, phases, « Pret » puis veille) | `fix/raspotify-chien-de-garde` | OK 19 déc. 2026 (PC) |
+| H11 | Couper le secteur 10 s, remettre, regarder l'écran | `Demarrage` / `Systeme...`, puis `Demarrage  m:ss` avec `Attente reseau` (bref), `Attente heure`, `Lance Spotify...`, puis `Pret, en veille` 2 s et écran noir ; lisible, sans clignotement | `fix/raspotify-chien-de-garde` | |
+| H12 | Pi prêt, en marche : `sudo systemctl restart facade` | Pas d'écran de démarrage : veille directe (D-12) | `fix/raspotify-chien-de-garde` | |
 | H9 | À la prochaine panne : `journalctl -u raspotify-garde -b --no-pager` | `liaison Spotify perdue … : relance de raspotify`, puis l'appareil revient dans Spotify sans intervention | — | |
 
 ## Résultats

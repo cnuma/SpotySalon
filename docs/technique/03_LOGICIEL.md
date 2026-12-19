@@ -27,7 +27,7 @@ peut lire ce qui joue, pas piloter la lecture (pause, morceau suivant).
 | `/run/librespot/lcd_raw.txt` | hook | `lcd-watcher` (détection d'un changement) | titre et artiste bruts, une ligne chacun |
 | `/run/librespot/lcd_cache.txt` | hook | personne (ancienne génération) | titre et artiste tronqués à 16 caractères |
 | `/run/librespot/nowplaying.txt` | hook | personne (aide au diagnostic) | journal des événements, limité à 600 lignes |
-| `/run/spotysalon/etat` | `facade.py` | `lcd-watcher` | `ETAT=veille\|marche`, `REVEILS` (nombre de passages en marche), `UPDATED_TS` |
+| `/run/spotysalon/etat` | `facade.py` | `lcd-watcher` | `ETAT=veille\|marche` (et `attente` avec `PHASE`, v1.5, D-25), `REVEILS` (nombre de passages en marche), `UPDATED_TS` |
 | `/run/spotysalon/bouton` | `facade.py` | personne pour l'instant (futur lecteur de radios, T20) | `BOUTON` (2 à 4, dernier bouton appuyé), `APPUIS` (compteur), `UPDATED_TS` |
 | `/run/spotysalon/splash_vu` | `lcd-watcher` | `lcd-watcher` | repère vide : splash déjà montré depuis la mise sous tension |
 
@@ -152,6 +152,9 @@ Boucle toutes les 20 ms :
   animation d'attente) mais `ATTENTE 1` toutes les 2 s ; boutons et
   lecture ignorés. Ensuite, fonctionnement ci-dessus, sans retour en
   attente.
+- v1.5 (D-25, pas encore sur `main`) : pendant l'attente, `etat` contient
+  `ETAT=attente` et `PHASE=reseau|heure|spotify` (route par défaut,
+  heure synchronisée, librespot lancé), affichés par `lcd-watcher` v1.6.
 - Démarre toujours en veille (D-12) : un redémarrage du service en marche
   ramène en veille, et le Nano éteint l'ampli (D-13).
 - Chaque changement est écrit dans le journal : `marche (bouton M/A)`,

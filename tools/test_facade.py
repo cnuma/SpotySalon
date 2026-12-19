@@ -2,7 +2,7 @@
 # -----------------------------------------------------------------------------
 # Projet    : SpotySalon
 # Fichier   : tools/test_facade.py (lancé sur le PC, jamais installé)
-# Version   : v1.4  (2026-12-19)
+# Version   : v1.5  (2026-12-19)
 # Signature : #cNumaProd
 # Journal   : v1.0 logique de facade.py simulée (faux GPIO, faux meta.env) et
 #             CRC comparé à nano/README.md (T16, test F1)
@@ -11,6 +11,7 @@
 #             v1.3 délai de veille lu dans le fichier de réglages (T18, D-19)
 #             v1.4 attente de l'heure et de librespot avant toute trame ETAT
 #                  (T33, D-24)
+#             v1.5 phase du démarrage écrite pour l'écran (T35, D-25)
 # Usage     : python tools/test_facade.py . <dossier temporaire vide>
 # -----------------------------------------------------------------------------
 import sys, os, importlib.util, time
@@ -151,10 +152,15 @@ os.remove(tmp+"/reglages.json"); fa.dernier_reglages = 0; fa.passe()
 verif("fichier supprimé : 15 min", fa.inactivite == 900)
 # --- v1.4 : attente de l'heure et de librespot (T33, D-24) ---
 verif("CRC ATTENTE 1 (README : 04 01 53)", f.crc8((4,1)) == 0x53)
-pret = [False]
-L = Faux(); fa = f.Facade(L, pret=lambda: pret[0])
+pret = [False]; phase = ["reseau"]
+L = Faux(); fa = f.Facade(L, pret=lambda: pret[0], phase=lambda: phase[0])
+verif("attente : ETAT=attente PHASE=reseau pour l'écran", "ETAT=attente" in lire() and "PHASE=reseau" in lire())
 fa.passe()
 verif("attente : ATTENTE 1 envoyée, aucune trame ETAT", L.trames == [(4,1)])
+phase[0] = "heure"; fa.dernier_pret = 0; fa.passe()
+verif("phase heure écrite", "PHASE=heure" in lire() and "ETAT=attente" in lire())
+phase[0] = "spotify"; fa.dernier_pret = 0; fa.passe()
+verif("phase spotify écrite", "PHASE=spotify" in lire())
 L.appui=True
 for _ in range(10): fa.passe()
 verif("attente : M/A ignoré", fa.etat == "veille" and all(c != 1 for c,_ in L.trames))
@@ -169,6 +175,7 @@ verif("attente : ATTENTE répétée toutes les 2 s", L.trames[n:] == [(4,1)])
 open(tmp+"/rl/meta.env","w").write("STATE=stopped\n")
 pret[0] = True; fa.dernier_pret = 0; n = len(L.trames); fa.passe()
 verif("heure OK : niveau, surbrillance puis ETAT 0, en veille", L.trames[n:] == [(2,50),(3,255),(1,0)] and fa.etat == "veille")
+verif("heure OK : fichier en ETAT=veille, sans PHASE", "ETAT=veille" in lire() and "PHASE" not in lire())
 for _ in range(10): fa.passe()
 verif("M/A et BP3 tenus pendant la fin de l'attente : pas d'appui compté", fa.etat == "veille")
 L.appui=False; L.bp[3]=False
@@ -178,5 +185,9 @@ for _ in range(4): fa.passe()
 verif("après l'attente : M/A -> marche", fa.etat == "marche")
 pret[0] = False; fa.dernier_pret = 0; fa.passe()
 verif("attente sans retour (raspotify relancé ensuite)", not fa.attente and fa.etat == "marche")
+# phase réelle : lecture de /proc/net/route simulée par la fonction elle-même
+verif("phase_demarrage rend une phase connue", f.phase_demarrage() in ("reseau", "heure", "spotify"))
+L = Faux(); fa = f.Facade(L, pret=lambda: True, phase=lambda: "reseau")
+verif("service relancé, Pi prêt : pas d'attente ni de phase", not fa.attente and "ETAT=veille" in lire() and "PHASE" not in lire())
 print("RESULTAT", "OK" if ok else "KO")
 sys.exit(0 if ok else 1)

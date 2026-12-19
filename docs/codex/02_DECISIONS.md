@@ -3,7 +3,7 @@
 Format : contexte, décision, options étudiées, justification, conséquences,
 date, statut (proposé, accepté, remplacé, abandonné). Une décision acceptée
 ne se modifie pas en silence : elle est remplacée par une nouvelle décision
-qui cite la précédente. Prochain numéro : D-25 (D-20 et D-21 sont pris sur `feature/radios`, D-23 sur
+qui cite la précédente. Prochain numéro : D-26 (D-20 et D-21 sont pris sur `feature/radios`, D-23 sur
 `feature/ir-filaire`).
 
 ## D-01 — Raspotify comme seul lecteur
@@ -463,3 +463,29 @@ qui cite la précédente. Prochain numéro : D-25 (D-20 et D-21 sont pris sur `f
   tension (synchronisation relevée 33 s après le démarrage, 19 déc. 2026).
   Sans internet au démarrage, le boîtier reste dans son animation
   d'attente, sans réaction aux boutons.
+
+## D-25 — L'écran montre les phases du démarrage, puis la veille (complète D-12)
+
+- Date : 19 décembre 2026 — Statut : proposé (branche
+  `fix/raspotify-chien-de-garde`, tests H10 à H12 à faire)
+- Contexte : avec D-24, le démarrage attend le réseau, l'heure puis
+  Spotify ; écran noir pendant tout ce temps (D-12), rien ne dit ce qui
+  est attendu.
+- Décision (propriétaire, 19 déc. 2026) : l'écran est allumé pendant le
+  démarrage et dit ce qui est attendu, puis s'éteint en veille comme avant :
+  - `lcd-splash` v1.3, au plus tôt : `Demarrage` / `Systeme...` ;
+  - `facade.py` v1.5 écrit `ETAT=attente` et `PHASE=reseau|heure|spotify`
+    dans `/run/spotysalon/etat` ; `lcd-watcher` v1.6 affiche ligne 1
+    `Demarrage` et le temps depuis la mise sous tension (`m:ss`), ligne 2
+    `Attente reseau`, `Attente heure` ou `Lance Spotify...` ;
+  - fin de l'attente : `Pret, en veille` pendant 2 s, puis écran noir et
+    rétroéclairage éteint (D-11) ; le splash de version reste au premier
+    réveil (D-12) ;
+  - un redémarrage de `facade` avec le Pi déjà prêt ne repasse pas par ces
+    écrans.
+- Options étudiées : garder l'écran noir (D-12) ; montrer la version
+  pendant le démarrage (gardée au premier réveil).
+- Conséquences : D-12 reste vraie pour la face avant (veille, ampli
+  éteint) ; seul l'écran s'allume quelques dizaines de secondes à la mise
+  sous tension. Réseau : route par défaut IPv4 présente
+  (`/proc/net/route`) ; heure : `/run/systemd/timesync/synchronized`.

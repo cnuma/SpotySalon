@@ -2,7 +2,7 @@
 # -----------------------------------------------------------------------------
 # Project   : SpotySalon - face avant : veille / marche, liaison Pi -> Nano
 # File      : /usr/local/bin/facade.py
-# Version   : v1.4  (2026-12-19)
+# Version   : v1.5  (2026-12-19)
 # Signature : #cNumaProd
 # Changelog : v1.0 état veille / marche tenu par le Pi (D-10, D-12) : bouton
 #                  M/A (GPIO17), passage en marche quand une lecture démarre,
@@ -21,6 +21,9 @@
 #                synchronisée et librespot pas lancé, aucune trame ETAT (le
 #                Nano garde son animation d'attente), trame ATTENTE à la
 #                place ; boutons et lecture ignorés pendant ce temps
+#           v1.5 phase du démarrage pour l'écran (T35, D-25) : pendant
+#                l'attente, ETAT=attente et PHASE=reseau|heure|spotify dans
+#                /run/spotysalon/etat ; puis ETAT=veille comme avant
 # -----------------------------------------------------------------------------
 # Seul propriétaire de GPIO17, GPIO11, GPIO9, GPIO10 et GPIO22 (G2). Python du
 # système : il faut python3-libgpiod (API v1), absent de /opt/lcd-venv. Ne touche jamais à
@@ -169,6 +172,29 @@ def systeme_pret():
     return os.path.exists(HEURE_OK_FILE) and librespot_lance()
 
 
+def route_par_defaut():
+    """Vrai si une route par défaut IPv4 est active (réseau prêt)."""
+    try:
+        with open("/proc/net/route", encoding="utf-8") as f:
+            next(f, None)
+            for ligne in f:
+                champs = ligne.split()
+                if len(champs) > 3 and champs[1] == "00000000" and int(champs[3], 16) & 1:
+                    return True
+    except (OSError, ValueError):
+        pass
+    return False
+
+
+def phase_demarrage():
+    """D-25 : ce qu'attend le démarrage, affiché par lcd-watcher."""
+    if not route_par_defaut():
+        return "reseau"
+    if not os.path.exists(HEURE_OK_FILE):
+        return "heure"
+    return "spotify"
+
+
 def lire_inactivite():
     """Délai en secondes, None pour « jamais » (D-19) ; défaut si invalide."""
     if INACTIVITE_ENV:
@@ -196,12 +222,15 @@ def texte_delai(inactivite):
     return "jamais" if inactivite is None else f"{inactivite / 60:g} min"
 
 
-def ecrire_etat(etat, reveils):
-    """Écriture atomique, lisible par lcd-watcher (P3)."""
+def ecrire_etat(etat, reveils, phase=""):
+    """Écriture atomique, lisible par lcd-watcher (P3) ; PHASE en attente (D-25)."""
     os.makedirs(RUN_DIR, exist_ok=True)
     tmp = f"{ETAT_FILE}.tmp"
     with open(tmp, "w", encoding="utf-8") as f:
-        f.write(f"ETAT={etat}\nREVEILS={reveils}\nUPDATED_TS={int(time.time())}\n")
+        f.write(f"ETAT={etat}\nREVEILS={reveils}\n")
+        if phase:
+            f.write(f"PHASE={phase}\n")
+        f.write(f"UPDATED_TS={int(time.time())}\n")
     os.replace(tmp, ETAT_FILE)
 
 
@@ -234,10 +263,12 @@ class Antirebond:
 
 
 class Facade:
-    def __init__(self, lignes, pret=systeme_pret):
+    def __init__(self, lignes, pret=systeme_pret, phase=phase_demarrage):
         self.lignes = lignes
         self.pret = pret                   # D-24 : fin de l'attente de l'heure
-        self.attente = True
+        self.phase_fn = phase              # D-25 : phase affichée par l'écran
+        self.attente = not pret()          # service relancé, Pi prêt : pas d'attente
+        self.phase = ""
         self.dernier_pret = 0.0
         self.etat = "veille"               # D-12 : veille après la mise sous tension
         self.reveils = 0
@@ -254,7 +285,11 @@ class Facade:
         self.inactivite = lire_inactivite()
         self.date_reglages = date_reglages()
         self.dernier_reglages = time.monotonic()
-        ecrire_etat(self.etat, self.reveils)
+        if self.attente:
+            self.phase = self.phase_fn()
+            ecrire_etat("attente", self.reveils, self.phase)
+        else:
+            ecrire_etat(self.etat, self.reveils)
 
     def changer(self, etat, cause):
         if etat == self.etat:
@@ -302,8 +337,14 @@ class Facade:
                 self.attente = False
                 self.dernier_niveau = self.dernier_vivant = 0.0   # tout part dans cette même passe
                 self.derniere_activite = maintenant
+                ecrire_etat(self.etat, self.reveils)          # veille : l'écran s'éteint
                 print("heure synchronisée et librespot lancé : fin de l'attente", flush=True)
                 return True
+            phase = self.phase_fn()
+            if phase != self.phase:
+                self.phase = phase
+                ecrire_etat("attente", self.reveils, phase)
+                print(f"attente : {phase}", flush=True)
         if maintenant - self.dernier_vivant >= VIVANT_S:
             self.lignes.envoyer(CMD_ATTENTE, 1)
             self.dernier_vivant = time.monotonic()
