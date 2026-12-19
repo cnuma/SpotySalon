@@ -128,7 +128,12 @@ Un problème d'alimentation a existé par le passé (symptôme non retrouvé). L
 17 décembre, une sous-tension de 12 s a été relevée pendant un démarrage ; le
 comportement pendant plusieurs jours de lecture reste à relever (T08). Le
 journal système n'est pas persistant : les messages d'un démarrage précédent
-sont perdus.
+sont perdus. Le 19 décembre vers 16:18, le Pi a redémarré sans action du
+propriétaire : `get_rsts=1000` (remise sous tension), chien de garde
+matériel non armé (`RuntimeWatchdogUSec=0`), mémoire et couche en RAM
+quasi vides, aucun redémarrage programmé. Cause à trouver : redémarrage du
+Nano (journal des causes en EEPROM à lire, T34), alimentation du Pi (T08)
+ou secteur.
 
 ## 3. Logiciels
 

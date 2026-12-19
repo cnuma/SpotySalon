@@ -42,7 +42,11 @@ n'en recopie aucun. Un piège qui ne vaut plus est barré, avec sa date.
   `systemctl status` dit `active (running)` et systemd ne relance rien,
   mais l'appareil ne répond plus dans Spotify. Remède :
   `sudo systemctl restart raspotify` ; automatique depuis D-24
-  (`raspotify-garde`).
+  (`raspotify-garde`). **La panne peut aussi être muette** (19 déc. 2026,
+  17:24) : un seul échec websocket, puis plus rien dans le journal ; seul
+  `Spirc shut down unexpectedly` la signale (D-26). Pour la voir, ne pas
+  filtrer sur `-p warning` en enlevant les lignes `context info` : lire
+  `journalctl -u raspotify -b` en entier.
 - **DJ de Spotify non pris en charge** (18 déc. 2026) : avec la playlist DJ
   (`automix.mode: radio`), librespot 0.8.0 ne charge pas la suite
   (`Invalid state { the provided context has no tracks }`, puis

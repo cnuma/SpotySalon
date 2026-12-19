@@ -489,3 +489,34 @@ qui cite la précédente. Prochain numéro : D-26 (D-20 et D-21 sont pris sur `f
   éteint) ; seul l'écran s'allume quelques dizaines de secondes à la mise
   sous tension. Réseau : route par défaut IPv4 présente
   (`/proc/net/route`) ; heure : `/run/systemd/timesync/synchronized`.
+
+## D-26 — Le chien de garde relance aussi après « Spirc shut down unexpectedly » (complète D-24)
+
+- Date : 19 décembre 2026 — Statut : proposé (branche
+  `fix/raspotify-garde-spirc`, T36)
+- Contexte : le 19 déc. 2026 à 17:22:50, librespot a de nouveau perdu sa
+  liaison (`Connection to server closed`, puis `Spirc shut down
+  unexpectedly` à 17:24:56). Cette fois, un seul `Websocket connection
+  failed`, puis plus rien : la panne est restée muette. Le seuil de D-24
+  (20 échecs en 3 min) n'a jamais été atteint et `raspotify-garde` v1.0
+  n'a pas relancé raspotify ; la musique s'est arrêtée, l'écran est resté
+  sur le dernier morceau à 0:00, le Pi n'a pas redémarré. Le journal ne
+  garde que les avertissements et les erreurs : aucun message ne dit que
+  librespot s'est repris.
+- Décision : `raspotify-garde` v1.1 garde le signe de D-24 (signe A) et en
+  ajoute un second (signe B) : **`Spirc shut down unexpectedly` écrit par le
+  processus librespot en cours** (filtre `_PID` sur le `MainPID` de
+  raspotify : une panne d'avant une relance ne compte plus), il y a plus de
+  **60 s**. Pas de délai de 5 min après le démarrage pour ce signe : il
+  n'apparaît qu'en panne. Même limite : 3 relances par heure au plus,
+  écrites dans le journal.
+- Options étudiées : se fier à l'état de la sortie ALSA (`state: RUNNING`)
+  pour ne pas relancer une lecture qui aurait repris (écarté : librespot
+  peut garder la sortie ouverte, l'état ne prouve pas que Spotify répond) ;
+  relancer sur `Connection to server closed` seul (écarté : librespot peut
+  s'en remettre, Spirc tombe environ 2 min plus tard s'il n'y arrive pas).
+- Conséquences : la musique revient environ 1 à 2 min après la chute de
+  Spirc (60 s de grâce, puis la passe suivante du timer), il faut relancer
+  la lecture depuis le téléphone. Si librespot se reprenait seul après la
+  chute de Spirc, il serait relancé quand même : coupure de quelques
+  secondes, acceptée.
