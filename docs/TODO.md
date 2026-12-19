@@ -6,7 +6,7 @@ Liste unique du reste à faire (G14).
   dépendances (décider avant de coder, le matériel avant le code). Un changement
   d'ordre se décide avec le propriétaire.
 - **Numéro :** la colonne « N° » identifie le sujet (`T01`, `T02`…). Il ne change
-  jamais et n'est jamais réattribué (prochain : `T36` ; `T30` et `T31` pris sur `docs/ir-deux-diodes` et `feature/ir-filaire`, `T32` réservé à cette dernière ; `T26` non attribué). Les documents citent ce
+  jamais et n'est jamais réattribué (prochain : `T37` ; `T30` et `T31` pris sur `docs/ir-deux-diodes` et `feature/ir-filaire`, `T32` réservé à cette dernière ; `T26` non attribué). Les documents citent ce
   numéro, jamais l'ordre.
 - **Tests :** ils sont dans `docs/CAHIER_DE_TESTS.md` (G13).
 - **Fini :** une ligne terminée passe dans l'historique, en bas, avec sa date.
@@ -51,3 +51,4 @@ Liste unique du reste à faire (G14).
 | 18 déc. 2026 | T18 | Page de réglage `http://raspotify.local` (D-15, D-16, D-19) : délai de veille de 5 à 120 min ou « jamais », stations de BP2 à BP4, volume de la radio ; réglages écrits sur la couche réelle de la carte protection active ; `reglages.py` v1.0, `facade.py` v1.3 ; tests W1 à W12 OK ; fusionnée dans `main` en 1.14.0 |
 | 19 déc. 2026 | T33 | Raspotify plantée (liaison Spotify perdue, librespot vivant) : raspotify attend l'heure synchronisée, `facade.py` v1.4 garde la vague du Nano jusque-là (trame `ATTENTE`, boutons ignorés), chien de garde `raspotify-garde` (D-24) ; tests H1 à H3, H5, H7, H8 OK (H4, H6 restent à faire), fusionnée dans `main` en 1.15.0 |
 | 19 déc. 2026 | T35 | Écran pendant le démarrage : phases réseau, heure, Spotify, puis `Pret, en veille` avant l'écran noir (D-25) ; `lcd-splash` v1.3, `facade.py` v1.5, `lcd-watcher` v1.6 ; tests H10 à H12 OK, fusionnée dans `main` en 1.15.0 |
+| 19 déc. 2026 | T36 | Chien de garde `raspotify-garde` v1.1 : relance aussi 60 s après `Spirc shut down unexpectedly` du librespot en cours (panne muette du 19 déc. 2026, 17:24 ; D-26) ; tests H13, H14 OK (H15 à la prochaine panne), fusionnée dans `main` en 1.16.0 |

@@ -489,7 +489,12 @@ réinstaller `facade.py` v1.3 depuis `/var/backups/spotysalon/<date-heure>/`,
 `sudo systemctl daemon-reload`, refermer.
 
 Sur le PC : `python tools/test_facade.py . <dossier vide>` et
-`bash tools/test_raspotify_garde.sh . <dossier vide>` (H1).
+`bash tools/test_raspotify_garde.sh . <dossier vide>` (H1, H13).
+
+Depuis la v1.1 (D-26), le chien de garde relance aussi 60 s après
+`Spirc shut down unexpectedly` écrit par le librespot en cours. Pour le
+vérifier en panne :
+`journalctl _PID=$(systemctl show raspotify -p MainPID --value) --no-pager | grep Spirc`.
 
 ## Tests sur le Pi
 

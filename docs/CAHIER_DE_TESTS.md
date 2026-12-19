@@ -196,7 +196,10 @@ chien de garde de Raspotify ».
 | H10 | Sur le PC : `python tools/test_lcd_demarrage.py . <dossier vide>` | `RESULTAT OK` (textes, phases, « Pret » puis veille) | `fix/raspotify-chien-de-garde` (fusionnée) | OK 19 déc. 2026 (PC) |
 | H11 | Couper le secteur 10 s, remettre, regarder l'écran | `Demarrage` / `Systeme...`, puis `Demarrage  m:ss` avec `Attente reseau` (bref), `Attente heure`, `Lance Spotify...`, puis `Pret, en veille` 2 s et écran noir ; lisible, sans clignotement | `fix/raspotify-chien-de-garde` (fusionnée) | OK 19 déc. 2026 (retour du propriétaire : « messages clairs ») |
 | H12 | Pi prêt, en marche : `sudo systemctl restart facade` | Pas d'écran de démarrage : veille directe (D-12) | `fix/raspotify-chien-de-garde` (fusionnée) | OK 19 déc. 2026 (retour du propriétaire : « messages clairs ») |
-| H9 | À la prochaine panne : `journalctl -u raspotify-garde -b --no-pager` | `liaison Spotify perdue … : relance de raspotify`, puis l'appareil revient dans Spotify sans intervention | — | |
+| H9 | À la prochaine panne : `journalctl -u raspotify-garde -b --no-pager` | `liaison Spotify perdue … : relance de raspotify`, puis l'appareil revient dans Spotify sans intervention | — | KO 19 déc. 2026 avec v1.0 : panne muette à 17:24 (`Spirc shut down unexpectedly`, un seul échec websocket), aucune relance ; corrigé par T36 (H13 à H15) |
+| H13 | Sur le PC : `bash tools/test_raspotify_garde.sh . <dossier vide>` | `RESULTAT OK` (21 cas, dont 9 du signe B : délai de grâce, PID précédent, limite par heure) | `fix/raspotify-garde-spirc` (fusionnée) | OK 19 déc. 2026 (PC) |
+| H14 | Après le cycle de déploiement : `head -n 6 /usr/local/bin/raspotify-garde.sh` ; musique en cours, plus de 5 min après le démarrage : `journalctl -u raspotify-garde -b --no-pager` | Version v1.1 ; aucune relance | `fix/raspotify-garde-spirc` (fusionnée) | OK 19 déc. 2026 (retour du propriétaire : déploiement fait, v1.1 installée) |
+| H15 | À la prochaine panne (`Spirc shut down unexpectedly` dans `journalctl -u raspotify -b`) | Dans les 2 min : `liaison Spotify perdue (Spirc arrêté il y a … s …) : relance de raspotify` dans `journalctl -u raspotify-garde`, l'appareil revient dans Spotify | — | |
 
 ## Résultats
 
