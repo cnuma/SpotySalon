@@ -419,8 +419,8 @@ qui cite la précédente. Prochain numéro : D-26 (D-20 et D-21 sont pris sur `f
 
 ## D-24 — Spotify seulement avec l'heure juste ; chien de garde de librespot
 
-- Date : 19 décembre 2026 — Statut : proposé (branche
-  `fix/raspotify-chien-de-garde`, tests H à faire)
+- Date : 19 décembre 2026 — Statut : accepté (tests H OK le 19 déc. 2026,
+  fusionnée dans `main` en 1.15.0 ; H4 et H6 restent à faire)
 - Contexte : le 19 déc. 2026, librespot a perdu sa liaison avec Spotify
   (`Connection to server closed`, puis `Spirc shut down unexpectedly`) et
   ne l'a jamais retrouvée : `Websocket connection failed` toutes les 6 s,
@@ -466,8 +466,8 @@ qui cite la précédente. Prochain numéro : D-26 (D-20 et D-21 sont pris sur `f
 
 ## D-25 — L'écran montre les phases du démarrage, puis la veille (complète D-12)
 
-- Date : 19 décembre 2026 — Statut : proposé (branche
-  `fix/raspotify-chien-de-garde`, tests H10 à H12 à faire)
+- Date : 19 décembre 2026 — Statut : accepté (H10 à H12 OK le 19 déc.
+  2026, fusionnée dans `main` en 1.15.0)
 - Contexte : avec D-24, le démarrage attend le réseau, l'heure puis
   Spotify ; écran noir pendant tout ce temps (D-12), rien ne dit ce qui
   est attendu.
