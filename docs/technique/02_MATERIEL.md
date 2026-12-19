@@ -164,7 +164,9 @@ série avec DTR redémarre le Nano, donc coupe le Pi (R9).
   D1′, cathode sur le collecteur du 2N4401 (même point que D1). Environ
   106 mA de crête dans le transistor (600 mA au plus ; 4,3 mA de base
   suffisent à le saturer), calcul non mesuré. R1′ côté boîtier, câble à 2 fils
-  torsadés jusqu'à D1′. Jamais deux diodes sur une seule résistance : celle
+  torsadés jusqu'à D1′. L'ampli est au-dessus du boîtier : D1 ne l'atteint
+  que par reflet (pertes), d'où D1′, à placer à quelques centimètres de la
+  fenêtre infrarouge de l'ampli et pointée vers elle. Jamais deux diodes sur une seule résistance : celle
   dont le seuil est le plus bas prendrait presque tout le courant.
 - R3 10 kΩ garde la diode éteinte pendant le démarrage du Nano.
 - Connecteur à 3 broches, vu côté composants : GND – D4 – +5V. Diode
