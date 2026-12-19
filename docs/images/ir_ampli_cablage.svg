@@ -167,7 +167,7 @@
     <text x="20" y="630">fil retiré → diode éteinte. Rien ne s'allume : vérifier le sens de la diode, puis l'ordre E, B, C du transistor.</text>
     <text x="20" y="656" font-weight="bold">Connecteur de la petite carte (3 broches), vu côté composants : GND – D4 – +5V.</text>
     <text x="20" y="676">D4 est au milieu : un connecteur branché à l'envers inverse GND et +5V. Repérer le sens (point de couleur, fil noir côté GND).</text>
-    <text x="20" y="700" font-weight="bold">Diode déportée D1′ (T30) : R1′ 68 Ω sur le +5V, côté boîtier ; câble à 2 fils torsadés jusqu'à D1′, près de l'ampli ;</text>
+    <text x="20" y="700" font-weight="bold">Diode déportée D1′ (T30) : R1′ 68 Ω sur le +5V, côté boîtier ; câble à 2 fils torsadés jusqu'à D1′, sur la façade de l'ampli (ir_diode_deportee.svg) ;</text>
     <text x="20" y="718">anode (patte longue) côté R1′, cathode (patte courte) ramenée sur C du 2N4401, au même point que la cathode de D1.</text>
   </g>
 </svg>

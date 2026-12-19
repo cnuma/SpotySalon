@@ -172,8 +172,9 @@ série avec DTR redémarre le Nano, donc coupe le Pi (R9).
   dessous l'ampli. Jamais deux diodes sur une seule résistance : celle
   dont le seuil est le plus bas prendrait presque tout le courant.
 - R3 10 kΩ garde la diode éteinte pendant le démarrage du Nano.
-- Connecteur à 3 broches, vu côté composants : GND – D4 – +5V. Diode
-  tournée vers la fenêtre infrarouge de l'ampli.
+- Connecteur à 3 broches, vu côté composants : GND – D4 – +5V.
+
+![Diode déportée D1′ : ajout sur la carte et pose sur l'ampli](../images/ir_diode_deportee.svg)
 
 ## Audio et écran
 
@@ -219,4 +220,5 @@ avant (date de prise non conservée).
 | DAC et face arrière | `boitier-dac-arriere.jpg` |
 | Module I2C de l'écran | `lcd-module-i2c.jpg` |
 | Émetteur infrarouge, schéma et câblage | `ir_ampli_cablage.svg` |
+| Diode infrarouge déportée D1′ (T30) : ajout sur la carte, pose sur l'ampli | `ir_diode_deportee.svg` |
 | Schéma EasyEDA de la carte d'interface (21 mars 2022) | attendu |
