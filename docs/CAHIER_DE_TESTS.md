@@ -186,7 +186,7 @@ chien de garde de Raspotify ».
 | Code | Action | Attendu | Bloque la fusion de | OK / KO, date |
 |---|---|---|---|---|
 | H1 | Sur le PC : `python tools/test_facade.py . <dossier vide>` et `bash tools/test_raspotify_garde.sh . <dossier vide>` | `RESULTAT OK` pour les deux | `fix/raspotify-chien-de-garde` | OK 19 déc. 2026 (PC) |
-| H2 | Après le cycle de déploiement : `systemctl cat raspotify` ; `systemctl list-timers raspotify-garde.timer` | Le complément `attente-heure.conf` apparaît après l'unité du paquet ; le timer est programmé | `fix/raspotify-chien-de-garde` | |
+| H2 | Après le cycle de déploiement : `systemctl cat raspotify` ; `systemctl list-timers raspotify-garde.timer` | Le complément `attente-heure.conf` apparaît après l'unité du paquet ; le timer est programmé (première passe 5 min après le démarrage, puis chaque minute) | `fix/raspotify-chien-de-garde` | OK 19 déc. 2026 : `bbe85ad` déployé, protection refermée (`overlay`), `attente-heure.conf` présent dans `/media/root-ro`, `ExecStartPre` chargé, timer programmé, `raspotify`, `facade`, `lcd-watcher` actifs |
 | H3 | Couper le secteur 10 s, remettre, observer la face avant | Vague jusqu'à l'heure synchronisée (environ 30 s de plus qu'avant), puis fin d'attente et veille ; dans le journal, `Initial clock synchronization` avant le démarrage de librespot | `fix/raspotify-chien-de-garde` | |
 | H4 | Pendant la vague de H3 : chercher `SpotiPi - Salon` dans Spotify, appuyer sur M/A et BP2 | Appareil absent de Spotify ; appuis sans effet (ampli éteint) | `fix/raspotify-chien-de-garde` | |
 | H5 | Après H3 : lancer un morceau, appuyer sur M/A | Comme F6 et F5 : réveil, lecture, puis veille | `fix/raspotify-chien-de-garde` | |
