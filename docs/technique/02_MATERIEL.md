@@ -34,7 +34,7 @@ arrière.
 | Face avant | 6 boutons lumineux : M/A puis BP1 à BP5, de gauche à droite | M/A : veille / marche ; BP2 à BP4 : réveil, futurs boutons radio (D-18) ; BP1 et BP5 non lus |
 | Encodeur | rotatif avec bouton, câblé | non utilisé (D-06) |
 | Émetteur infrarouge | petite carte : diode 940 nm, transistor 2N4401 | télécommande de l'ampli (D-13) |
-| Ampli | Harman Kardon ancien (modèle à préciser), entrée VID3 | hors boîtier |
+| Ampli | Harman Kardon AVR 235, entrée VID3 ; récepteur infrarouge en haut à gauche de la zone d'affichage (repère 32 du manuel) | hors boîtier |
 
 ## Alimentation
 
@@ -166,7 +166,10 @@ série avec DTR redémarre le Nano, donc coupe le Pi (R9).
   suffisent à le saturer), calcul non mesuré. R1′ côté boîtier, câble à 2 fils
   torsadés jusqu'à D1′. L'ampli est au-dessus du boîtier : D1 ne l'atteint
   que par reflet (pertes), d'où D1′, à placer à quelques centimètres de la
-  fenêtre infrarouge de l'ampli et pointée vers elle. Jamais deux diodes sur une seule résistance : celle
+  fenêtre infrarouge de l'ampli et pointée vers elle : de préférence collée
+  sur la façade à 1 ou 2 cm de la fenêtre (en haut à gauche de la zone
+  d'affichage), car la fenêtre est trop haute pour être bien visée depuis
+  dessous l'ampli. Jamais deux diodes sur une seule résistance : celle
   dont le seuil est le plus bas prendrait presque tout le courant.
 - R3 10 kΩ garde la diode éteinte pendant le démarrage du Nano.
 - Connecteur à 3 broches, vu côté composants : GND – D4 – +5V. Diode
@@ -196,7 +199,7 @@ Relevés regroupés dans T28.
 | Point | Où le noter |
 |---|---|
 | Conformité de la carte réelle au schéma de 2022 | `00_CONTEXT.md` § 2 |
-| Modèle de l'ampli ; DAC branché sur le hub | `00_CONTEXT.md` § 2 |
+| DAC branché sur le hub | `00_CONTEXT.md` § 2 |
 | Tension reçue par le Pi (après fusible, transistor, nappe) | T08 |
 | Résistances de tirage du module I2C du LCD | `00_CONTEXT.md` § 2 |
 | Réparation de BP5 | T21 |
