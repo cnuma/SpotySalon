@@ -2,13 +2,15 @@
 # -----------------------------------------------------------------------------
 # Projet    : SpotySalon
 # Fichier   : tools/test_facade.py (lancé sur le PC, jamais installé)
-# Version   : v1.3  (2026-12-18)
+# Version   : v1.4  (2026-12-19)
 # Signature : #cNumaProd
 # Journal   : v1.0 logique de facade.py simulée (faux GPIO, faux meta.env) et
 #             CRC comparé à nano/README.md (T16, test F1)
 #             v1.1 veille après 15 min sans lecture (T24, D-14)
 #             v1.2 boutons BP2 à BP4 : réveil, surbrillance, fichier bouton (T17, D-18)
 #             v1.3 délai de veille lu dans le fichier de réglages (T18, D-19)
+#             v1.4 attente de l'heure et de librespot avant toute trame ETAT
+#                  (T33, D-24)
 # Usage     : python tools/test_facade.py . <dossier temporaire vide>
 # -----------------------------------------------------------------------------
 import sys, os, importlib.util, time
@@ -32,7 +34,7 @@ class Faux:
     def boutons_appuyes(s): return dict(s.bp)
     def envoyer(s,c,v): s.trames.append((c,v))
 open(tmp+"/rl/meta.env","w").write("STATE=stopped\n")
-L = Faux(); fa = f.Facade(L)
+L = Faux(); fa = f.Facade(L, pret=lambda: True)
 lire = lambda: open(tmp+"/run/etat").read()
 verif("démarrage en veille", "ETAT=veille" in lire())
 fa.passe(); verif("niveau, surbrillance (aucune) puis état envoyés", L.trames[:3] == [(2,50),(3,255),(1,0)])
@@ -147,5 +149,34 @@ for mauvais in ('{"veille": 3}', '{"veille": 121}', '{"veille": true}', '{"veill
     verif(f"fichier invalide {mauvais!r} : 15 min", fa.inactivite == 900)
 os.remove(tmp+"/reglages.json"); fa.dernier_reglages = 0; fa.passe()
 verif("fichier supprimé : 15 min", fa.inactivite == 900)
+# --- v1.4 : attente de l'heure et de librespot (T33, D-24) ---
+verif("CRC ATTENTE 1 (README : 04 01 53)", f.crc8((4,1)) == 0x53)
+pret = [False]
+L = Faux(); fa = f.Facade(L, pret=lambda: pret[0])
+fa.passe()
+verif("attente : ATTENTE 1 envoyée, aucune trame ETAT", L.trames == [(4,1)])
+L.appui=True
+for _ in range(10): fa.passe()
+verif("attente : M/A ignoré", fa.etat == "veille" and all(c != 1 for c,_ in L.trames))
+L.bp[3]=True
+for _ in range(10): fa.passe()
+verif("attente : BP3 ignoré", fa.etat == "veille" and all(c not in (1,3) for c,_ in L.trames))
+open(tmp+"/rl/meta.env","w").write("STATE=playing\n"); fa.dernier_meta = 0
+for _ in range(3): fa.passe()
+verif("attente : lecture ignorée", fa.etat == "veille")
+n = len(L.trames); fa.dernier_vivant = time.monotonic() - 3; fa.passe()
+verif("attente : ATTENTE répétée toutes les 2 s", L.trames[n:] == [(4,1)])
+open(tmp+"/rl/meta.env","w").write("STATE=stopped\n")
+pret[0] = True; fa.dernier_pret = 0; n = len(L.trames); fa.passe()
+verif("heure OK : niveau, surbrillance puis ETAT 0, en veille", L.trames[n:] == [(2,50),(3,255),(1,0)] and fa.etat == "veille")
+for _ in range(10): fa.passe()
+verif("M/A et BP3 tenus pendant la fin de l'attente : pas d'appui compté", fa.etat == "veille")
+L.appui=False; L.bp[3]=False
+for _ in range(4): fa.passe()
+L.appui=True
+for _ in range(4): fa.passe()
+verif("après l'attente : M/A -> marche", fa.etat == "marche")
+pret[0] = False; fa.dernier_pret = 0; fa.passe()
+verif("attente sans retour (raspotify relancé ensuite)", not fa.attente and fa.etat == "marche")
 print("RESULTAT", "OK" if ok else "KO")
 sys.exit(0 if ok else 1)

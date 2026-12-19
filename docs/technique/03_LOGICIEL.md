@@ -119,7 +119,7 @@ ce moment (D-12). Le nom est historique : le splash lui-même est affiché par
 
 | | |
 |---|---|
-| Fichier | `rootfs/usr/local/bin/facade.py`, v1.2 ; unité `facade.service` |
+| Fichier | `rootfs/usr/local/bin/facade.py`, v1.2 (v1.4 sur `fix/raspotify-chien-de-garde`) ; unité `facade.service` |
 | Lancé par | systemd, `Restart=always` (3 s), utilisateur `cnuma`, groupe `gpio`, Python du système ; `RuntimeDirectory=spotysalon` (crée `/run/spotysalon`, gardé au redémarrage du service) |
 | Entrées | GPIO17 (M/A), GPIO9, 10, 22 (BP2 à BP4), `meta.env` |
 | Sorties | `/run/spotysalon/etat` et `bouton` ; trames vers le Nano sur GPIO11 ; journal (`journalctl -u facade`) |
@@ -146,6 +146,12 @@ Boucle toutes les 20 ms :
    surbrillance aussi à chaque appui. Au retour en veille, la surbrillance
    est effacée (255).
 
+- v1.4 (D-24, pas encore sur `main`) : au démarrage, tant que l'horloge
+  n'est pas synchronisée (`/run/systemd/timesync/synchronized`) et que
+  librespot ne tourne pas, aucune trame `ETAT` (le Nano garde son
+  animation d'attente) mais `ATTENTE 1` toutes les 2 s ; boutons et
+  lecture ignorés. Ensuite, fonctionnement ci-dessus, sans retour en
+  attente.
 - Démarre toujours en veille (D-12) : un redémarrage du service en marche
   ramène en veille, et le Nano éteint l'ampli (D-13).
 - Chaque changement est écrit dans le journal : `marche (bouton M/A)`,

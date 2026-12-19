@@ -35,6 +35,14 @@ n'en recopie aucun. Un piège qui ne vaut plus est barré, avec sa date.
   aucun événement (`stopped` absent) ; `meta.env` reste en `STATE=playing`
   et le watcher décompte jusqu'à `-0:00` (T12).
 
+- **Liaison Spotify perdue, librespot vivant** (19 déc. 2026, librespot
+  0.8.0) : après `Connection to server closed` puis `Spirc shut down
+  unexpectedly`, librespot réessaie sans fin (`Websocket connection
+  failed … close_notify` toutes les 6 s) ; le processus vit, donc
+  `systemctl status` dit `active (running)` et systemd ne relance rien,
+  mais l'appareil ne répond plus dans Spotify. Remède :
+  `sudo systemctl restart raspotify` ; automatique depuis D-24
+  (`raspotify-garde`).
 - **DJ de Spotify non pris en charge** (18 déc. 2026) : avec la playlist DJ
   (`automix.mode: radio`), librespot 0.8.0 ne charge pas la suite
   (`Invalid state { the provided context has no tracks }`, puis
@@ -63,6 +71,14 @@ n'en recopie aucun. Un piège qui ne vaut plus est barré, avec sa date.
 - **Journal non persistant** (17 déc. 2026) : `journalctl -b -1` ne donne
   rien ; après un redémarrage (voulu ou coupure), les messages d'avant sont
   perdus. `last -x reboot shutdown` montre au moins si l'arrêt était propre.
+- **Horloge en retard à chaque démarrage** (19 déc. 2026) : pas de RTC, et
+  la carte en lecture seule (D-09) garde l'heure enregistrée lors de la
+  protection ; le Pi démarre donc avec un retard qui grandit (14 h le
+  19 déc.), corrigé par `systemd-timesyncd` environ 30 s plus tard.
+  Conséquences : `systemctl status` annonce un service lancé « depuis
+  14 h » alors que le Pi vient de démarrer, et `journalctl --list-boots`
+  date le démarrage de la veille. L'heure réelle du démarrage se lit dans
+  `uptime`. raspotify attend la synchronisation depuis D-24.
 
 - **`findmnt` avec plusieurs chemins** (17 déc. 2026) : `findmnt / /tmp` lit
   le premier comme source et le second comme point de montage, et ne trouve

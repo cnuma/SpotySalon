@@ -3,7 +3,8 @@
 Format : contexte, décision, options étudiées, justification, conséquences,
 date, statut (proposé, accepté, remplacé, abandonné). Une décision acceptée
 ne se modifie pas en silence : elle est remplacée par une nouvelle décision
-qui cite la précédente. Prochain numéro : D-23 (D-20 et D-21 sont pris sur `feature/radios`).
+qui cite la précédente. Prochain numéro : D-25 (D-20 et D-21 sont pris sur `feature/radios`, D-23 sur
+`feature/ir-filaire`).
 
 ## D-01 — Raspotify comme seul lecteur
 
@@ -415,3 +416,50 @@ qui cite la précédente. Prochain numéro : D-23 (D-20 et D-21 sont pris sur `f
   l'ampli. `/etc/raspotify/conf` reste hors déploiement : le fichier du
   dépôt suit le Pi, il ne l'écrase pas. Enregistrement sur la carte
   vérifié par la copie `/media/root-ro/etc/raspotify/conf`.
+
+## D-24 — Spotify seulement avec l'heure juste ; chien de garde de librespot
+
+- Date : 19 décembre 2026 — Statut : proposé (branche
+  `fix/raspotify-chien-de-garde`, tests H à faire)
+- Contexte : le 19 déc. 2026, librespot a perdu sa liaison avec Spotify
+  (`Connection to server closed`, puis `Spirc shut down unexpectedly`) et
+  ne l'a jamais retrouvée : `Websocket connection failed` toutes les 6 s,
+  processus vivant, donc pas relancé par systemd ; l'appareil ne répondait
+  plus dans Spotify. Au même démarrage, l'horloge était partie avec
+  environ 14 h de retard : sans RTC et carte en lecture seule (D-09),
+  l'heure enregistrée ne suit pas ; librespot avait démarré avant la
+  synchronisation (saut d'horloge à 11:18:07, panne à 11:26:54). Le lien
+  entre les deux n'est pas prouvé.
+- Décision (propriétaire, 19 déc. 2026) :
+  - **raspotify ne démarre qu'une fois l'horloge synchronisée**
+    (complément `raspotify.service.d/attente-heure.conf`, attente **sans
+    limite** : sans internet, Spotify ne marche pas ; l'attente se termine
+    seule au retour du réseau). Tant que l'heure n'est pas bonne,
+    l'appareil n'apparaît pas dans Spotify : aucune session ne peut s'y
+    ouvrir ;
+  - **la vague du Nano dure jusque-là** : `facade.py` v1.4 n'envoie aucune
+    trame `ETAT` tant que l'heure n'est pas synchronisée et librespot pas
+    lancé ; M/A, BP2 à BP4 et la lecture sont **ignorés** pendant ce temps ;
+  - nouvelle commande `0x04 ATTENTE` (valeur 1) envoyée à la place, toutes
+    les 2 s. Le Nano jusqu'à v1.11 l'ignore (sa vague continue) ; une
+    animation propre, **les six LED qui respirent ensemble**, est prévue
+    sur le Nano (T34), après la fusion de `feature/ir-filaire` qui modifie
+    le même programme ;
+  - **chien de garde** (`raspotify-garde.timer`, chaque minute, root) :
+    relance raspotify quand au moins 20 échecs `Websocket connection
+    failed` en 3 min, dont au moins 5 dans la dernière minute, après 5 min
+    de fonctionnement ; 3 relances par heure au plus ;
+  - journal persistant : non retenu (A), la carte reste protégée (D-09).
+- Options étudiées : attendre la synchronisation par
+  `systemd-time-wait-sync` (agit sur tout ce qui suit `time-sync.target`) ;
+  plafond de 5 min à l'attente (risque de session bloquée) ; trame `ETAT 2`
+  (lue comme « marche » par le Nano actuel : elle allumerait l'ampli) ;
+  mise à jour de Raspotify (aucune version proposée par `apt` le 19 déc.
+  2026, à revoir avec T22).
+- Conséquences : P2 reste vrai pour l'écran et la face avant ; le chien de
+  garde est le seul de nos services qui relance raspotify, et seulement
+  quand la liaison est déjà perdue (la musique est alors arrêtée). Le
+  démarrage de Spotify est retardé d'environ 30 s après la mise sous
+  tension (synchronisation relevée 33 s après le démarrage, 19 déc. 2026).
+  Sans internet au démarrage, le boîtier reste dans son animation
+  d'attente, sans réaction aux boutons.

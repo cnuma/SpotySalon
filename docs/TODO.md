@@ -6,7 +6,7 @@ Liste unique du reste à faire (G14).
   dépendances (décider avant de coder, le matériel avant le code). Un changement
   d'ordre se décide avec le propriétaire.
 - **Numéro :** la colonne « N° » identifie le sujet (`T01`, `T02`…). Il ne change
-  jamais et n'est jamais réattribué (prochain : `T30` ; `T26` non attribué). Les documents citent ce
+  jamais et n'est jamais réattribué (prochain : `T35` ; `T30` et `T31` pris sur `docs/ir-deux-diodes` et `feature/ir-filaire`, `T32` réservé à cette dernière ; `T26` non attribué). Les documents citent ce
   numéro, jamais l'ordre.
 - **Tests :** ils sont dans `docs/CAHIER_DE_TESTS.md` (G13).
 - **Fini :** une ligne terminée passe dans l'historique, en bas, avec sa date.
@@ -15,6 +15,8 @@ Liste unique du reste à faire (G14).
 
 | Ordre | N° | Demandé le | Sujet | Dépend de | Branche | Pourquoi à cette place |
 |---|---|---|---|---|---|---|
+| 0 | T33 | 19 déc. 2026 | Raspotify plantée : librespot perd sa liaison avec Spotify et ne la retrouve pas (19 déc. 2026). raspotify attend l'heure synchronisée, `facade.py` v1.4 garde la vague du Nano jusque-là (trame `ATTENTE`, boutons ignorés), chien de garde `raspotify-garde` (D-24) ; tests H1 à H8 | — | `fix/raspotify-chien-de-garde` | Panne vécue, boîtier inutilisable jusqu'à un redémarrage manuel. |
+| 0 bis | T34 | 19 déc. 2026 | Nano : animation « attente de l'heure », les six LED respirent ensemble, sur la trame `ATTENTE 1` (D-24) ; fin par la trame `ETAT`, comme la vague | T33, fusion de `feature/ir-filaire` (même programme) | — | Choix du propriétaire le 19 déc. 2026 ; en attendant, la vague actuelle tient lieu d'attente. |
 | 1 | T25 | 18 déc. 2026 | Référentiel technique dans `docs/technique/` (Markdown) : architecture, matériel et schémas, fiche par composant, fonctionnement, exploitation, guide d'évolution ; décrit `main`, renvoie aux documents de référence (G14) ; lecteurs : le propriétaire plus tard et un autre développeur. Schémas et photos échangés à verser dans `docs/images/` | — | `docs/referentiel-technique` | Demandé par le propriétaire le 18 déc. 2026, avant d'autres évolutions ; veille automatique (T24, 1.12.0) et décisions D-15 à D-17 intégrées. |
 | 2 | T27 | 18 déc. 2026 | Réinstallation complète écrite et vérifiée : les étapes « à écrire » de `docs/technique/05_EXPLOITATION.md` (Raspberry Pi OS, nom d'hôte et utilisateur, I2C et groupes, paquet Raspotify, `/opt/lcd-venv`, `python3-libgpiod`), à partir d'un relevé en lecture seule sur le Pi (paquets installés, `config.txt`, groupes, environnement Python) ; décider d'une sauvegarde de la carte SD (image complète ou non) | — | — | Remonté par T25 : aujourd'hui, une carte SD perdue obligerait à reconstituer ces étapes de mémoire. Remonté juste après T25 par le propriétaire le 18 déc. 2026 : seul filet si la carte SD lâche, à faire avant T13 et T17. |
 | 3 | T08 | 17 déc. 2026 | Alimentation : `vcgencmd get_throttled` après plusieurs jours de lecture, noté dans `00_CONTEXT.md` § 2 | — | — | Problème d'alimentation passé ; sous-tension relevée pendant un démarrage le 17 déc. (`0x50000`) : chercher la cause (câble, connexion, tension du bloc) et relire `journalctl -k \| grep -i voltage` après plusieurs jours. |
