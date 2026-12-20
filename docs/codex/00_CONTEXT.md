@@ -225,8 +225,8 @@ boîtier, écoute dans le navigateur (D-21), correction du niveau (D-29).
 Pendant l'attente de l'heure (D-24), les boutons sont ignorés : pas de
 radio avant la fin du démarrage.
 
-Page d'accueil (T38, D-29, branche `feature/page-accueil`, non
-déployée) : `reglages.py` v1.6 sert `http://raspotify.local/` : ce qui
+Page d'accueil (T38, D-29, D-30, fusionnée dans `main` en 1.19.0,
+déployée le 20 déc. 2026 depuis `57e51e5`) : `reglages.py` v1.6 sert `http://raspotify.local/` : ce qui
 joue (Spotify : pochette, titre, artiste, avance, pause ; radio : station,
 titre ; sinon en attente), lu toutes les 2 s par `/etat` dans `meta.env`,
 `/run/spotysalon-radio/etat` et `/run/spotysalon/etat` ; volume général par
