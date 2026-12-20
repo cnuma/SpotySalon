@@ -3,7 +3,7 @@
 Format : contexte, décision, options étudiées, justification, conséquences,
 date, statut (proposé, accepté, remplacé, abandonné). Une décision acceptée
 ne se modifie pas en silence : elle est remplacée par une nouvelle décision
-qui cite la précédente. Prochain numéro : D-26 (D-20 et D-21 sont pris sur `feature/radios`, D-23 sur
+qui cite la précédente. Prochain numéro : D-28 (D-20 et D-21 sont pris sur `feature/radios`, D-23 sur
 `feature/ir-filaire`).
 
 ## D-01 — Raspotify comme seul lecteur
@@ -419,7 +419,7 @@ qui cite la précédente. Prochain numéro : D-26 (D-20 et D-21 sont pris sur `f
 
 ## D-23 — Ampli commandé aussi par fil, par sa prise « Remote IR Input » (complète D-13)
 
-- Date : 19 décembre 2026 — Statut : accepté, à valider aux tests L1 à L5
+- Date : 19 décembre 2026 — Statut : remplacé par D-27 (20 décembre 2026)
 - Contexte : l'ampli (AVR 235) est posé au-dessus du boîtier ; la LED de D4
   ne l'atteint que par reflet, avec des pertes (échec d'un réveil, poêle à
   bois à proximité). L'AVR 235 a une prise « Remote IR Input » à l'arrière.
@@ -542,3 +542,22 @@ qui cite la précédente. Prochain numéro : D-26 (D-20 et D-21 sont pris sur `f
   la lecture depuis le téléphone. Si librespot se reprenait seul après la
   chute de Spirc, il serait relancé quand même : coupure de quelques
   secondes, acceptée.
+
+## D-27 — Ampli commandé par une seconde LED sur sa façade ; liaison filaire abandonnée (remplace D-23)
+
+- Date : 20 décembre 2026 — Statut : accepté
+- Contexte : D-23 essayée le 20 déc. 2026 : l'ampli ne réagit ni en f1 ni
+  en f2. Le signal de D7 a la forme, les niveaux et les durées de la sortie
+  IR OUT d'un lecteur DVD Harman Kardon, mesurée à l'oscilloscope. Le câble
+  de mesure branché directement entre ce DVD et la prise « Remote IR
+  Input » ne commande pas l'ampli non plus, et rien ne sort de la prise
+  IR OUT quand on utilise la télécommande (retour du propriétaire) :
+  l'entrée filaire de cet AVR 235 est hors service.
+- Décision (propriétaire) : repli sur T30, une seconde LED infrarouge posée
+  sur la façade de l'ampli, près de son récepteur. Elle fonctionne « plutôt
+  très bien » (propriétaire, 20 déc. 2026).
+- Conséquences : T31 abandonnée. Le code de D7 reste dans le Nano v1.12
+  (f1 enregistré en EEPROM), sans effet tant que rien n'est branché sur
+  D7 ; son retrait ou le passage en f0 est à décider. Le montage de la
+  seconde LED est décrit sur `docs/ir-deux-diodes` (`ir_diode_deportee.svg`,
+  tests I10 et I11), branche à fusionner.

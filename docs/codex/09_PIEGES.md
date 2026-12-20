@@ -170,6 +170,13 @@ n'en recopie aucun. Un piège qui ne vaut plus est barré, avec sa date.
 - **Ouvrir le port série redémarre le Nano** (DTR), donc coupe le Pi (R9) :
   le moniteur de l'IDE le fait ; `System.IO.Ports.SerialPort` avec
   `DtrEnable` à faux, non.
+- **Vérifier l'entrée de l'appareil avec un signal connu avant de mettre en
+  cause son propre montage** (20 déc. 2026, D-27) : la prise « Remote IR
+  Input » de l'AVR 235 était hors service ; deux formats (f1, f2), des
+  mesures au multimètre et à l'oscilloscope ont précédé l'essai décisif :
+  la sortie IR OUT d'un autre appareil Harman Kardon branchée directement,
+  sans effet non plus. Pour toute liaison filaire, faire cet essai en
+  premier.
 
 ## Méthode / Git
 
