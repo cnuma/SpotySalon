@@ -3,7 +3,7 @@
 Format : contexte, décision, options étudiées, justification, conséquences,
 date, statut (proposé, accepté, remplacé, abandonné). Une décision acceptée
 ne se modifie pas en silence : elle est remplacée par une nouvelle décision
-qui cite la précédente. Prochain numéro : D-26 (D-20 et D-21 sont pris sur `feature/radios`, D-23 sur
+qui cite la précédente. Prochain numéro : D-28 (D-20 et D-21 sont pris sur `feature/radios`, D-23 sur
 `feature/ir-filaire`).
 
 ## D-01 — Raspotify comme seul lecteur
@@ -417,6 +417,28 @@ qui cite la précédente. Prochain numéro : D-26 (D-20 et D-21 sont pris sur `f
   dépôt suit le Pi, il ne l'écrase pas. Enregistrement sur la carte
   vérifié par la copie `/media/root-ro/etc/raspotify/conf`.
 
+## D-23 — Ampli commandé aussi par fil, par sa prise « Remote IR Input » (complète D-13)
+
+- Date : 19 décembre 2026 — Statut : remplacé par D-27 (20 décembre 2026)
+- Contexte : l'ampli (AVR 235) est posé au-dessus du boîtier ; la LED de D4
+  ne l'atteint que par reflet, avec des pertes (échec d'un réveil, poêle à
+  bois à proximité). L'AVR 235 a une prise « Remote IR Input » à l'arrière.
+  Une seconde LED collée sur la façade (T30, `docs/ir-deux-diodes`) était
+  l'autre solution.
+- Décision (propriétaire) : le Nano envoie chaque code aussi sur **D7**,
+  sans porteuse, vers cette prise (220 Ω, jack 3,5 mm). La LED de D4 reste,
+  en secours. Sens du signal réglable sans téléversement (f0, f1, f2,
+  gardé en EEPROM), car le format attendu par l'AVR 235 n'est pas
+  documenté.
+- Raisons : liaison par fil insensible aux reflets, à l'éclairage et aux
+  obstacles ; rien de visible en façade ; le capteur de façade reste actif
+  (télécommande d'origine). Signal sans porteuse : chaîne Harman Kardon
+  (la sortie IR retire la porteuse, manuel de l'AVR 745) et montage publié
+  sur l'AVR 320.
+- Conséquences : D7 n'est plus libre ; les codes, les séquences et la
+  logique de D-13 ne changent pas ; une émission dure le même temps. Si
+  l'AVR 235 refuse ce signal dans les deux sens, on revient à T30.
+
 ## D-24 — Spotify seulement avec l'heure juste ; chien de garde de librespot
 
 - Date : 19 décembre 2026 — Statut : accepté (tests H OK le 19 déc. 2026,
@@ -520,3 +542,23 @@ qui cite la précédente. Prochain numéro : D-26 (D-20 et D-21 sont pris sur `f
   la lecture depuis le téléphone. Si librespot se reprenait seul après la
   chute de Spirc, il serait relancé quand même : coupure de quelques
   secondes, acceptée.
+
+## D-27 — Ampli commandé par une seconde LED sur sa façade ; liaison filaire abandonnée (remplace D-23)
+
+- Date : 20 décembre 2026 — Statut : accepté
+- Contexte : D-23 essayée le 20 déc. 2026 : l'ampli ne réagit ni en f1 ni
+  en f2. Le signal de D7 a la forme, les niveaux et les durées de la sortie
+  IR OUT d'un lecteur DVD Harman Kardon, mesurée à l'oscilloscope. Le câble
+  de mesure branché directement entre ce DVD et la prise « Remote IR
+  Input » ne commande pas l'ampli non plus, et rien ne sort de la prise
+  IR OUT de l'ampli (repère 4) quand on utilise la télécommande (retour du
+  propriétaire) :
+  l'entrée filaire de cet AVR 235 est hors service.
+- Décision (propriétaire) : repli sur T30, une seconde LED infrarouge posée
+  sur la façade de l'ampli, près de son récepteur. Elle fonctionne « plutôt
+  très bien » (propriétaire, 20 déc. 2026).
+- Conséquences : T31 abandonnée. Le code de D7 reste dans le Nano v1.12
+  (f1 enregistré en EEPROM), sans effet tant que rien n'est branché sur
+  D7 ; son retrait ou le passage en f0 est à décider. Le montage de la
+  seconde LED est décrit sur `docs/ir-deux-diodes` (`ir_diode_deportee.svg`,
+  tests I10 et I11), branche à fusionner.

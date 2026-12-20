@@ -6,7 +6,7 @@ Liste unique du reste à faire (G14).
   dépendances (décider avant de coder, le matériel avant le code). Un changement
   d'ordre se décide avec le propriétaire.
 - **Numéro :** la colonne « N° » identifie le sujet (`T01`, `T02`…). Il ne change
-  jamais et n'est jamais réattribué (prochain : `T38` ; `T31`, `T32` et `T37` pris ou réservés sur `feature/ir-filaire` et `feature/nano-attente-heure` ; `T26` non attribué). Les documents citent ce
+  jamais et n'est jamais réattribué (prochain : `T38` ; `T26` et `T32` non attribués). Les documents citent ce
   numéro, jamais l'ordre.
 - **Tests :** ils sont dans `docs/CAHIER_DE_TESTS.md` (G13).
 - **Fini :** une ligne terminée passe dans l'historique, en bas, avec sa date.
@@ -15,7 +15,6 @@ Liste unique du reste à faire (G14).
 
 | Ordre | N° | Demandé le | Sujet | Dépend de | Branche | Pourquoi à cette place |
 |---|---|---|---|---|---|---|
-| 0 | T34 | 19 déc. 2026 | Nano : animation « attente de l'heure », les six LED respirent ensemble, sur la trame `ATTENTE 1` (D-24) ; fin par la trame `ETAT`, comme la vague | T33, fusion de `feature/ir-filaire` (même programme) | — | Choix du propriétaire le 19 déc. 2026 ; en attendant, la vague actuelle tient lieu d'attente. |
 | 2 | T27 | 18 déc. 2026 | Réinstallation complète écrite et vérifiée : les étapes « à écrire » de `docs/technique/05_EXPLOITATION.md` (Raspberry Pi OS, nom d'hôte et utilisateur, I2C et groupes, paquet Raspotify, `/opt/lcd-venv`, `python3-libgpiod`), à partir d'un relevé en lecture seule sur le Pi (paquets installés, `config.txt`, groupes, environnement Python) ; décider d'une sauvegarde de la carte SD (image complète ou non) | — | — | Remonté par T25 : aujourd'hui, une carte SD perdue obligerait à reconstituer ces étapes de mémoire. Remonté juste après T25 par le propriétaire le 18 déc. 2026 : seul filet si la carte SD lâche, à faire avant T13 et T17. |
 | 3 | T08 | 17 déc. 2026 | Alimentation : `vcgencmd get_throttled` après plusieurs jours de lecture, noté dans `00_CONTEXT.md` § 2 | — | — | Problème d'alimentation passé ; sous-tension relevée pendant un démarrage le 17 déc. (`0x50000`) : chercher la cause (câble, connexion, tension du bloc) et relire `journalctl -k \| grep -i voltage` après plusieurs jours. |
 | 4 | T09 | 17 déc. 2026 | Ménage : `lcd_daemon.py`, `lcd-marquee.py`, `lcd-daemon.service`, `/usr/local/bin/librespot` 0.7.1 (DT1) — supprimer ou archiver, avec accord | T03 | `chore/menage` | Seulement une fois le reste stable. |
@@ -26,6 +25,7 @@ Liste unique du reste à faire (G14).
 | 9 | T22 | 18 déc. 2026 | DJ de Spotify : la lecture s'arrête au changement de morceau avec librespot 0.8.0 (`09_PIEGES.md`) ; voir si une version plus récente de Raspotify / librespot le prend en charge | — | — | Gêne d'usage, contournable (playlist ordinaire) ; mise à jour de Raspotify protection ouverte, à décider avec le propriétaire |
 | 10 | T28 | 18 déc. 2026 | Relevés sur le boîtier : schéma de la carte d'interface de 2022 à verser dans `docs/images/` (reste de T25) ; conformité de la carte d'interface à ce schéma ; modèle de l'ampli ; DAC branché sur le hub ; résistances de tirage du module I2C du LCD (P6) ; console série sur GPIO14/15 ; accès réel aux GPIO libres depuis la carte d'interface ; durée du démarrage du Pi jusqu'à la première trame ; liaison réseau du Pi (câble Ethernet vers une prise arrière, vu sur photo : Ethernet ou Wi-Fi en service ?) ; LED de BP5 allumée sur la photo de face alors que BP5 est noté en défaut (T21) : photo antérieure au défaut ou défaut intermittent ? | — | — | Remonté par T25 (`02_MATERIEL.md`, `04_FONCTIONNEMENT.md`, `06_EVOLUTION.md`, « à confirmer ») ; à faire avant de câbler une évolution (T13, T17). Résultats dans `00_CONTEXT.md` § 2 et le référentiel. |
 | 11 | T29 | 18 déc. 2026 | Corrections : phrase sur D3 et la porteuse infrarouge de `nano/README.md`, ambiguë ; le hook écrit encore `lcd_cache.txt`, que plus rien ne lit (avec le ménage T09) | — | — | Remonté par T25 ; petites corrections, sans effet sur le fonctionnement. |
+| 13 | T37 | 20 déc. 2026 | Écran à la fin de l'attente du démarrage : effacement de droite à gauche synchronisé avec l'extinction des LED du Nano (BP5 vers 0,8 s après la trame `ETAT`, puis une LED toutes les 0,12 s) ; et, si possible, extinction progressive du rétroéclairage | — | — | Idée du propriétaire le 20 déc. 2026, à décider. Le module I2C (PCF8574) ne fait que tout ou rien sur le rétroéclairage : fondu impossible sans modification matérielle (cavalier « LED » retiré, rétroéclairage commandé par une sortie PWM du Pi via un transistor ; sorties PWM du Nano toutes prises). |
 
 ## Historique
 
@@ -53,3 +53,5 @@ Liste unique du reste à faire (G14).
 | 19 déc. 2026 | T36 | Chien de garde `raspotify-garde` v1.1 : relance aussi 60 s après `Spirc shut down unexpectedly` du librespot en cours (panne muette du 19 déc. 2026, 17:24 ; D-26) ; tests H13, H14 OK (H15 à la prochaine panne), fusionnée dans `main` en 1.16.0 |
 | 19 déc. 2026 | T25 | Référentiel technique `docs/technique/` (architecture, matériel, logiciel, fonctionnement, exploitation, évolution), à jour de la 1.16.0 ; schéma de 2022 suivi en T28, étapes de réinstallation en T27 ; fusionnée dans `main` en 1.16.1 |
 | 20 déc. 2026 | T30 | Seconde diode infrarouge D1′ sur la façade de l'ampli, en parallèle de D1 (R1′ 68 Ω, `ir_diode_deportee.svg`) : posée, l'ampli obéit bien (I11 OK, retour du propriétaire) ; remplace la liaison filaire, entrée de l'ampli hors service (D-27, `feature/nano-attente-heure`) ; I10 (mesures) non fait ; fusionnée dans `main` en 1.16.2 |
+| 20 déc. 2026 | T34 | Nano v1.12 : les six LED respirent ensemble pendant l'attente de l'heure (trame `ATTENTE`, D-24), fondu depuis la vague, retour à la vague après 7 s de silence ; N0 à N3 OK ; Nano 328 à la place du 168 ; fusionnée dans `main` en 1.17.0 |
+| 20 déc. 2026 | T31 | Abandonnée (D-27, remplace D-23) : liaison filaire D7 vers la prise « Remote IR Input », entrée de l'AVR 235 hors service ; code de D7 resté dans le Nano v1.12, sans effet ; remplacée par la seconde LED (T30) |

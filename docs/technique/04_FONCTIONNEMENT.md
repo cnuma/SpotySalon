@@ -39,7 +39,8 @@ sequenceDiagram
     Note over E: module allumé à la mise sous tension
     Note over N: attente du Pi : M/A respire, vague sur BP1 à BP5
     P->>E: lcd-splash : Demarrage / Systeme...
-    P->>N: facade démarre : trames ATTENTE 1 (ignorées, la vague continue)
+    P->>N: facade démarre : trames ATTENTE 1 toutes les 2 s
+    Note over N: attente de l'heure : les six LED respirent ensemble (v1.12)
     Note over E: lcd-watcher : Attente reseau, Attente heure, Lance Spotify...
     Note over P: heure synchronisée : raspotify démarre (D-24)
     P->>N: librespot lancé : trame ETAT 0
@@ -105,7 +106,7 @@ Ligne du bouton BP1 (GPIO11 du Pi → A7 du Nano), à travers le pont
 | Niveaux lus par le Nano (sur 1023) | repos < 300 ; Pi à 3,3 V : 300 à 899 (environ 650) ; appui sur BP1 : ≥ 900 |
 | Codage | durée des impulsions hautes : début 12 ms, bit 0 2 ms, bit 1 6 ms ; 2 ms à 0 V entre deux |
 | Trame | début + 24 bits, poids fort d'abord : commande, valeur, CRC-8 (polynôme 0x07) ; 60 à 200 ms |
-| Commandes | `0x01` ETAT (0 veille, 1 marche) ; `0x02` NIVEAU (0 à 255) ; `0x03` SURBRILLANCE (0 à 5, 255 aucune) ; `0x04` ATTENTE (1 : Pi vivant, démarrage pas fini, D-24 ; ignorée par le Nano v1.10) |
+| Commandes | `0x01` ETAT (0 veille, 1 marche) ; `0x02` NIVEAU (0 à 255) ; `0x03` SURBRILLANCE (0 à 5, 255 aucune) ; `0x04` ATTENTE (1 : Pi vivant, démarrage pas fini, D-24 ; le Nano passe de la vague à la respiration commune des six LED, v1.12) |
 | Rythme | pendant l'attente du démarrage, ATTENTE toutes les 2 s à la place d'ETAT ; ensuite ETAT à chaque changement et au moins toutes les 2 s ; NIVEAU et SURBRILLANCE toutes les 30 s, SURBRILLANCE aussi à chaque appui sur BP2 à BP4 et au retour en veille |
 | Pertes | trame invalide, appui sur BP1 ou émission infrarouge en cours : trame ignorée, l'état revient au plus 2 s plus tard |
 | Silence | 7 s sans trame valide : le Nano repasse en « attente du Pi » (M/A respire, vague) sans toucher à l'ampli |
@@ -119,7 +120,7 @@ temps, le pont tient la ligne à 0 V et BP1 reste un bouton utilisable.
 |---|---|
 | Redémarrage du Pi (`sudo reboot`), Nano alimenté | Nano en attente après 7 s de silence ; au retour de `facade`, veille ; si l'ampli était allumé, le Nano l'éteint (D-13) |
 | Redémarrage de `facade` en marche | `ETAT 0` en moins de 7 s : veille, ampli éteint (test I9) ; musique non coupée ; pas de nouvel écran de démarrage, le Pi étant déjà prêt (D-25) |
-| Pas d'internet ou heure non synchronisée à la mise sous tension | attente sans limite : écran `Attente reseau` ou `Attente heure`, vague du Nano, boutons sans effet, appareil absent de Spotify ; reprise seule au retour du réseau (D-24, R13) |
+| Pas d'internet ou heure non synchronisée à la mise sous tension | attente sans limite : écran `Attente reseau` ou `Attente heure`, les six LED du Nano respirent ensemble, boutons sans effet, appareil absent de Spotify ; reprise seule au retour du réseau (D-24, R13) |
 | Liaison Spotify perdue, librespot vivant | relance de raspotify par le chien de garde, 1 à 3 min environ après la panne (calcul) ; lecture à relancer depuis le téléphone (D-24, D-26) ; 3 relances par heure au plus |
 | Redémarrage de Raspotify | coupure de la lecture ; le hook voit un nouveau numéro de processus librespot, l'ancien état est considéré arrêté ; écran au repos ; le boîtier garde son état |
 | librespot disparu sans événement | l'écran et `facade.py` vérifient `/proc/<pid>` : écran au repos, aucune entrée en marche |

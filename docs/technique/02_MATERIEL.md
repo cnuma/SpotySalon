@@ -142,6 +142,7 @@ passer par SPI1 (T13). Liste des broches libres : `06_EVOLUTION.md`.
 | D2 | alimentation du Pi (1 = alimenté), par Q7 et l'IRF4905 |
 | D3, D5, D6, D9, D10, D11 | LED des boutons BP1, BP2, BP3, BP4, BP5, M/A (MLI, par Q1 à Q6) |
 | D4 | émetteur infrarouge (porteuse 38 kHz produite par le programme) |
+| D7 | liaison filaire vers la prise « Remote IR Input » de l'ampli, même code sans porteuse, par 220 Ω (v1.11, T31, D-23 ; abandonnée, D-27 : sans effet tant que rien n'y est branché) |
 | A7 | liaison depuis le Pi (ligne de BP1), entrée analogique seulement |
 | A0 à A3, A6 | lignes des boutons M/A, BP5, BP4, BP3, BP2 : câblées, non lues |
 | D0, D1 | port série par USB (115200 bauds) : journal et commandes de test |
@@ -174,6 +175,33 @@ série avec DTR redémarre le Nano, donc coupe le Pi (R9).
 - Connecteur à 3 broches, vu côté composants : GND – D4 – +5V.
 
 ![Diode déportée D1′ : ajout sur la carte et pose sur l'ampli](../images/ir_diode_deportee.svg)
+
+### Liaison filaire vers l'ampli (T31, D-23, abandonnée)
+
+Abandonnée le 20 déc. 2026 (D-27) : la prise « Remote IR Input » de cet
+AVR 235 est hors service ; l'ampli est commandé par la seconde LED D1′
+(T30). Montage décrit pour mémoire, connectique encore en place.
+
+![Liaison filaire du Nano vers la prise Remote IR Input de l'ampli](../images/ir_filaire.svg)
+
+- L'AVR 235 a, à l'arrière, une prise « Remote IR Input » (repère 3, jack
+  3,5 mm, signal sur la pointe, masse sur le corps), prévue pour un
+  récepteur infrarouge externe ou la sortie IR d'un autre appareil Harman
+  Kardon. Le capteur de façade reste actif (souvenir du propriétaire de la
+  documentation Harman Kardon, à confirmer au test L1).
+- Câblage : D7 du Nano → résistance 220 Ω → pointe ; GND du Nano → corps ;
+  câble blindé, fiche mono. Ne pas utiliser la prise « OUT » (repère 4).
+- La résistance n'est pas indispensable au signal (l'entrée de l'ampli en a
+  déjà une, selon un montage publié sur l'AVR 320), mais elle est à poser :
+  elle limite à 23 mA le courant d'un court-circuit de la pointe à la masse
+  (40 mA au plus par broche) et le courant renvoyé vers le Nano si l'ampli
+  est sous tension boîtier coupé. 150 à 470 Ω conviennent.
+- Signal : le même code NEC que D4, sans porteuse ; 5 V pendant les salves,
+  0 V au repos (réglage f1, par défaut) ; f2 inverse le sens, f0 coupe la
+  sortie (`nano/README.md`). Format attendu par l'AVR 235 non documenté :
+  f1 vient d'un montage qui fonctionne sur l'AVR 320 (test L2).
+- La tresse du câble relie la masse du boîtier à celle de l'ampli, déjà
+  reliées par le câble audio du DAC : vérifier l'absence de ronflement (L4).
 
 ## Audio et écran
 
@@ -222,4 +250,5 @@ avant (date de prise non conservée).
 | Module I2C de l'écran | `lcd-module-i2c.jpg` |
 | Émetteur infrarouge, schéma et câblage | `ir_ampli_cablage.svg` |
 | Diode infrarouge déportée D1′ (T30) : ajout sur la carte, pose sur l'ampli | `ir_diode_deportee.svg` |
+| Liaison filaire vers la prise Remote IR Input de l'ampli (T31) | `ir_filaire.svg` |
 | Schéma EasyEDA de la carte d'interface (21 mars 2022) | attendu |

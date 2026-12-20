@@ -115,6 +115,21 @@ n'est pas modifié.
 | I10 | T30, seconde diode D1′ montée (R1′ 68 Ω), boîtier hors tension : continuité de chaque branche ; sous tension, bout libre de R2 au +5V 10 s au plus | Environ 3,6 V aux bornes de R1 **et** de R1′ (environ 53 mA chacune) ; noter les deux valeurs dans `00_CONTEXT.md` § 2 | `docs/ir-deux-diodes` | |
 | I11 | T30 : refaire I4 puis I6, D1 masquée (main devant la face avant), puis D1′ seule visible | L'ampli s'allume sur VID3 puis s'éteint ; boîtier inchangé par ailleurs | `docs/ir-deux-diodes` || OK le 20 déc. 2026 (retour du propriétaire : seconde LED posée, l'ampli obéit « plutôt très bien ») |
 
+## L — Liaison filaire vers l'ampli (T31, D-23)
+
+Nano v1.11 téléversé (`05_BUILD_AND_TEST.md`, câble USB débranché ensuite
+sauf pour L2), fil D7 → 220 Ω → pointe d'une fiche jack 3,5 mm, GND → corps
+(`docs/images/ir_filaire.svg`). La LED de D4 reste en place.
+
+| Code | Action | Attendu | Bloque la fusion de | OK / KO, date |
+|---|---|---|---|---|
+| L0 | Sur le PC : compilation pour l'ATmega168 (`05_BUILD_AND_TEST.md`) ; boucle de la porteuse au désassemblage | Sans erreur ni avertissement ; 8 128 octets de programme, 349 de mémoire vive ; boucle de `salveIr` toujours à 28 cycles (porteuse inchangée) | `feature/ir-filaire` | OK 19 déc. 2026 (PC) |
+| L1 | Fiche branchée dans « Remote IR Input » (repère 3), boîtier en veille : télécommande d'origine (volume, mise en marche) | L'ampli obéit à sa télécommande : le capteur de façade reste actif | `feature/ir-filaire` | |
+| L2 | Port série ouvert (le Pi redémarre, R9) : `f` puis `a1`, `a0` ; LED D1 masquée (carton sur la LED du boîtier) | Journal `FILAIRE D7 5 V pendant les salves (f1)` ; l'ampli s'allume sur VID3 puis s'éteint par le fil seul. Sinon `f2` puis `a1`, `a0` ; noter le sens retenu | `feature/ir-filaire` || KO avec f1 le 20 déc. 2026 (retour du propriétaire : LED D4 masquée, jack dans « Remote IR Input », pointe D7 par 220 Ω, corps GND ; l'ampli ne s'allume pas) ; KO aussi avec f2 (même jour) ; capture à l'oscilloscope de la sortie IR OUT d'un lecteur DVD Harman Kardon (référence) : repos 0 V, impulsions à 4,8 V, sans porteuse, trame NEC d'environ 66 ms, soit le format f1 ; capture de D7 en f2 : image inversée, durées identiques ; f1 remis le 20 déc. 2026 ; à refaire en f1, puis IR OUT du DVD branchée directement sur l'ampli pour vérifier son entrée ; f1 KO au rez-de-chaussée, et la sortie IR OUT du DVD branchée directement ne commande pas l'ampli non plus : entrée hors service (20 déc. 2026, D-27) ; L1, L3 à L5 sans objet |
+| L3 | D1 masquée, câble USB débranché : refaire I3, I4, I6 et I7 | Mêmes attendus que I3, I4, I6, I7 par le fil seul | `feature/ir-filaire` | |
+| L4 | Ampli allumé, musique à faible volume puis volume nul, fiche branchée puis débranchée | Aucun ronflement ni bruit ajouté par la fiche | `feature/ir-filaire` | |
+| L5 | Couper le secteur du boîtier 10 s, remettre ; `h` au port série si ouvert | Réglage du sens gardé (f1 ou f2 retenu en L2) ; démarrage normal (F13), aucun code envoyé | `feature/ir-filaire` | |
+
 ## V — Veille automatique (T24, D-14)
 
 `facade.py` v1.1 déployé depuis `feature/veille-auto` ; Nano v1.10 et carte
@@ -192,7 +207,7 @@ chien de garde de Raspotify ».
 | H3 | Couper le secteur 10 s, remettre, observer la face avant | Vague jusqu'à l'heure synchronisée (environ 30 s de plus qu'avant), puis fin d'attente et veille ; dans le journal, `Initial clock synchronization` avant le démarrage de librespot | `fix/raspotify-chien-de-garde` (fusionnée) | OK 19 déc. 2026 (retour du propriétaire : « messages clairs ») |
 | H4 | Pendant la vague de H3 : chercher `SpotiPi - Salon` dans Spotify, appuyer sur M/A et BP2 | Appareil absent de Spotify ; appuis sans effet (ampli éteint) | — (fusion sans ce test, accord du propriétaire le 19 déc. 2026) | À refaire : Spotify non regardé pendant le démarrage (19 déc. 2026) ; contrôle sans téléphone possible : `pgrep -a librespot` vide pendant `Attente heure` |
 | H5 | Après H3 : lancer un morceau, appuyer sur M/A | Comme F6 et F5 : réveil, lecture, puis veille | `fix/raspotify-chien-de-garde` (fusionnée) | OK 19 déc. 2026 (retour du propriétaire : « messages clairs ») |
-| H6 | Câble réseau débranché : couper le secteur, remettre, attendre 2 min, rebrancher | Vague tant que le réseau manque, raspotify en `activating` ; au retour du réseau, fin d'attente sans autre action | — (fusion sans ce test, accord du propriétaire le 19 déc. 2026) | |
+| H6 | Câble réseau débranché : couper le secteur, remettre, attendre 2 min, rebrancher | Vague tant que le réseau manque, raspotify en `activating` ; au retour du réseau, fin d'attente sans autre action | — (fusion sans ce test, accord du propriétaire le 19 déc. 2026) || OK le 20 déc. 2026 (retour du propriétaire) |
 | H7 | Musique en cours, plus de 5 min après le démarrage : `journalctl -u raspotify-garde -b --no-pager` | Aucune relance ; aucune ligne écrite (rien à signaler) | `fix/raspotify-chien-de-garde` (fusionnée) | OK 19 déc. 2026 (retour du propriétaire : « messages clairs ») |
 | H8 | Relevé G6 : `systemctl show raspotify-garde -p CPUUsageNSec` après une passe | Quelques dizaines de ms par passe ; `get_throttled` à `0x0` | `fix/raspotify-chien-de-garde` (fusionnée) | OK 19 déc. 2026 (retour du propriétaire : « messages clairs ») |
 | H10 | Sur le PC : `python tools/test_lcd_demarrage.py . <dossier vide>` | `RESULTAT OK` (textes, phases, « Pret » puis veille) | `fix/raspotify-chien-de-garde` (fusionnée) | OK 19 déc. 2026 (PC) |
@@ -202,6 +217,19 @@ chien de garde de Raspotify ».
 | H13 | Sur le PC : `bash tools/test_raspotify_garde.sh . <dossier vide>` | `RESULTAT OK` (21 cas, dont 9 du signe B : délai de grâce, PID précédent, limite par heure) | `fix/raspotify-garde-spirc` (fusionnée) | OK 19 déc. 2026 (PC) |
 | H14 | Après le cycle de déploiement : `head -n 6 /usr/local/bin/raspotify-garde.sh` ; musique en cours, plus de 5 min après le démarrage : `journalctl -u raspotify-garde -b --no-pager` | Version v1.1 ; aucune relance | `fix/raspotify-garde-spirc` (fusionnée) | OK 19 déc. 2026 (retour du propriétaire : déploiement fait, v1.1 installée) |
 | H15 | À la prochaine panne (`Spirc shut down unexpectedly` dans `journalctl -u raspotify -b`) | Dans les 2 min : `liaison Spotify perdue (Spirc arrêté il y a … s …) : relance de raspotify` dans `journalctl -u raspotify-garde`, l'appareil revient dans Spotify | — | |
+
+## N — Animation « attente de l'heure » du Nano (T34, D-24)
+
+Nano v1.12 téléversé depuis `feature/nano-attente-heure` (contient la v1.11
+de `feature/ir-filaire`) ; `facade.py` v1.4 ou plus sur le Pi. Port série lu
+sans redémarrer le Nano (`DtrEnable` à faux, `05_BUILD_AND_TEST.md`).
+
+| Code | Action | Attendu | Bloque la fusion de | OK / KO, date |
+|---|---|---|---|---|
+| N0 | Sur le PC : compilation pour l'ATmega168 ; boucle de la porteuse au désassemblage | Sans erreur ni avertissement (`--warnings all`) ; 8 546 octets, 377 de mémoire vive ; boucle de `salveIr` identique à v1.11 | `feature/nano-attente-heure` | OK 20 déc. 2026 (PC) |
+| N1 | Téléversement (le Pi redémarre), port série écouté 150 s | `ETAT attente du Pi`, puis à la première `TRAME 4 1` `ETAT attente de l'heure` ; à la première `TRAME 1 0`, `ETAT fin de l'attente` puis `ETAT veille` ; aucun code `IR` | `feature/nano-attente-heure` | OK 20 déc. 2026 (port série depuis le PC) : `TRAME 4 1` à 19,5 s, `TRAME 1 0` à 51,2 s, veille à 52,8 s, aucun code envoyé ; refait sur le 328 le même jour : `TRAME 4 1` à 17,9 s, fin de l'attente à 50,6 s, veille à 52,1 s |
+| N2 | Câble USB débranché : couper le secteur 10 s, remettre, regarder la face avant | Chenillard, vague sur BP1 à BP5 avec M/A qui respire, puis passage en douceur (environ 1 s, sans saut ni clignotement) à la respiration des six LED ensemble ; à la fin, fin d'attente habituelle puis veille (M/A respire) | `feature/nano-attente-heure` || OK 20 déc. 2026 (retour du propriétaire, Nano 328 : démarrage à froid, vague puis respiration commune, lecture) |
+| N3 | Avec H6 (câble réseau débranché au démarrage) : pendant la respiration commune, `sudo systemctl stop facade`, attendre 10 s, `sudo systemctl start facade`, puis rebrancher le réseau | Respiration commune tant que le réseau manque ; facade arrêté : retour à la vague après 7 s environ ; facade relancé : de nouveau la respiration commune ; réseau rebranché : fin d'attente puis veille, sans autre action | `feature/nano-attente-heure` || OK le 20 déc. 2026 (retour du propriétaire) |
 
 ## Résultats
 
@@ -261,3 +289,6 @@ chien de garde de Raspotify ».
 | 18 déc. 2026 | `feature/page-web` `f84957d` (Pi en `f129605`) | W5, W9 à W12 | OK (retour du propriétaire) ; W12 : chiffres de `ps` non rapportés | ampli par BP2 hors du trajet infrarouge, `deploy.ps1 -Verifier`, puis fusion dans `main` en 1.14.0 |
 | 18 déc. 2026 | `feature/page-web` `6d6c7ed` (Pi en `f129605`) | conformité (P1) ; ampli par BP2 | `deploy.ps1 -Verifier` : 11 fichiers conformes, protection active ; ampli allumé par un réveil sur BP2 (retour du propriétaire) : l'échec précédent venait sans doute de l'infrarouge masqué ; W1 à W12 OK | fusion dans `main` en 1.14.0 ; chiffres G6 de `reglages-web` à relever |
 | 18 déc. 2026 | `docs/audio-spotify` `dc23b2f` (config modifiée à la main sur le Pi) | Q1, Q2 | Q1 OK (autre session) ; Q2 OK (retour du propriétaire) : D-22 acceptée | Q3 (après redémarrage) ; relevé de la config pour confirmer le dépôt |
+| 20 déc. 2026 | `feature/nano-attente-heure` `0e13b3c` (Nano v1.12, 168), puis v1.10 (328) | démarrage à froid (F2, H3) | KO (retour du propriétaire) : Nano figé à la mise sous tension avec v1.12 sur le 168 puis v1.10 sur un 328, reset nécessaire ; cause : câblage de la carte d'interface après les soudures de D7 et D4 (`09_PIEGES.md`) ; OK après reprise du câblage, v1.10 sur le 328 ; v1.12 remise sur le 328, démarrage confirmé par le propriétaire | N2, N3, L1 à L5 |
+| 20 déc. 2026 | `feature/nano-attente-heure` `aa88a9a` (Nano v1.12, 328, f1) | L2, entrée de l'ampli | KO (retour du propriétaire) : ampli sans réaction en f1, ni avec la sortie IR OUT du DVD branchée directement ; entrée « Remote IR Input » hors service ; seconde LED sur la façade (T30) posée, l'ampli obéit bien | T31 abandonnée (D-27) ; I10, I11 sur `docs/ir-deux-diodes` |
+| 20 déc. 2026 | `feature/nano-attente-heure` `a862a8a` (Nano v1.12, 328) | N3, H6 | OK (retour du propriétaire) | fusion de la branche dans `main` |
