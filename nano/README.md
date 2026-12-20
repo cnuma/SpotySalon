@@ -16,7 +16,8 @@ veille / marche (G2) ; il l'envoie au Nano par la ligne de BP1.
 |---|---|---|
 | chenillard | mise sous tension | tête qui va de M/A à BP5 puis revient (160 ms par pas), chaque LED s'éteignant en fondu en 480 ms derrière elle ; puis 400 ms éteintes, le Pi étant alimenté au milieu (v1.6) |
 | attente du Pi | fin du chenillard ; aucune trame valide depuis 7 s | M/A respire ; vague douce sur BP1 à BP5 : chaque LED respire en 3 s, 0,4 s après sa voisine de gauche (v1.9 ; v1.8 : chenillard sur BP1 à BP5 ; v1.6 et v1.7 : chenillard sur les six ; jusqu'à v1.5 : double clignotement de M/A) |
-| fin de l'attente | première trame `ETAT` reçue en attente | toutes montent à 100 % en 0,3 s, restent 0,5 s, puis s'éteignent une à une de BP5 vers M/A (120 ms d'écart, fondu de 0,2 s ; v1.6 : de M/A vers BP5) ; ensuite l'état demandé (v1.7) |
+| attente de l'heure | trame `ATTENTE 1` reçue en attente du Pi (D-24 : Pi vivant, heure pas synchronisée ou Spotify pas lancé) | les six LED respirent ensemble, en 3 s, même courbe adoucie que la vague, après un fondu d'une seconde depuis la vague (v1.12, T34) ; aucune trame valide depuis 7 s : retour en attente du Pi |
+| fin de l'attente | première trame `ETAT` reçue en attente du Pi ou de l'heure | toutes montent à 100 % en 0,3 s, restent 0,5 s, puis s'éteignent une à une de BP5 vers M/A (120 ms d'écart, fondu de 0,2 s ; v1.6 : de M/A vers BP5) ; ensuite l'état demandé (v1.7) |
 | veille | trame `ETAT 0` | M/A respire (4 s), autres éteintes |
 | marche | trame `ETAT 1` | toutes au niveau de marche (défaut 50/255 perçu, soit un rapport cyclique de 10/255 comme le programme d'origine), le bouton en surbrillance à 255 |
 
@@ -103,7 +104,7 @@ Trame : début, puis 24 bits, poids fort d'abord : commande, valeur, CRC-8
 | `0x01` ETAT | 0 veille, 1 marche ; sert aussi de « Pi vivant », envoyée au moins toutes les 2 s |
 | `0x02` NIVEAU | niveau perçu des LED en marche (0 à 255) |
 | `0x03` SURBRILLANCE | index du bouton à mettre en avant (0 à 5), 255 = aucun ; prévu pour les radios (T19, T20) |
-| `0x04` ATTENTE | 1 : Pi vivant, mais horloge pas encore synchronisée ou librespot pas lancé (D-24) ; envoyée toutes les 2 s par `facade.py` v1.4 à la place de `ETAT`. Ignorée jusqu'à v1.11 (la vague continue) ; animation propre prévue en T34 (les six LED respirent ensemble) |
+| `0x04` ATTENTE | 1 : Pi vivant, mais horloge pas encore synchronisée ou librespot pas lancé (D-24) ; envoyée toutes les 2 s par `facade.py` v1.4 à la place de `ETAT`. Depuis v1.12 (T34) : reçue en attente du Pi, elle fait passer en attente de l'heure (les six LED respirent ensemble) ; ailleurs, simple « Pi vivant ». Ignorée jusqu'à v1.11 (la vague continuait) |
 
 Exemples : `ETAT 1` → `01 01 12` ; `ETAT 0` → `01 00 15` ; `ATTENTE 1` →
 `04 01 53`.
@@ -116,5 +117,6 @@ Entrée, traitées comme une trame : `e0`, `e1`, `n<niveau>`, `s<index>`, et
 `h` (état courant, ampli compris). Ampli (v1.10) : `a1` (séquence
 d'allumage), `a0` (séquence d'extinction), `i<code>` (un code NEC en
 hexadécimal, par exemple `ic03f`). Liaison filaire (v1.11) : `f1`, `f2`,
-`f0`, `f` (ci-dessus). Ouvrir le moniteur série de l'IDE redémarre le Nano, donc
+`f0`, `f` (ci-dessus). Attente de l'heure (v1.12) : `t1`, comme la trame
+`ATTENTE 1`. Ouvrir le moniteur série de l'IDE redémarre le Nano, donc
 coupe le Pi quelques secondes.

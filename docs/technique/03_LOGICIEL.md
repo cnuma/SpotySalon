@@ -285,6 +285,9 @@ stateDiagram-v2
     [*] --> CHENILLARD : mise sous tension
     CHENILLARD --> ATTENTE_PI : fin du chenillard, Pi alimenté
     ATTENTE_PI --> FIN_ATTENTE : première trame ETAT
+    ATTENTE_PI --> ATTENTE_HEURE : trame ATTENTE 1 (v1.12)
+    ATTENTE_HEURE --> FIN_ATTENTE : première trame ETAT
+    ATTENTE_HEURE --> ATTENTE_PI : 7 s sans trame
     FIN_ATTENTE --> VEILLE : ETAT 0
     FIN_ATTENTE --> MARCHE : ETAT 1
     VEILLE --> MARCHE : ETAT 1 (ampli allumé)
@@ -300,11 +303,13 @@ stateDiagram-v2
 - **Réception** : la ligne A7 est échantillonnée en continu ; les
   impulsions sont classées par durée (début, bit 0, bit 1) ; 24 bits
   reçus et CRC-8 juste : l'ordre est appliqué. Un niveau d'appui (900 et
-  plus) abandonne la trame en cours. La trame `ATTENTE` (`0x04`, D-24)
-  est ignorée par la v1.10 : la vague d'attente continue jusqu'à la
-  première trame `ETAT` ; une animation propre est prévue (T34).
+  plus) abandonne la trame en cours. La trame `ATTENTE` (`0x04`, D-24),
+  reçue pendant la vague, fait passer en « attente de l'heure » : les six
+  LED respirent ensemble jusqu'à la première trame `ETAT` (v1.12, T34 ;
+  ignorée jusqu'à v1.11).
 - **LED** : niveaux perçus corrigés pour l'œil (rapport cyclique = niveau²
-  / 255) ; chenillard, vague, respiration et fin d'attente : `nano/README.md`.
+  / 255) ; chenillard, vague, respiration commune, respiration et fin d'attente :
+  `nano/README.md`.
 - **Ampli** : le Nano retient le dernier ordre envoyé (éteint après une
   mise sous tension) et n'envoie une séquence que s'il change (D-13).
   Allumage : `C03F`, puis `CE31` à 3 s et 6 s ; extinction : `C03F`, puis

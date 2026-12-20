@@ -216,6 +216,19 @@ chien de garde de Raspotify ».
 | H14 | Après le cycle de déploiement : `head -n 6 /usr/local/bin/raspotify-garde.sh` ; musique en cours, plus de 5 min après le démarrage : `journalctl -u raspotify-garde -b --no-pager` | Version v1.1 ; aucune relance | `fix/raspotify-garde-spirc` (fusionnée) | OK 19 déc. 2026 (retour du propriétaire : déploiement fait, v1.1 installée) |
 | H15 | À la prochaine panne (`Spirc shut down unexpectedly` dans `journalctl -u raspotify -b`) | Dans les 2 min : `liaison Spotify perdue (Spirc arrêté il y a … s …) : relance de raspotify` dans `journalctl -u raspotify-garde`, l'appareil revient dans Spotify | — | |
 
+## N — Animation « attente de l'heure » du Nano (T34, D-24)
+
+Nano v1.12 téléversé depuis `feature/nano-attente-heure` (contient la v1.11
+de `feature/ir-filaire`) ; `facade.py` v1.4 ou plus sur le Pi. Port série lu
+sans redémarrer le Nano (`DtrEnable` à faux, `05_BUILD_AND_TEST.md`).
+
+| Code | Action | Attendu | Bloque la fusion de | OK / KO, date |
+|---|---|---|---|---|
+| N0 | Sur le PC : compilation pour l'ATmega168 ; boucle de la porteuse au désassemblage | Sans erreur ni avertissement (`--warnings all`) ; 8 546 octets, 377 de mémoire vive ; boucle de `salveIr` identique à v1.11 | `feature/nano-attente-heure` | OK 20 déc. 2026 (PC) |
+| N1 | Téléversement (le Pi redémarre), port série écouté 150 s | `ETAT attente du Pi`, puis à la première `TRAME 4 1` `ETAT attente de l'heure` ; à la première `TRAME 1 0`, `ETAT fin de l'attente` puis `ETAT veille` ; aucun code `IR` | `feature/nano-attente-heure` | OK 20 déc. 2026 (port série depuis le PC) : `TRAME 4 1` à 19,5 s, `TRAME 1 0` à 51,2 s, veille à 52,8 s, aucun code envoyé |
+| N2 | Couper le secteur 10 s, remettre, regarder la face avant | Chenillard, vague sur BP1 à BP5 avec M/A qui respire, puis passage en douceur (environ 1 s, sans saut ni clignotement) à la respiration des six LED ensemble ; à la fin, fin d'attente habituelle puis veille (M/A respire) | `feature/nano-attente-heure` | |
+| N3 | Avec H6 (câble réseau débranché au démarrage) : pendant la respiration commune, `sudo systemctl stop facade`, attendre 10 s, `sudo systemctl start facade`, puis rebrancher le réseau | Respiration commune tant que le réseau manque ; facade arrêté : retour à la vague après 7 s environ ; facade relancé : de nouveau la respiration commune ; réseau rebranché : fin d'attente puis veille, sans autre action | `feature/nano-attente-heure` | |
+
 ## Résultats
 
 | Date | Version / branche | Partie | Résultat | Suite |
