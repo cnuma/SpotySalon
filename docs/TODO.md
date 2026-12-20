@@ -6,7 +6,7 @@ Liste unique du reste à faire (G14).
   dépendances (décider avant de coder, le matériel avant le code). Un changement
   d'ordre se décide avec le propriétaire.
 - **Numéro :** la colonne « N° » identifie le sujet (`T01`, `T02`…). Il ne change
-  jamais et n'est jamais réattribué (prochain : `T38` ; `T30` et `T31` pris sur `docs/ir-deux-diodes` et `feature/ir-filaire`, `T32` réservé à cette dernière ; `T26` non attribué). Les documents citent ce
+  jamais et n'est jamais réattribué (prochain : `T38` ; `T26` et `T32` non attribués). Les documents citent ce
   numéro, jamais l'ordre.
 - **Tests :** ils sont dans `docs/CAHIER_DE_TESTS.md` (G13).
 - **Fini :** une ligne terminée passe dans l'historique, en bas, avec sa date.
@@ -54,3 +54,4 @@ Liste unique du reste à faire (G14).
 | 19 déc. 2026 | T35 | Écran pendant le démarrage : phases réseau, heure, Spotify, puis `Pret, en veille` avant l'écran noir (D-25) ; `lcd-splash` v1.3, `facade.py` v1.5, `lcd-watcher` v1.6 ; tests H10 à H12 OK, fusionnée dans `main` en 1.15.0 |
 | 19 déc. 2026 | T36 | Chien de garde `raspotify-garde` v1.1 : relance aussi 60 s après `Spirc shut down unexpectedly` du librespot en cours (panne muette du 19 déc. 2026, 17:24 ; D-26) ; tests H13, H14 OK (H15 à la prochaine panne), fusionnée dans `main` en 1.16.0 |
 | 19 déc. 2026 | T25 | Référentiel technique `docs/technique/` (architecture, matériel, logiciel, fonctionnement, exploitation, évolution), à jour de la 1.16.0 ; schéma de 2022 suivi en T28, étapes de réinstallation en T27 ; fusionnée dans `main` en 1.16.1 |
+| 20 déc. 2026 | T30 | Seconde diode infrarouge D1′ sur la façade de l'ampli, en parallèle de D1 (R1′ 68 Ω, `ir_diode_deportee.svg`) : posée, l'ampli obéit bien (I11 OK, retour du propriétaire) ; remplace la liaison filaire, entrée de l'ampli hors service (D-27, `feature/nano-attente-heure`) ; I10 (mesures) non fait ; fusionnée dans `main` en 1.16.2 |
