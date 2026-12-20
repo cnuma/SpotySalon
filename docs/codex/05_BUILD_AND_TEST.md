@@ -264,7 +264,9 @@ redémarre plus après l'activation : retirer `overlayroot=tmpfs` de
 
 ## Arduino Nano : sauvegarde et diagnostic (T16)
 
-Le Nano en place est le **Nano d'origine, clone CH340 à ATmega168** (19200
+Depuis le 20 déc. 2026, le Nano en place est un **clone CH340 à ATmega328P,
+ancien chargeur** (57600 bauds, `cpu=atmega328old`, `-p atmega328p -b 57600`
+pour avrdude) ; avant, c'était le **Nano d'origine, clone CH340 à ATmega168** (19200
 bauds), programmé depuis le PC par l'IDE Arduino (carte « Arduino Nano »,
 processeur **« ATmega168 »**) ; il porte `nano/spotysalon-nano` depuis le
 18 déc. 2026, son programme d'origine est dans `nano/origine/`. Pour un
@@ -295,7 +297,11 @@ Si avrdude signale une signature différente (`0x1e940b` : ATmega168P ou
 168PA, marquage de la puce), remplacer `-p atmega168` par `-p atmega168p` ;
 en cas d'échec de synchronisation, essayer `-b 57600` puis `-b 115200`
 (chargeur remplacé sur certains clones). Retour au programme d'origine :
-même commande avec `-U flash:w:transfert\nano-origine.hex:i`.
+`-U flash:w:…` avec une image **réduite à la zone du programme** (adresses
+sous `0x3800` sur le 168, `0x7800` sur le 328) : l'image lue contient aussi
+le chargeur, et l'écrire telle quelle échoue à 99 % puis bloque le chargeur
+(`09_PIEGES.md`, 20 déc. 2026). Plus simple : recompiler la version voulue
+depuis Git et la téléverser (point 3).
 
 2) Diagnostic : ouvrir `tools/nano/diag-boutons/diag-boutons.ino` dans l'IDE,
 téléverser, ouvrir le moniteur série à 115200 bauds. Le Pi est alimenté en
@@ -340,10 +346,12 @@ $gcc = Get-ChildItem "$env:LOCALAPPDATA\Arduino15\packages\arduino\tools\avr-gcc
 ```
 
 Attendu à la mise sous tension : chenillard, puis double clignotement de
-M/A tant que le service du Pi n'envoie rien. Le port série peut être lu sans
-redémarrer le Nano si le programme qui l'ouvre laisse DTR inactif (par
-exemple `System.IO.Ports.SerialPort` de PowerShell, `DtrEnable` à faux, sa
-valeur par défaut) ; le moniteur de l'IDE, lui, le redémarre.
+M/A tant que le service du Pi n'envoie rien. Le port série peut parfois être
+lu sans redémarrer le Nano si le programme qui l'ouvre laisse DTR inactif
+(par exemple `System.IO.Ports.SerialPort` de PowerShell, `DtrEnable` à faux,
+sa valeur par défaut), mais pas toujours : une ouverture de ce type l'a
+redémarré le 20 déc. 2026 (`09_PIEGES.md`) ; le moniteur de l'IDE, lui, le
+redémarre toujours.
 
 ## Délai de la veille automatique réduit pour un test (T24, D-14)
 
