@@ -57,7 +57,7 @@ vu (et l'heure, pour retrouver les journaux).
 | Code | Action | Attendu | Bloque la fusion de | OK / KO, date |
 |---|---|---|---|---|
 | E1 | `vcgencmd get_throttled`, `measure_volts core`, `dmesg \| grep -i voltage` au repos | `0x0`, aucun message de sous-tension | — | OK 17 déc. 2026 (`0x0`, 1,2563 V, aucun message) |
-| E2 | Même contrôle après plusieurs jours avec de la lecture | `0x0` | — | |
+| E2 | Même contrôle après plusieurs jours avec de la lecture | `0x0` | — | point de départ 20 déc. 2026 (`0x0` à 1 min, `00_CONTEXT.md` § 2) |
 | E3 | Après le réglage du bloc à 5,18 V (17 déc. 2026) : `sudo reboot`, puis `vcgencmd get_throttled` ; `sudo journalctl -k -b \| grep -i voltage` | `0x0`, aucun `Undervoltage detected!` au démarrage | — | OK 17 déc. 2026 (`0x0`, 1,2688 V, aucun message) |
 
 ## S — Système
