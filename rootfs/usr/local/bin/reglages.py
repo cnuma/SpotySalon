@@ -2,7 +2,7 @@
 # -----------------------------------------------------------------------------
 # Project   : SpotySalon - page de réglage et enregistrement sur la carte SD
 # File      : /usr/local/bin/reglages.py
-# Version   : v1.4  (2026-12-20)
+# Version   : v1.5  (2026-12-20)
 # Signature : #cNumaProd
 # Changelog : v1.0 page web http://raspotify.local (délai de veille, stations
 #                  des boutons BP2 à BP4, volume de la radio) et copie des
@@ -25,6 +25,10 @@
 #                « Tester sur le boîtier » retiré ; serveur multitâche
 #                (un test ne bloque pas la page), 3 tests à la fois au
 #                plus, résultats gardés 60 s
+#           v1.5 « Volume de la radio » remplacé par une correction du
+#                niveau de la radio par rapport à Spotify, de −20 à +20 dB
+#                (« correction_radio », D-23) ; « volume_radio » d'un
+#                fichier existant ignoré
 # Usage     : reglages.py web      # reglages-web.service, utilisateur cnuma
 #             reglages.py sauver   # reglages-sauver.service, root, lancé par
 #                                  # reglages-sauver.path
@@ -49,7 +53,7 @@ PORT       = int(os.environ.get("REGLAGES_PORT", "80"))
 
 BOUTONS = ("2", "3", "4")                 # D-17 : BP2 à BP4
 VEILLE_DEFAUT, VEILLE_MIN, VEILLE_MAX = 15, 5, 120   # D-14, D-19 (minutes)
-VOLUME_DEFAUT = 50
+CORRECTION_MIN, CORRECTION_MAX = -20, 20      # dB, D-23
 NOM_MAX, URL_MAX, TAILLE_MAX = 32, 500, 8192
 ESSAIS_REFERMER = 5
 # D-21 : test d'un lien par le lecteur du boîtier, sans sortie audio (-t)
@@ -64,7 +68,7 @@ NON_LUS = (".aac", ".aacp", ".m4a", ".mp4", ".ogg", ".oga", ".opus", ".flac",
 
 
 def defaut():
-    return {"version": 1, "veille": VEILLE_DEFAUT, "volume_radio": VOLUME_DEFAUT,
+    return {"version": 1, "veille": VEILLE_DEFAUT, "correction_radio": 0,
             "boutons": {n: {"nom": "", "url": ""} for n in BOUTONS}}
 
 
@@ -102,9 +106,9 @@ def valider(d):
         veille = entier(v)
         if veille is None or not VEILLE_MIN <= veille <= VEILLE_MAX:
             err.append(f"délai de veille : de {VEILLE_MIN} à {VEILLE_MAX} minutes, ou « jamais »")
-    volume = entier(d.get("volume_radio"))
-    if volume is None or not 0 <= volume <= 100:
-        err.append("volume de la radio : de 0 à 100")
+    correction = entier(d.get("correction_radio", 0))
+    if correction is None or not CORRECTION_MIN <= correction <= CORRECTION_MAX:
+        err.append(f"correction de la radio : de {CORRECTION_MIN} à +{CORRECTION_MAX} dB")
     boutons_in = d.get("boutons")
     if not isinstance(boutons_in, dict):
         boutons_in = {}
@@ -128,7 +132,7 @@ def valider(d):
         boutons[n] = {"nom": nom, "url": url}
     if err:
         return None, err
-    return {"version": 1, "veille": veille, "volume_radio": volume, "boutons": boutons}, []
+    return {"version": 1, "veille": veille, "correction_radio": correction, "boutons": boutons}, []
 
 
 def formats_refuses(r):
@@ -435,9 +439,12 @@ def page(r, erreurs=(), etat="", resultats=None):
 </fieldset>
 {stations}
 <fieldset><legend>Radio</legend>
-<label for="volume">Volume de la radio (0 à 100)</label>
-<input type="number" id="volume" name="volume" min="0" max="100" value="{e(r['volume_radio'])}">
-<p class="aide">Volume des radios en direct, appliqué aussi à la radio en cours.</p>
+<label for="correction">Correction du niveau de la radio par rapport à Spotify (dB, de {CORRECTION_MIN} à +{CORRECTION_MAX})</label>
+<input type="number" id="correction" name="correction" min="{CORRECTION_MIN}" max="{CORRECTION_MAX}" step="1" value="{e(r['correction_radio'])}">
+<p class="aide">La radio prend le niveau réglé sur Spotify (curseur de volume du téléphone, qui
+règle aussi la radio en cours). Corriger ici si elle paraît plus forte (valeur négative)
+ou plus faible (valeur positive) que Spotify ; 6 dB, c'est environ deux fois plus ou
+moins fort.</p>
 </fieldset>
 <button type="submit">Enregistrer</button>
 <p class="aide">Chaque lien est testé par le lecteur du boîtier dès qu'il est saisi
@@ -486,7 +493,7 @@ def depuis_formulaire(corps):
     q = urllib.parse.parse_qs(corps, keep_blank_values=True)
     g = lambda k: q.get(k, [""])[0]
     return {"veille": "jamais" if g("jamais") == "1" else g("veille"),
-            "volume_radio": g("volume"),
+            "correction_radio": g("correction"),
             "boutons": {n: {"nom": g(f"nom{n}"), "url": g(f"url{n}")} for n in BOUTONS}}
 
 
@@ -560,7 +567,7 @@ class Page(BaseHTTPRequestHandler):
         if err:
             affiche = lire_reglages()
             affiche["veille"] = saisie["veille"] if saisie["veille"] == "jamais" else (entier(saisie["veille"]) or VEILLE_DEFAUT)
-            affiche["volume_radio"] = saisie["volume_radio"]
+            affiche["correction_radio"] = saisie["correction_radio"]
             affiche["boutons"] = saisie["boutons"]
             return self.envoyer(400, page(affiche, erreurs=err, resultats=resultats))
         try:

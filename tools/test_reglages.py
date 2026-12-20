@@ -2,7 +2,7 @@
 # -----------------------------------------------------------------------------
 # Projet    : SpotySalon
 # Fichier   : tools/test_reglages.py (lancé sur le PC, jamais installé)
-# Version   : v1.3  (2026-12-20)
+# Version   : v1.4  (2026-12-20)
 # Signature : #cNumaProd
 # Journal   : v1.0 contrôles, page web (vrai serveur sur 127.0.0.1) et
 #             sauvegarde sur une fausse couche réelle (T18, D-15, D-16, D-19)
@@ -11,6 +11,7 @@
 #             v1.2 liens testés par un faux mpg123 : bouton « Tester sur le
 #             boîtier », refus à l'enregistrement, « Écouter ici » (D-21)
 #             v1.3 test automatique par /tester (en-tête exigé, multitâche)
+#             v1.4 correction du niveau de la radio en dB (D-23)
 # Usage     : python tools/test_reglages.py . <dossier temporaire vide>
 # -----------------------------------------------------------------------------
 import sys, os, json, threading, importlib.util, urllib.request, urllib.parse, urllib.error
@@ -42,7 +43,7 @@ def verif(nom, cond):
     global ok; ok &= bool(cond); print(("OK " if cond else "KO ") + nom)
 
 # --- Contrôles des valeurs ---
-bon = {"veille": 20, "volume_radio": 40, "boutons": {
+bon = {"veille": 20, "correction_radio": -3, "boutons": {
     "2": {"nom": "France Inter", "url": "https://icecast.radiofrance.fr/franceinter-midfi.mp3"},
     "3": {"nom": "", "url": ""}, "4": {"nom": "FIP", "url": "http://exemple.test/fip"}}}
 r, err = g.valider(bon)
@@ -51,7 +52,9 @@ verif("« jamais » accepté", not g.valider(dict(bon, veille="jamais"))[1])
 verif("délai donné en texte (formulaire) accepté", g.valider(dict(bon, veille="120"))[0]["veille"] == 120)
 for nom, d in [("délai 4 min", dict(bon, veille=4)), ("délai 121 min", dict(bon, veille=121)),
                ("délai vrai/faux", dict(bon, veille=True)), ("délai vide", dict(bon, veille="")),
-               ("volume 101", dict(bon, volume_radio=101)),
+               ("correction +21 dB", dict(bon, correction_radio=21)),
+               ("correction -21 dB", dict(bon, correction_radio=-21)),
+               ("correction en texte", dict(bon, correction_radio="fort")),
                ("lien ftp", dict(bon, boutons={"2": {"nom": "X", "url": "ftp://a/b"}})),
                ("lien sans hôte", dict(bon, boutons={"2": {"nom": "X", "url": "http://"}})),
                ("lien avec espace", dict(bon, boutons={"2": {"nom": "X", "url": "http://a/b c"}})),
@@ -61,7 +64,10 @@ for nom, d in [("délai 4 min", dict(bon, veille=4)), ("délai 121 min", dict(bo
                ("nom avec retour à la ligne", dict(bon, boutons={"2": {"nom": "a\nb", "url": "http://a/b"}})),
                ("pas un objet", [1, 2])]:
     verif(f"refusé : {nom}", g.valider(d)[1])
-verif("sans fichier : valeurs par défaut (15 min, volume 50)", g.lire_reglages() == g.defaut())
+verif("sans fichier : valeurs par défaut (15 min, correction 0 dB)", g.lire_reglages() == g.defaut() and g.defaut()["correction_radio"] == 0)
+r_anc, err_anc = g.valider({"veille": 15, "volume_radio": 50, "boutons": {}})
+verif("ancien fichier avec volume_radio : lisible, correction 0, volume_radio retiré", r_anc is None or ("volume_radio" not in r_anc and r_anc["correction_radio"] == 0))
+verif("correction -3 dB gardée", g.valider(bon)[0]["correction_radio"] == -3)
 aac = dict(bon, boutons={"2": {"nom": "France Inter", "url": "http://icecast.radiofrance.fr/franceinter-hifi.aac"}})
 r_aac, err = g.valider(aac)
 verif("lien .aac : accepté par la validation commune (fichier existant lisible)", not err)
@@ -83,7 +89,7 @@ def requete(donnees=None, entetes=None):
     except urllib.error.HTTPError as ex:
         return ex.code, ex.read().decode("utf-8")
 def formulaire(**k):
-    champs = {"veille": "20", "volume": "40", "nom2": "France Inter",
+    champs = {"veille": "20", "correction": "-3", "nom2": "France Inter",
               "url2": "https://icecast.radiofrance.fr/franceinter-midfi.mp3",
               "nom3": "", "url3": "", "nom4": "FIP", "url4": "http://exemple.test/fip"}
     champs.update(k); return urllib.parse.urlencode(champs).encode()

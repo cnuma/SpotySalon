@@ -26,6 +26,7 @@ les fichiers installés ; les décisions sont dans `02_DECISIONS.md`.
 | Hub USB | Waveshare USB-HUB-4U, alimenté directement par le Mean Well | photo et propriétaire, 17 déc. 2026 |
 | DAC | USB, Topping (logo sur la photo du 17 déc. 2026), carte ALSA n° 1 « D10s » : Topping D10s probable ; branché sur le hub à confirmer ; mixeur matériel `'D10s '` | `aplay -l`, `amixer -c 1 scontrols` |
 | Sortie par défaut | `hw:1,0` (`/etc/asound.conf`) ; T20 (D-20) : mélangeur `dmix` à 44,1 kHz devant `hw:1,0`, partagé par librespot et la radio (à installer) | fichier |
+| Volume matériel du DAC | réglage `'D10s '`, mono, 0 à 127, 127 = 0 dB (au maximum le 20 déc. 2026) ; sert au volume général de T30 (D-23) | `amixer -c 1 scontents`, 20 déc. 2026 |
 | Écran | LCD 16×2 HD44780, interface I2C PCF8574, adresse `0x27`, bus 1 | `i2cdetect -y 1` |
 | Ampli | Harman Kardon ancien (modèle à préciser), entrée VID3 pour le DAC ; télécommande infrarouge NEC, constructeur `80 70` : mise en marche `C03F`, VID3 `CE31`, arrêt `C03F` puis `9F60` | propriétaire, 18 déc. 2026 |
 | LED infrarouge (T23, D-13) | petite carte en place sur D4 (I4 OK le 18 déc. 2026) : montage de l'émetteur de HAPanel (`cnuma/HAPanel`, `docs/INFRAROUGE.md`, validé au banc le 10 déc. 2026 : diode IR 940 nm, NPN 2N4401 (retenu, en stock ; pattes E, B, C de gauche à droite, face plate vers soi), R2 1 kΩ de D4 à la base, R3 10 kΩ de la base à la masse), mais alimenté par le **+5V** de la carte d'interface (le 3,3 V du Nano vient du CH340, trop faible) ; R1 = **68 Ω** (environ 53 mA de crête, le courant validé sur HAPanel ; calcul, non mesuré) ; si la portée manque, deux 100 Ω en parallèle (50 Ω, environ 73 mA) ; LED tournée vers la fenêtre infrarouge de l'ampli ; schéma et câblage : `docs/images/ir_ampli_cablage.svg` ; carte montée par le propriétaire le 18 déc. 2026, connecteur à 3 broches vu côté composants : GND – D4 – +5V ; l'ampli répond (tests I2 à I9, sauf I3). Essai sur table : AE2 à AE5 de HAPanel en 5 V, attendu environ 3,6 V aux bornes de R1 (68 Ω) | propriétaire, 18 déc. 2026 |
@@ -198,7 +199,10 @@ ICY et les messages dans `/run/spotysalon-radio/etat`. La dernière source
 demandée l'emporte (D-22, `radio.py` v1.1) : pendant une lecture Spotify,
 l'appui rend Spotify muet (réglage ALSA « Spotify ») et lance la radio ;
 Spotify relancé du téléphone arrête la radio ; un second appui sur la même
-station l'arrête ; arrêtée aussi au passage en veille.
+station l'arrête ; arrêtée aussi au passage en veille. Niveau (D-23,
+`radio.py` v1.2) : celui de Spotify (`VOLUME` du hook, converti de la
+courbe « log » 60 dB de librespot), suivi en direct, plus une correction
+en dB de la page (`correction_radio`).
 `lcd-watcher` v1.6 affiche la station (ligne 1) et le titre ou « En
 direct » (ligne 2), même si Spotify joue en silence (v1.7, D-22) ; les
 messages 3 s. `facade.py`

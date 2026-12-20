@@ -2,7 +2,7 @@
 # -----------------------------------------------------------------------------
 # Project   : SpotySalon - radios en direct lancées par BP2 à BP4
 # File      : /usr/local/bin/radio.py
-# Version   : v1.1  (2026-12-20)
+# Version   : v1.2  (2026-12-20)
 # Signature : #cNumaProd
 # Changelog : v1.0 lecteur mpg123 (mode commande -R) piloté par les appuis
 #                  inscrits par facade.py dans /run/spotysalon/bouton (T20,
@@ -21,6 +21,11 @@
 #                radio ne joue, au démarrage et toutes les 10 s ; radio
 #                jouée sur le périphérique ALSA « radio » (sans le réglage
 #                de Spotify)
+#           v1.2 la radio prend le niveau de Spotify (D-23) : volume de
+#                librespot (VOLUME du hook, courbe logarithmique sur 60 dB)
+#                converti pour mpg123, suivi en direct (le curseur de volume
+#                du téléphone règle aussi la radio), plus une correction en
+#                dB réglée sur la page ; « volume_radio » n'est plus utilisé
 # -----------------------------------------------------------------------------
 # Ne possède ni GPIO ni écran (G2, P4) : il lit les fichiers de facade.py et
 # du hook, et n'écrit que dans son propre dossier en RAM (G3). Ne touche
@@ -46,7 +51,9 @@ AMIXER        = shlex.split(os.environ.get("RADIO_AMIXER", "amixer -c 1 -q"))
 REGLAGE_SPOTIFY = "Spotify"        # softvol d'asound.conf, devant le mélangeur (D-22)
 
 BOUTONS        = ("2", "3", "4")   # D-17 : BP2 à BP4
-VOLUME_DEFAUT  = 50
+SPOTIFY_INITIAL = 50               # LIBRESPOT_INITIAL_VOLUME (/etc/raspotify/conf)
+SPOTIFY_PLAGE_DB = 60.0            # plage de la courbe « log » de librespot (défaut)
+CORRECTION_MIN, CORRECTION_MAX = -20, 20   # dB, D-23
 PAS_S          = 0.2               # boucle principale (G1)
 REGLAGES_PERIODE_S = 2.0
 VIVANT_S       = 5.0               # état réécrit au moins toutes les 5 s
@@ -81,10 +88,27 @@ def librespot_vivant(pid):
         return False
 
 
-def spotify_joue():
+def spotify_joue(meta=None):
     """Comme facade.py : STATE=playing et librespot toujours là."""
-    meta = lire_cles(META_FILE)
+    meta = lire_cles(META_FILE) if meta is None else meta
     return meta.get("STATE") == "playing" and librespot_vivant(meta.get("LIBRESPOT_PID", ""))
+
+
+def volume_radio(meta, correction_db):
+    """Volume mpg123 (pourcentage d'amplitude) au niveau de Spotify (D-23).
+
+    librespot (mixeur logiciel, courbe « log ») applique au volume v (0 à 1)
+    le gain 10^(plage/20 × (v − 1)) ; mpg123 VOLUME est un gain linéaire en
+    pourcentage. Sans volume connu : le volume initial de librespot."""
+    try:
+        brut = int(meta.get("VOLUME", ""))
+    except ValueError:
+        brut = SPOTIFY_INITIAL * 65535 // 100
+    v = min(max(brut, 0), 65535) / 65535
+    if v <= 0:
+        return 0.0
+    gain = 10 ** (SPOTIFY_PLAGE_DB / 20 * (v - 1)) * 10 ** (correction_db / 20)
+    return round(min(gain * 100, 100.0), 2)
 
 
 def melangeur_present():
@@ -111,7 +135,7 @@ def regler_spotify(pourcent):
 
 
 def lire_reglages():
-    """(stations {n: (nom, url)}, volume) ; stations vides si fichier absent."""
+    """(stations {n: (nom, url)}, correction en dB) ; vides / 0 si absent."""
     try:
         with open(REGLAGES_FILE, encoding="utf-8") as f:
             r = json.load(f)
@@ -126,9 +150,9 @@ def lire_reglages():
         nom, url = b.get("nom", ""), b.get("url", "")
         if isinstance(nom, str) and isinstance(url, str) and nom.strip() and url.strip():
             stations[n] = (nom.strip(), url.strip())
-    v = r.get("volume_radio")
-    volume = v if isinstance(v, int) and not isinstance(v, bool) and 0 <= v <= 100 else VOLUME_DEFAUT
-    return stations, volume
+    c = r.get("correction_radio")
+    ok = isinstance(c, int) and not isinstance(c, bool) and CORRECTION_MIN <= c <= CORRECTION_MAX
+    return stations, (c if ok else 0)
 
 
 def date_fichier(chemin):
@@ -163,7 +187,7 @@ class Lecteur:
                                      errors="replace", bufsize=1)
         threading.Thread(target=self._lire, daemon=True).start()
         self.envoyer("SILENCE")          # pas de ligne @F à chaque trame
-        self.envoyer(f"VOLUME {volume}")
+        self.envoyer(f"VOLUME {volume:g}")
         self.envoyer(f"LOAD {url}")
 
     def _lire(self):
@@ -203,7 +227,8 @@ class Radio:
         self.echecs = 0
         self.debut = 0.0                 # début de la tentative ou de la lecture
         self.relance_a = None            # heure de la prochaine reconnexion
-        self.stations, self.volume = lire_reglages()
+        self.stations, self.correction = lire_reglages()
+        self.volume = volume_radio(lire_cles(META_FILE), self.correction)
         self.date_reglages = date_fichier(REGLAGES_FILE)
         self.dernier_reglages = time.monotonic()
         self.dernier_ecrit = 0.0
@@ -356,7 +381,8 @@ class Radio:
         # Spotify relancé du téléphone (passage à la lecture) : la dernière
         # source demandée l'emporte (D-22). Un changement de morceau garde
         # STATE=playing (hook) et ne compte pas.
-        joue = spotify_joue()
+        meta = lire_cles(META_FILE)
+        joue = spotify_joue(meta)
         if joue and not self.spotify_avant and self.bouton:
             self.arreter(cause="Spotify relancé")
         self.spotify_avant = joue
@@ -387,11 +413,16 @@ class Radio:
             date = date_fichier(REGLAGES_FILE)
             if date != self.date_reglages:
                 self.date_reglages = date
-                volume = self.volume
-                self.stations, self.volume = lire_reglages()
-                print(f"réglages relus : volume {self.volume}, stations {sorted(self.stations)}", flush=True)
-                if self.lecteur and self.volume != volume:
-                    self.lecteur.envoyer(f"VOLUME {self.volume}")
+                self.stations, self.correction = lire_reglages()
+                print(f"réglages relus : correction {self.correction:+d} dB, stations {sorted(self.stations)}", flush=True)
+
+        # Niveau de Spotify (téléphone) et correction : suivis en direct (D-23)
+        volume = volume_radio(meta, self.correction)
+        if volume != self.volume:
+            self.volume = volume
+            if self.lecteur:
+                self.lecteur.envoyer(f"VOLUME {volume:g}")
+                print(f"volume radio : {volume:g} % (niveau de Spotify, correction {self.correction:+d} dB)", flush=True)
 
         if maintenant - self.dernier_ecrit >= VIVANT_S:
             self.ecrire()
@@ -400,7 +431,7 @@ class Radio:
 def main():
     os.umask(0o022)                      # P3 : lisible par lcd-watcher et facade
     radio = Radio()
-    print(f"démarré : stations {sorted(radio.stations)}, volume {radio.volume}, "
+    print(f"démarré : stations {sorted(radio.stations)}, volume radio {radio.volume:g} %, "
           f"mélangeur {'présent' if melangeur_present() else 'ABSENT'}", flush=True)
     try:
         while True:

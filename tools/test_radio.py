@@ -2,7 +2,7 @@
 # -----------------------------------------------------------------------------
 # Projet    : SpotySalon
 # Fichier   : tools/test_radio.py (lancé sur le PC, jamais installé)
-# Version   : v1.1  (2026-12-20)
+# Version   : v1.2  (2026-12-20)
 # Signature : #cNumaProd
 # Journal   : v1.0 logique de radio.py simulée (T20, D-17, D-20) : faux
 #             mpg123 en mode commande (-R), faux fichiers de facade.py, du
@@ -10,6 +10,8 @@
 #             prioritaire, veille, volume, échecs et reconnexion
 #             v1.1 la dernière source l'emporte (D-22) : faux amixer, Spotify
 #             muet pendant la radio, radio arrêtée quand Spotify est relancé
+#             v1.2 radio au niveau de Spotify, suivi du volume du téléphone,
+#             correction en dB (D-23)
 # Usage     : python tools/test_radio.py . <dossier temporaire vide>
 # -----------------------------------------------------------------------------
 import sys, os, importlib.util, json, time
@@ -75,11 +77,11 @@ def passes(radio, cond=lambda: False, duree=3.0):
 def commandes():
     try: return open(CMDS, encoding="utf-8").read().split("\n")
     except OSError: return []
-def reglages(volume=40, **boutons):
+def reglages(correction=0, **boutons):
     b = {n: {"nom": "", "url": ""} for n in "234"}
     for n, (nom, url) in boutons.items(): b[n[2:]] = {"nom": nom, "url": url}
-    ecrire(f"{tmp}/reglages.json", json.dumps({"version": 1, "veille": 15, "volume_radio": volume, "boutons": b}))
-    t = time.time() + appuis[0] + volume; os.utime(f"{tmp}/reglages.json", (t, t))
+    ecrire(f"{tmp}/reglages.json", json.dumps({"version": 1, "veille": 15, "correction_radio": correction, "boutons": b}))
+    t = time.time() + appuis[0] + 100 + correction; os.utime(f"{tmp}/reglages.json", (t, t))
 
 # --- fonctions simples ---
 verif("titre ICY extrait", m.titre_icy("@I ICY-META: StreamTitle='A - B';StreamUrl='x';") == "A - B")
@@ -95,7 +97,11 @@ appui(2)
 r = m.Radio()
 passes(r, duree=0.3)
 verif("démarrage : arrêt, ancien appui non rejoué", etat().get("ETAT") == "arret" and r.lecteur is None)
-verif("stations lues (BP2, BP3), volume 40", sorted(r.stations) == ["2", "3"] and r.volume == 40)
+verif("stations lues (BP2, BP3), correction 0 dB", sorted(r.stations) == ["2", "3"] and r.correction == 0)
+verif("sans volume Spotify connu : volume initial 50 % -> 3,16 %", r.volume == 3.16)
+verif("conversion : Spotify 0 -> 0, 100 % -> 100, 56 % (36863) -> 4,87", m.volume_radio({"VOLUME": "0"}, 0) == 0 and m.volume_radio({"VOLUME": "65535"}, 0) == 100 and m.volume_radio({"VOLUME": "36863"}, 0) == 4.87)
+verif("correction +6 dB : environ deux fois plus (9,72)", m.volume_radio({"VOLUME": "36863"}, 6) == 9.72)
+verif("plafond à 100 %", m.volume_radio({"VOLUME": "65535"}, 20) == 100)
 verif("mélangeur absent (dmix seulement en commentaire)", not m.melangeur_present())
 appui(2); passes(r, duree=0.3)
 verif("BP2 sans mélangeur : refusé, message", r.lecteur is None and etat().get("MESSAGE2") == "melangeur absent")
@@ -114,10 +120,15 @@ verif("BP2 : connexion puis lecture", passes(r, lambda: etat().get("ETAT") == "l
 verif("état : station et bouton", etat().get("STATION") == "France Inter" and etat().get("BOUTON") == "2")
 verif("titre ICY écrit", passes(r, lambda: etat().get("TITRE") == "Artiste - Morceau"))
 c = commandes()
-verif("mpg123 : SILENCE, VOLUME 40, LOAD du lien", c[:3] == ["SILENCE", "VOLUME 40", "LOAD http://ok/inter.mp3"])
-reglages(volume=70, BP2=("France Inter", "http://ok/inter.mp3"), BP3=("Panne", "http://ko/panne.mp3"))
+verif("mpg123 : SILENCE, VOLUME 3.16, LOAD du lien", c[:3] == ["SILENCE", "VOLUME 3.16", "LOAD http://ok/inter.mp3"])
+ecrire(f"{tmp}/rl/meta.env", "STATE=stopped\nVOLUME=36863\n")
+verif("volume changé sur le téléphone : la radio suit (VOLUME 4.87)", passes(r, lambda: "VOLUME 4.87" in commandes()))
+reglages(correction=6, BP2=("France Inter", "http://ok/inter.mp3"), BP3=("Panne", "http://ko/panne.mp3"))
 r.dernier_reglages = 0
-verif("volume changé sur la page : VOLUME 70 envoyé", passes(r, lambda: "VOLUME 70" in commandes()))
+verif("correction +6 dB sur la page : VOLUME 9.72 envoyé", passes(r, lambda: "VOLUME 9.72" in commandes()))
+n_v = commandes().count("VOLUME 9.72"); passes(r, duree=0.5)
+verif("volume inchangé : rien de renvoyé", commandes().count("VOLUME 9.72") == n_v)
+ecrire(f"{tmp}/rl/meta.env", "STATE=stopped\n")
 
 # --- second appui = arrêt (D-20) ---
 proc = r.lecteur.proc
@@ -166,7 +177,7 @@ verif("flux en panne : 3 essais puis arrêt et message",
 verif("3 LOAD envoyés pour BP3", commandes().count("LOAD http://ko/panne.mp3") - n_ko == 3)
 
 # --- flux coupé : reconnexion ---
-reglages(volume=70, BP2=("Coupe", "http://ok/coupe.mp3"), BP3=("Lent", "http://ok/lent.mp3"))
+reglages(correction=6, BP2=("Coupe", "http://ok/coupe.mp3"), BP3=("Lent", "http://ok/lent.mp3"))
 r.dernier_reglages = 0; passes(r, duree=0.3)
 n0 = commandes().count("LOAD http://ok/coupe.mp3")
 appui(2)
@@ -181,7 +192,7 @@ appui(3); passes(r, duree=0.3)
 verif("BP3 pendant la reconnexion : arrêt", etat().get("ETAT") == "arret" and r.lecteur is None)
 
 # --- veille (D-17) ---
-reglages(volume=70, BP2=("France Inter", "http://ok/inter.mp3"))
+reglages(correction=6, BP2=("France Inter", "http://ok/inter.mp3"))
 r.dernier_reglages = 0; passes(r, duree=0.3)
 ecrire(f"{tmp}/fa/etat", "ETAT=veille\n"); passes(r, duree=0.2)
 appui(2); passes(r, duree=0.2)

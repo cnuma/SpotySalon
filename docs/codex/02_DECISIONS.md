@@ -490,3 +490,37 @@ qui cite la précédente. Prochain numéro : D-20.
   continue de consommer des données et d'avancer dans sa liste ;
   `radio.py` v1.1, `lcd-watcher` v1.7 (radio affichée même si Spotify
   joue), message « Spotify en cours / radio refusee » supprimé.
+
+## D-23 — La radio prend le niveau de Spotify ; correction en dB ; page d'accueil séparée (T30)
+
+- Date : 20 décembre 2026 — Statut : accepté
+- Contexte : au passage de Spotify à la radio, le son saute : librespot
+  applique une courbe logarithmique sur 60 dB (réglages par défaut,
+  `/etc/raspotify/conf` n'en change aucun ; relevé du 20 déc. 2026), donc
+  Spotify à 50 % est atténué d'environ 30 dB, alors que la radio réglée à
+  50 sur la page ne l'était que de 6 dB (calcul, à confirmer à l'oreille).
+  Le boîtier ne peut pas régler le volume de Spotify (D-06). Le
+  propriétaire veut aussi régler le niveau depuis la page, voir la pochette
+  et les informations de la radio, sur une page d'accueil distincte de la
+  configuration.
+- Décision (propriétaire) :
+  - **la radio prend le niveau de Spotify** : `radio.py` convertit le
+    volume de librespot (`VOLUME` du hook, 0 à 65535) en gain linéaire pour
+    `mpg123` (10^(60/20 × (v − 1))), le suit en direct (le curseur de
+    volume du téléphone règle aussi la radio, Spotify muet ou en pause), et
+    y ajoute une **correction de −20 à +20 dB** réglée dans la page (0 par
+    défaut), à la place du « volume de la radio » (`volume_radio` ignoré) ;
+    au retour, Spotify retrouve son propre niveau, inchangé ;
+  - **découpage** : la page d'accueil (`/` : en cours, Spotify avec
+    pochette, radio avec station et titre ; volume général par le réglage
+    matériel du DAC `'D10s '`, 0 à 127 ; boutons BP2 à BP4) et le passage
+    des réglages sur `/reglages` forment T30, sur une branche séparée après
+    la fusion de T20.
+- Options étudiées : régler le volume de Spotify depuis le boîtier
+  (impossible sans l'API web, D-22 option B) ; volume de la radio
+  indépendant (le saut demeure) ; tout faire dans T20 (validation plus
+  longue, hook touché).
+- Conséquences : la plage de 60 dB et le volume initial de 50 % sont
+  repris de librespot dans `radio.py` : à revoir si `/etc/raspotify/conf`
+  change `LIBRESPOT_VOLUME_CTRL`, `LIBRESPOT_VOLUME_RANGE` ou le volume
+  initial ; Spotify au plus bas (0) rend aussi la radio muette.
