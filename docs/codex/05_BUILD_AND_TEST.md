@@ -332,7 +332,8 @@ mémoire vive sur 1 024 ; v1.10 (infrarouge) 7 694 octets et 344 octets
 (compilations du 18 déc. 2026) ; v1.11 (liaison filaire) 8 128 octets et
 349 octets, boucle de `salveIr` toujours à 28 cycles (19 déc. 2026) ;
 v1.12 (attente de l'heure) 8 546 octets et 377 octets, boucle de `salveIr`
-identique (20 déc. 2026).
+identique (20 déc. 2026), mêmes tailles et même boucle pour
+`cpu=atmega328old`.
 
 Contrôle de la porteuse infrarouge (v1.10), sans appareil de mesure :
 désassembler `salveIr` et compter les cycles d'un tour de boucle (attendu
