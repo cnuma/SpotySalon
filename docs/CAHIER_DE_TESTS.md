@@ -230,12 +230,12 @@ v1.5 (fusionnée dans `main` en 1.18.0). Journal : `journalctl -u radio -b --no-
 
 `reglages.py` v1.6, `facade.py` v1.7, `spotify-event.sh` v1.6,
 `reglages-web.service` (groupe `audio`). Journaux : `journalctl -u
-reglages-web -u facade -b --no-pager -n 30`. Volume général : comportement
-au démarrage à décider (SPS-R003, 20 déc. 2026) ; U9 et U10 en dépendent.
+reglages-web -u facade -b --no-pager -n 30`. Volume général de départ :
+−30 dB sauf lecture en cours (D-30).
 
 | Code | Action | Attendu | Bloque la fusion de | OK / KO, date |
 |---|---|---|---|---|
-| U1 | Sur le PC : `python tools/test_reglages.py . <dossier temporaire>` | `RESULTAT OK` (85 contrôles, dont page d'accueil, `/etat` Spotify, pause, radio, rien, état périmé, pochette piégée retirée ; `/volume` et `/bouton` : en-tête et origine exigés, bornes, faux `amixer` en panne) | `feature/page-accueil` | OK 20 déc. 2026 (PC) ; contre-épreuve : sans le contrôle de l'en-tête de `/volume` et `/bouton`, 11 contrôles échouent |
+| U1 | Sur le PC : `python tools/test_reglages.py . <dossier temporaire>` | `RESULTAT OK` (91 contrôles, dont page d'accueil, `/etat` Spotify, pause, radio, rien, état périmé, pochette piégée retirée ; `/volume` et `/bouton` : en-tête et origine exigés, bornes, faux `amixer` en panne ; volume de départ D-30 : réglé à 97 sans lecture, laissé en lecture, en pause ou radio, échec sans DAC) | `feature/page-accueil` | OK 20 déc. 2026 (PC) ; contre-épreuve : sans le contrôle de l'en-tête de `/volume` et `/bouton`, 11 contrôles échouent |
 | U2 | Sur le PC : `python tools/test_facade.py . <dossier temporaire>` | `RESULTAT OK` (85 contrôles, dont appui de la page traité comme BP2 à BP4, réveil, demande non rejouée, demande de plus de 10 s ou pendant l'attente ignorée, « arret » = second appui) | `feature/page-accueil` | OK 20 déc. 2026 (PC) |
 | U3 | Sur le PC : hook simulé (`05_BUILD_AND_TEST.md`) avec `COVERS` de trois images, puis un événement de volume, puis une adresse piégée | `COVER_URL` = l'image `…b273…` (640 px) ; gardée sur l'événement de volume ; adresse piégée : `COVER_URL` vide ; sortie 0 | `feature/page-accueil` | OK 20 déc. 2026 (PC) |
 | U4 | Après le déploiement : `systemctl status reglages-web facade --no-pager -n 5` ; `id` du processus de la page : `ps -o user,group,supgrp -C python3` | Les deux actifs ; la page a le groupe `audio` | `feature/page-accueil` |  |
@@ -243,7 +243,7 @@ au démarrage à décider (SPS-R003, 20 déc. 2026) ; U9 et U10 en dépendent.
 | U6 | Boîtier en veille : appui sur une station de la page | Boîtier en marche, ampli allumé, LED du bouton en surbrillance, radio jouée ; la page affiche la station puis le titre ou « En direct » ; journal de `facade` : `page : 2`, puis `bouton BP2` | `feature/page-accueil` |  |
 | U7 | Radio en cours : « Arrêter la radio » sur la page ; refaire avec Spotify lancé avant la radio | Radio arrêtée, surbrillance effacée ; Spotify de nouveau audible (comme un second appui) ; bouton « Arrêter la radio » caché | `feature/page-accueil` |  |
 | U8 | Curseur « Volume général » bougé pendant Spotify, puis pendant une radio ; `amixer -c 1 sget 'D10s '` | Le son suit, sans coupure ni craquement ; valeur d'`amixer` = celle de la page ; journal de la page : `volume général : …` au relâchement | `feature/page-accueil` |  |
-| U9 | Volume général au démarrage (comportement à décider, SPS-R003) | à écrire après la décision | `feature/page-accueil` |  |
+| U9 | Volume général de départ (D-30) : a) `sudo reboot`, puis `amixer -c 1 sget 'D10s '` ; b) pendant un morceau Spotify, volume réglé à une autre valeur sur la page, puis `sudo systemctl restart reglages-web` | a) `Playback 97 [76%] [-30.00dB]`, journal : `volume général de départ : 97 (-30 dB)` ; b) valeur de la page gardée, son sans saut, journal : `volume général laissé à … : lecture en cours` | `feature/page-accueil` |  |
 | U10 | Deux appareils ouverts sur la page ; bouger le curseur sur l'un | L'autre suit en moins de 3 s | `feature/page-accueil` |  |
 | U11 | `http://raspotify.local/reglages` : enregistrer un réglage (non-régression de W6) | Message vert, retour sur `/reglages` ; lien « Accueil » qui ramène à la page d'accueil | `feature/page-accueil` |  |
 | U12 | Pendant tous ces essais | Musique jamais coupée par la page ou le hook (P2) ; écran LCD inchangé (morceau, radio) | `feature/page-accueil` |  |

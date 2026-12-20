@@ -3,7 +3,7 @@
 Format : contexte, décision, options étudiées, justification, conséquences,
 date, statut (proposé, accepté, remplacé, abandonné). Une décision acceptée
 ne se modifie pas en silence : elle est remplacée par une nouvelle décision
-qui cite la précédente. Prochain numéro : D-30.
+qui cite la précédente. Prochain numéro : D-31.
 
 ## D-01 — Raspotify comme seul lecteur
 
@@ -696,3 +696,35 @@ qui cite la précédente. Prochain numéro : D-30.
   repris de librespot dans `radio.py` : à revoir si `/etc/raspotify/conf`
   change `LIBRESPOT_VOLUME_CTRL`, `LIBRESPOT_VOLUME_RANGE` ou le volume
   initial ; Spotify au plus bas (0) rend aussi la radio muette.
+
+## D-30 — Volume général de départ à −30 dB, sauf lecture en cours (T38)
+
+- Date : 20 décembre 2026 — Statut : accepté
+- Contexte : le volume général de la page d'accueil (D-29) est le réglage
+  matériel du DAC `'D10s '` (0 à 127, 1 dB par pas, 127 = 0 dB). Au
+  démarrage, `alsa-restore.service` remet la valeur enregistrée sur la
+  carte (127 au relevé du 20 déc. 2026) ; protection active, un réglage
+  fait en marche est perdu au redémarrage. Le propriétaire veut partir
+  d'un niveau moyen, et ne pas faire sauter le son quand une lecture est
+  déjà lancée.
+- Décision (propriétaire, 20 déc. 2026, SPS-R003) : au démarrage de
+  `reglages-web` (`reglages.py` v1.6), le volume général est mis à
+  **−30 dB** (valeur 97), le niveau du 50 % de Spotify sur la courbe de
+  60 dB de librespot ; il est **laissé tel quel** si Spotify est déjà lancé
+  (en lecture ou en pause) ou si une radio est en cours ou se connecte
+  (redémarrage du service pendant l'écoute, par exemple au déploiement).
+  Au démarrage du Pi, librespot attend l'heure (D-24) : le volume est donc
+  toujours mis à −30 dB. Rien n'est écrit sur la carte.
+- Options étudiées : laisser le volume restauré par ALSA (127, maximum) ;
+  enregistrer le dernier volume dans `reglages.json` (écriture sur la
+  carte à chaque réglage) ; faire du curseur de la page le volume de
+  Spotify (impossible sans changer la configuration de librespot : le
+  boîtier ne peut pas régler Spotify, D-06, D-28, et le téléphone ne
+  suivrait pas).
+- Conséquences : les deux atténuations s'ajoutent : Spotify à 50 % et le
+  DAC à −30 dB donnent environ −60 dB au total (calcul), l'ampli se règle
+  plus fort qu'avant ; un redémarrage avec la protection ouverte fait
+  enregistrer par ALSA la valeur du moment, sans effet sur la règle
+  ci-dessus ; `reglages-web.service` démarre après `alsa-restore.service`
+  (sinon la restauration écraserait le réglage) ; si le DAC USB n'est pas
+  encore prêt, 30 essais toutes les 2 s, puis message dans le journal.

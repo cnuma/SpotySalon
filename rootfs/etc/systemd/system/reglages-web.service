@@ -4,10 +4,12 @@
 # droit d'ouvrir le port 80 lui est donné. Dépose les demandes en RAM, copiées
 # sur la carte par reglages-sauver.service. Depuis T38 (D-29) : page
 # d'accueil, volume matériel du DAC par amixer (groupe audio), appuis des
-# boutons déposés dans /run/reglages-web/appui pour facade.service.
+# boutons déposés dans /run/reglages-web/appui pour facade.service ; au
+# démarrage, volume général à −30 dB sauf lecture en cours (D-30), après la
+# restauration d'ALSA (sinon elle remettrait 127).
 [Unit]
 Description=Page de réglage SpotySalon (#cNumaProd)
-After=network.target
+After=network.target sound.target alsa-restore.service
 
 [Service]
 ExecStart=/usr/bin/python3 /usr/local/bin/reglages.py web

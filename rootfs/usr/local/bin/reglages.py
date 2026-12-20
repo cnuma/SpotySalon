@@ -36,7 +36,10 @@
 #                réglage matériel du DAC 'D10s ' (0 à 127, /volume) ;
 #                boutons BP2 à BP4 et « Arrêter la radio » (/bouton),
 #                transmis à facade.py comme un appui réel ; réglages
-#                déplacés sur /reglages (POST sur / encore accepté)
+#                déplacés sur /reglages (POST sur / encore accepté) ;
+#                au démarrage du service, volume général mis à −30 dB
+#                (le 50 % de Spotify) sauf si Spotify est déjà lancé (en
+#                lecture ou en pause) ou une radio en cours (D-30)
 # Usage     : reglages.py web      # reglages-web.service, utilisateur cnuma
 #             reglages.py sauver   # reglages-sauver.service, root, lancé par
 #                                  # reglages-sauver.path
@@ -69,6 +72,9 @@ AMIXER     = shlex.split(os.environ.get("REGLAGES_AMIXER", "amixer -c 1"))
 REGLAGE_DAC = "D10s "                    # réglage matériel du DAC, 0 à 127 (00_CONTEXT.md)
 VOLUME_MIN, VOLUME_MAX = 0, 127          # 1 dB par pas, 127 = 0 dB (relevé du 20 déc. 2026)
 VOLUME_CACHE_S = 1.5
+VOLUME_DEPART_DB = -30                   # D-30 : le 50 % de Spotify (courbe de 60 dB)
+VOLUME_DEPART = VOLUME_MAX + VOLUME_DEPART_DB
+DEPART_ESSAIS, DEPART_PAUSE_S = 30, 2.0  # DAC USB pas encore prêt au démarrage
 RADIO_VIEUX_S = 15                       # radio.py réécrit son état toutes les 5 s
 
 BOUTONS = ("2", "3", "4")                 # D-17 : BP2 à BP4
@@ -473,6 +479,24 @@ def etat_courant():
     }
 
 
+def volume_depart(essais=DEPART_ESSAIS, pause=DEPART_PAUSE_S):
+    """D-30 : volume général de départ, au démarrage du service. Laissé tel
+    quel si une lecture est lancée (pas de saut de son, par exemple pendant
+    un déploiement). Rend « laissé », « réglé » ou « échec »."""
+    for essai in range(essais):
+        if etat_courant()["source"] != "rien":
+            print(f"volume général laissé à {lire_volume(frais=True)} : lecture en cours", flush=True)
+            return "laissé"
+        ok, relu = regler_volume(VOLUME_DEPART)
+        if ok:
+            print(f"volume général de départ : {relu} ({VOLUME_DEPART_DB} dB)", flush=True)
+            return "réglé"
+        if essai + 1 < essais:
+            time.sleep(pause)
+    print(f"volume général de départ impossible à régler (DAC absent ?) après {essais} essais", flush=True)
+    return "échec"
+
+
 def deposer_appui(demande):
     """Appui demandé par la page, lu par facade.py (T38) ; écriture atomique
     en RAM, dans le dossier de reglages-web."""
@@ -868,6 +892,7 @@ def web():
     except OSError:                         # pas d'IPv6 : IPv4 seul
         serveur = creer_serveur("0.0.0.0")
     print(f"page de réglage sur le port {serveur.server_address[1]}", flush=True)
+    threading.Thread(target=volume_depart, daemon=True).start()   # D-30
     serveur.serve_forever()
 
 

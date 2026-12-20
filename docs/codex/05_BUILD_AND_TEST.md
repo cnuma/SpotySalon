@@ -424,7 +424,9 @@ Page d'accueil (T38, D-29) : `http://raspotify.local/`, réglages sur
 `facade.py`, le hook et `reglages-web.service` : `deploy-install.sh`
 redémarre `reglages-web` et `facade` ; **le redémarrage de `facade` remet
 le boîtier en veille (D-12), donc éteint l'ampli** ; le hook est relu par
-librespot au prochain événement, sans coupure. Contrôles sur le Pi :
+librespot au prochain événement, sans coupure. Au redémarrage de
+`reglages-web`, le volume général passe à −30 dB si rien ne joue (D-30) :
+déployer musique arrêtée le met donc à −30 dB tout de suite. Contrôles sur le Pi :
 
 ```bash
 systemctl status reglages-web facade --no-pager -n 5

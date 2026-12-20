@@ -233,7 +233,9 @@ titre ; sinon en attente), lu toutes les 2 s par `/etat` dans `meta.env`,
 `amixer -c 1 sset 'D10s '` (groupe `audio`) ; boutons BP2 à BP4 et
 « Arrêter la radio » déposés dans `/run/reglages-web/appui`, que
 `facade.py` v1.7 traite comme un appui réel (« arret » = second appui sur la
-station en cours). Les réglages passent sur `/reglages`. Le hook v1.6
+station en cours). Volume général de départ (D-30) : −30 dB (97) au
+démarrage de la page, sauf lecture déjà lancée. Les réglages passent sur
+`/reglages`. Le hook v1.6
 ajoute `COVER_URL` (pochette, prise dans `COVERS` de librespot) à
 `meta.env`.
 

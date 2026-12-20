@@ -222,7 +222,10 @@ glissement) ; les boutons envoient `POST /bouton` (`n=2` à `4` ou
 `arret`), qui écrit `/run/reglages-web/appui`, traité par `facade.py`
 comme un appui réel. `/etat`, `/volume` et `/bouton` exigent l'en-tête
 `X-SpotySalon: 1` (R10) ; le texte n'est jamais inséré en HTML (JS,
-`textContent`).
+`textContent`). Au démarrage du service (D-30), le volume du DAC est mis
+à −30 dB (97), sauf si Spotify est lancé (lecture ou pause) ou une radio
+en cours ; 30 essais toutes les 2 s si le DAC USB n'est pas prêt ; l'unité
+démarre après `alsa-restore.service`.
 
 Page de réglage `/reglages` (D-15, D-16, D-19) ; un envoi sur `/` est
 encore accepté :
