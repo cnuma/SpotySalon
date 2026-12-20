@@ -11,7 +11,7 @@
 #             v1.2 liens testés par un faux mpg123 : bouton « Tester sur le
 #             boîtier », refus à l'enregistrement, « Écouter ici » (D-21)
 #             v1.3 test automatique par /tester (en-tête exigé, multitâche)
-#             v1.4 correction du niveau de la radio en dB (D-23)
+#             v1.4 correction du niveau de la radio en dB (D-29)
 # Usage     : python tools/test_reglages.py . <dossier temporaire vide>
 # -----------------------------------------------------------------------------
 import sys, os, json, threading, importlib.util, urllib.request, urllib.parse, urllib.error

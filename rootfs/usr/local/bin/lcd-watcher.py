@@ -2,7 +2,7 @@
 # -----------------------------------------------------------------------------
 # Project   : Spotify LCD Watcher (Raspberry Pi, HD44780 I²C)
 # File      : /usr/local/bin/lcd-watcher.py
-# Version   : v1.7  (2026-12-20)
+# Version   : v1.8  (2026-12-20)
 # Signature : #cNumaProd
 # Changelog : v1.0 base (scroll title/artist)
 #             v1.1 stable loop, no clear/flicker
@@ -15,16 +15,17 @@
 #                  facade.py); splash (version + commit, from lcd-splash v1.1)
 #                  for 3 s at the first wake after power-up; no state file:
 #                  behaves as v1.4 (screen on)
-#             v1.6 live radio (T20, D-17, D-20), read from
+#             v1.6 boot phases (T35, D-25): while facade.py writes
+#                  ETAT=attente, line 1 "Demarrage" + time since power-up,
+#                  line 2 the phase (network, clock, Spotify); then
+#                  "Pret, en veille" for 2 s before the standby blank screen
+#             v1.8 live radio (T20, D-17, D-20, D-28), read from
 #                  /run/spotysalon-radio/etat (written by radio.py): line 1
 #                  station name, line 2 stream title (ICY) scrolling, or
-#                  "Connexion..." / "En direct"; shown unless Spotify is
-#                  playing; radio messages (refusal, no station...) shown
-#                  3 s over everything except standby
-#             v1.7 the last source asked for wins (D-22): a running radio
-#                  is shown even while Spotify plays (Spotify is muted by
-#                  radio.py, which stops the radio when Spotify is
-#                  relaunched)
+#                  "Connexion..." / "En direct"; the last source asked for
+#                  wins (D-28): a running radio is shown even while Spotify
+#                  plays (muted by radio.py); radio messages (refusal, no
+#                  station...) shown 3 s over everything except standby
 # -----------------------------------------------------------------------------
 
 import os, re, time, hashlib
@@ -42,6 +43,12 @@ SPLASH_S    = 3
 RADIO_FILE  = "/run/spotysalon-radio/etat"   # written by radio.py (T20)
 RADIO_STALE_S = 15                           # radio.py rewrites every 5 s
 MESSAGE_S   = 3
+READY_S     = 2                           # "Pret" shown before standby (D-25)
+BOOT_TEXT   = {                           # PHASE written by facade.py v1.5
+    "reseau":  "Attente reseau",
+    "heure":   "Attente heure",
+    "spotify": "Lance Spotify...",
+}
 
 COLS     = 16
 LCD_ADDR = 0x27      # set to 0x3f if your backpack is 0x3F
@@ -95,9 +102,9 @@ def volume_percent(vol_raw):
     if v<=65535:return max(0,min(100, round(v*100/65535)))
     return max(0,min(100, round(v*100/65535)))
 
-def facade_state():
-    """'veille', 'marche', or '' when facade.py has written nothing."""
-    m = re.search(r"^ETAT=(\w+)", rf(ETAT_FILE), re.M)
+def facade_state(text=None):
+    """'veille', 'marche', 'attente', or '' when facade.py has written nothing."""
+    m = re.search(r"^ETAT=(\w+)", rf(ETAT_FILE) if text is None else text, re.M)
     return m.group(1) if m else ""
 
 def read_radio():
@@ -116,6 +123,22 @@ def parse_keys(s):
         if "=" in line:
             k,v=line.split("=",1); d[k.strip()]=v.strip()
     return d
+def uptime_s():
+    try:
+        return float(rf("/proc/uptime").split()[0])
+    except (IndexError, ValueError):
+        return 0.0
+
+def boot_lines(etat_text, up_s, ready=False):
+    """Boot screen (D-25): 'Demarrage' + m:ss since power-up, then the phase."""
+    elapsed = ms_to_mmss(up_s * 1000)
+    line1 = "Demarrage".ljust(COLS - len(elapsed))[:COLS - len(elapsed)] + elapsed
+    if ready:
+        line2 = "Pret, en veille"
+    else:
+        m = re.search(r"^PHASE=(\w+)", etat_text, re.M)
+        line2 = BOOT_TEXT.get(m.group(1) if m else "", "Attente...")
+    return line1[:COLS], line2.ljust(COLS)[:COLS]
 
 def read_release():
     data = {"VERSION":"v?.?", "BUILD_DATE":"(unknown)", "SHA":""}
@@ -190,11 +213,35 @@ def main():
     it2 = None
     scroll_ready = 0
     radio_key = None                    # (station, title, state) on screen
+    booting = False                     # boot phases shown (D-25)
 
     while True:
         try:
+            etat_text = rf(ETAT_FILE)
+            state_f = facade_state(etat_text)
+            # Boot phases (D-25): screen on, phase on line 2
+            if state_f == "attente":
+                if backlight is not True:
+                    lcd.backlight_enabled = True; backlight = True
+                l1, l2 = boot_lines(etat_text, uptime_s())
+                if l1 != cur1:
+                    lcd.cursor_pos=(0,0); lcd.write_string(l1); cur1=l1
+                if l2 != cur2:
+                    lcd.cursor_pos=(1,0); lcd.write_string(l2); cur2=l2
+                booting = True; last_sig = None; it2 = None
+                time.sleep(STEP_MS/1000.0)
+                continue
+            # End of boot: "Pret" for a moment, then standby
+            if booting:
+                booting = False
+                if backlight is True:
+                    l1, l2 = boot_lines(etat_text, uptime_s(), ready=True)
+                    lcd.cursor_pos=(0,0); lcd.write_string(l1)
+                    lcd.cursor_pos=(1,0); lcd.write_string(l2)
+                    time.sleep(READY_S)
+                    cur1 = cur2 = None
             # Standby (D-11): blank screen, backlight off
-            if facade_state() == "veille":
+            if state_f == "veille":
                 if backlight is not False:
                     lcd.clear(); lcd.backlight_enabled = False; backlight = False
                     cur1 = cur2 = None; last_sig = None; it2 = None
@@ -203,7 +250,7 @@ def main():
             if backlight is not True:
                 lcd.backlight_enabled = True; backlight = True
                 # first wake after power-up: splash (D-12)
-                if facade_state() == "marche" and not os.path.exists(SPLASH_FLAG):
+                if state_f == "marche" and not os.path.exists(SPLASH_FLAG):
                     l1, l2 = splash_lines()
                     lcd.cursor_pos=(0,0); lcd.write_string(l1)
                     lcd.cursor_pos=(1,0); lcd.write_string(l2)
@@ -233,7 +280,7 @@ def main():
                 time.sleep(STEP_MS/1000.0)
                 continue
 
-            # Live radio (T20): it has the floor while it runs (D-22)
+            # Live radio (T20): it has the floor while it runs (D-28)
             if radio.get("ETAT") in ("connexion", "lecture"):
                 if radio["ETAT"] == "connexion":
                     text2 = "Connexion..."

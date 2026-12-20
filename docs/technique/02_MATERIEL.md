@@ -4,6 +4,22 @@ Description du boîtier tel qu'il est câblé. Les relevés datés, les essais
 et les sources de chaque valeur sont dans `docs/codex/00_CONTEXT.md` § 2,
 qui fait foi ; ce qui n'y est pas confirmé est marqué « à confirmer ».
 
+## Vue du boîtier
+
+![Face avant](../images/boitier-face-avant.jpg)
+
+Face avant, de gauche à droite : bouton M/A, écran LCD 16×2, un voyant,
+le bouton de l'encodeur, puis BP1 à BP5.
+
+![Intérieur du boîtier](../images/boitier-interieur.jpg)
+
+Intérieur, face avant à gauche. Colonne de gauche, de haut en bas : module
+de l'écran, hub USB, Raspberry Pi 3B, nappe grise vers la carte d'interface
+(bleue : Arduino Nano, porte-fusibles transparents, connecteurs des
+boutons). À droite : DAC, bloc d'alimentation, connecteurs et entrée
+secteur à l'arrière. Un câble réseau relie le Pi à une prise de la face
+arrière (vu sur photo ; liaison réellement utilisée à confirmer, T28).
+
 ## Composants
 
 | Élément | Modèle | Rôle |
@@ -18,7 +34,7 @@ qui fait foi ; ce qui n'y est pas confirmé est marqué « à confirmer ».
 | Face avant | 6 boutons lumineux : M/A puis BP1 à BP5, de gauche à droite | M/A : veille / marche ; BP2 à BP4 : réveil, futurs boutons radio (D-18) ; BP1 et BP5 non lus |
 | Encodeur | rotatif avec bouton, câblé | non utilisé (D-06) |
 | Émetteur infrarouge | petite carte : diode 940 nm, transistor 2N4401 | télécommande de l'ampli (D-13) |
-| Ampli | Harman Kardon ancien (modèle à préciser), entrée VID3 | hors boîtier |
+| Ampli | Harman Kardon AVR 235, entrée VID3 ; récepteur infrarouge en haut à gauche de la zone d'affichage (repère 32 du manuel) | hors boîtier |
 
 ## Alimentation
 
@@ -46,6 +62,11 @@ flowchart LR
 
 ## Carte d'interface
 
+![Carte d'interface et bloc d'alimentation](../images/carte-interface.jpg)
+
+Carte d'interface (en haut : Arduino Nano, porte-fusibles, connecteurs des
+faisceaux) et bloc d'alimentation (en bas).
+
 Liaisons d'après le schéma du 21 mars 2022 (conformité de la carte réelle
 à confirmer).
 
@@ -72,6 +93,12 @@ qu'aucun appui ne produit. Un appui simultané fait passer au plus 0,5 mA
 dans la sortie du Pi. Détail du protocole : `nano/README.md`.
 
 ## Face avant
+
+![Câblage de la face avant](../images/boitier-cablage-face-avant.jpg)
+
+Arrière de la face avant : les cinq boutons BP1 à BP5 (en haut à gauche),
+l'encodeur et le module de l'écran (en haut à droite), le faisceau vers la
+carte d'interface.
 
 | Bouton | Ligne | Entrée du Nano | GPIO du Pi | LED (sortie du Nano, J3) | Usage |
 |---|---|---|---|---|---|
@@ -106,8 +133,7 @@ masse pour les boutons, 10 k vers le 3,3 V pour l'encodeur.
 **Conséquence :** SPI0 (GPIO9, 10, 11) est pris par les boutons. Il est
 désactivé (`dtparam=spi=on` commenté dans `config.txt`, aucun
 `/dev/spidev`) et ne doit pas être activé (D-18) ; un écran SPI devra
-passer par SPI1 (T13). Liste des broches libres : `06_EVOLUTION.md`
-(à venir).
+passer par SPI1 (T13). Liste des broches libres : `06_EVOLUTION.md`.
 
 ## Arduino Nano : broches utilisées
 
@@ -116,6 +142,7 @@ passer par SPI1 (T13). Liste des broches libres : `06_EVOLUTION.md`
 | D2 | alimentation du Pi (1 = alimenté), par Q7 et l'IRF4905 |
 | D3, D5, D6, D9, D10, D11 | LED des boutons BP1, BP2, BP3, BP4, BP5, M/A (MLI, par Q1 à Q6) |
 | D4 | émetteur infrarouge (porteuse 38 kHz produite par le programme) |
+| D7 | liaison filaire vers la prise « Remote IR Input » de l'ampli, même code sans porteuse, par 220 Ω (v1.11, T31, D-23 ; abandonnée, D-27 : sans effet tant que rien n'y est branché) |
 | A7 | liaison depuis le Pi (ligne de BP1), entrée analogique seulement |
 | A0 à A3, A6 | lignes des boutons M/A, BP5, BP4, BP3, BP2 : câblées, non lues |
 | D0, D1 | port série par USB (115200 bauds) : journal et commandes de test |
@@ -132,11 +159,58 @@ série avec DTR redémarre le Nano, donc coupe le Pi (R9).
   fourni par le CH340, est trop faible).
 - R1 68 Ω : environ 53 mA de crête dans la diode (calcul, non mesuré) ; si
   la portée manque, deux 100 Ω en parallèle (environ 73 mA).
+- Seconde diode D1′, déportée près de l'ampli (T30, posée le 20 déc. 2026,
+  efficace selon le propriétaire ; tensions de I10 non relevées) : seconde branche identique en parallèle, R1′ 68 Ω depuis le +5V,
+  D1′, cathode sur le collecteur du 2N4401 (même point que D1). Environ
+  106 mA de crête dans le transistor (600 mA au plus ; 4,3 mA de base
+  suffisent à le saturer), calcul non mesuré. R1′ côté boîtier, câble à 2 fils
+  torsadés jusqu'à D1′. L'ampli est au-dessus du boîtier : D1 ne l'atteint
+  que par reflet (pertes), d'où D1′, à placer à quelques centimètres de la
+  fenêtre infrarouge de l'ampli et pointée vers elle : de préférence collée
+  sur la façade à 1 ou 2 cm de la fenêtre (en haut à gauche de la zone
+  d'affichage), car la fenêtre est trop haute pour être bien visée depuis
+  dessous l'ampli. Jamais deux diodes sur une seule résistance : celle
+  dont le seuil est le plus bas prendrait presque tout le courant.
 - R3 10 kΩ garde la diode éteinte pendant le démarrage du Nano.
-- Connecteur à 3 broches, vu côté composants : GND – D4 – +5V. Diode
-  tournée vers la fenêtre infrarouge de l'ampli.
+- Connecteur à 3 broches, vu côté composants : GND – D4 – +5V.
+
+![Diode déportée D1′ : ajout sur la carte et pose sur l'ampli](../images/ir_diode_deportee.svg)
+
+### Liaison filaire vers l'ampli (T31, D-23, abandonnée)
+
+Abandonnée le 20 déc. 2026 (D-27) : la prise « Remote IR Input » de cet
+AVR 235 est hors service ; l'ampli est commandé par la seconde LED D1′
+(T30). Montage décrit pour mémoire, connectique encore en place.
+
+![Liaison filaire du Nano vers la prise Remote IR Input de l'ampli](../images/ir_filaire.svg)
+
+- L'AVR 235 a, à l'arrière, une prise « Remote IR Input » (repère 3, jack
+  3,5 mm, signal sur la pointe, masse sur le corps), prévue pour un
+  récepteur infrarouge externe ou la sortie IR d'un autre appareil Harman
+  Kardon. Le capteur de façade reste actif (souvenir du propriétaire de la
+  documentation Harman Kardon, à confirmer au test L1).
+- Câblage : D7 du Nano → résistance 220 Ω → pointe ; GND du Nano → corps ;
+  câble blindé, fiche mono. Ne pas utiliser la prise « OUT » (repère 4).
+- La résistance n'est pas indispensable au signal (l'entrée de l'ampli en a
+  déjà une, selon un montage publié sur l'AVR 320), mais elle est à poser :
+  elle limite à 23 mA le courant d'un court-circuit de la pointe à la masse
+  (40 mA au plus par broche) et le courant renvoyé vers le Nano si l'ampli
+  est sous tension boîtier coupé. 150 à 470 Ω conviennent.
+- Signal : le même code NEC que D4, sans porteuse ; 5 V pendant les salves,
+  0 V au repos (réglage f1, par défaut) ; f2 inverse le sens, f0 coupe la
+  sortie (`nano/README.md`). Format attendu par l'AVR 235 non documenté :
+  f1 vient d'un montage qui fonctionne sur l'AVR 320 (test L2).
+- La tresse du câble relie la masse du boîtier à celle de l'ampli, déjà
+  reliées par le câble audio du DAC : vérifier l'absence de ronflement (L4).
 
 ## Audio et écran
+
+![DAC et face arrière](../images/boitier-dac-arriere.jpg)
+
+![Module I2C de l'écran](../images/lcd-module-i2c.jpg)
+
+Module I2C (PCF8574) au dos de l'écran, avec son potentiomètre de
+contraste (bleu). Ses résistances de tirage restent à vérifier (T28).
 
 - **DAC :** carte ALSA n° 1, mixeur matériel `'D10s '` non utilisé ; sortie
   par défaut `hw:1,0` fixée par `/etc/asound.conf`. Branché sur le hub :
@@ -153,20 +227,28 @@ Relevés regroupés dans T28.
 | Point | Où le noter |
 |---|---|
 | Conformité de la carte réelle au schéma de 2022 | `00_CONTEXT.md` § 2 |
-| Modèle de l'ampli ; DAC branché sur le hub | `00_CONTEXT.md` § 2 |
+| DAC branché sur le hub | `00_CONTEXT.md` § 2 |
 | Tension reçue par le Pi (après fusible, transistor, nappe) | T08 |
 | Résistances de tirage du module I2C du LCD | `00_CONTEXT.md` § 2 |
+| Liaison réseau du Pi : câble Ethernet vers la face arrière, ou Wi-Fi | `00_CONTEXT.md` § 2 |
+| LED de BP5 allumée sur la photo de face, alors que BP5 est en défaut | T21 |
 | Réparation de BP5 | T21 |
 
 ## Schémas et photos
 
-Ces images doivent être versées dans `docs/images/`, après relecture et
-retrait des métadonnées des photos (dépôt public, G9).
+Les photos sont relues avant publication (dépôt public, G9), sans
+métadonnées, réduites à 1 200 pixels. Elles datent du 18 déc. 2026 ou
+avant (date de prise non conservée).
 
-| Image | État |
+| Image | Fichier |
 |---|---|
-| Émetteur infrarouge, schéma et câblage | `ir_ampli_cablage.svg`, ci-dessus |
+| Face avant | `boitier-face-avant.jpg` |
+| Intérieur du boîtier | `boitier-interieur.jpg` |
+| Carte d'interface et bloc d'alimentation | `carte-interface.jpg` |
+| Arrière de la face avant | `boitier-cablage-face-avant.jpg` |
+| DAC et face arrière | `boitier-dac-arriere.jpg` |
+| Module I2C de l'écran | `lcd-module-i2c.jpg` |
+| Émetteur infrarouge, schéma et câblage | `ir_ampli_cablage.svg` |
+| Diode infrarouge déportée D1′ (T30) : ajout sur la carte, pose sur l'ampli | `ir_diode_deportee.svg` |
+| Liaison filaire vers la prise Remote IR Input de l'ampli (T31) | `ir_filaire.svg` |
 | Schéma EasyEDA de la carte d'interface (21 mars 2022) | attendu |
-| Photo de la carte d'interface | attendue |
-| Photo de l'intérieur du boîtier (Pi, hub, DAC) | attendue |
-| Photo de la face avant | attendue |

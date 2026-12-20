@@ -3,7 +3,7 @@
 Format : contexte, décision, options étudiées, justification, conséquences,
 date, statut (proposé, accepté, remplacé, abandonné). Une décision acceptée
 ne se modifie pas en silence : elle est remplacée par une nouvelle décision
-qui cite la précédente. Prochain numéro : D-20.
+qui cite la précédente. Prochain numéro : D-30.
 
 ## D-01 — Raspotify comme seul lecteur
 
@@ -312,7 +312,7 @@ qui cite la précédente. Prochain numéro : D-20.
 ## D-17 — Radios en direct : trois boutons, Spotify prioritaire, volume par la page web
 
 - Date : 18 décembre 2026 — Statut : accepté ; « Spotify prioritaire »
-  remplacé par D-22 (la dernière source demandée l'emporte)
+  remplacé par D-28 (la dernière source demandée l'emporte)
 - Contexte : T17 (lecture des boutons par le Pi) et T20 (radios en direct).
   Le Pi ne peut pas lire BP1 : sa ligne (GPIO11) porte la liaison Pi → Nano
   (D-10) ; BP5 est en défaut (T21). Librespot n'a aucune commande locale :
@@ -458,7 +458,179 @@ qui cite la précédente. Prochain numéro : D-20.
   d'enregistrer bloque l'enregistrement (recommencer) ; `facade.py` lit
   l'état de `radio.py` pour la LED.
 
-## D-22 — La dernière source demandée l'emporte : Spotify rendu muet pendant une radio (remplace « Spotify prioritaire » de D-17)
+## D-22 — Qualité audio Spotify : normalisation coupée, format S32
+
+- Date : 18 décembre 2026 — Statut : accepté (test d'écoute Q2 OK le
+  18 déc. 2026)
+- Contexte : son de Spotify jugé dégradé sur les passages forts par
+  rapport au CD. La normalisation de librespot était active
+  (`LIBRESPOT_ENABLE_VOLUME_NORMALISATION=`, méthode dynamique par défaut :
+  limiteur à −2 dBFS) et le format de sortie était celui par défaut (S16).
+- Décision (propriétaire, appliquée sur le Pi le 18 déc. 2026 depuis une
+  autre session, reportée ensuite dans le dépôt) :
+  - normalisation de librespot **désactivée** (ligne commentée) ;
+  - **`LIBRESPOT_FORMAT=S32`** : le volume logiciel (`softvol`) se calcule
+    sans perte de résolution, cohérent avec le mélangeur `dmix` en S32_LE
+    de D-20 (`feature/radios`) ;
+  - `LIBRESPOT_BITRATE=320` conservé ; **`LIBRESPOT_DEVICE` reste vide** :
+    la sortie passe par `/etc/asound.conf` (et le `dmix` de D-20) ;
+  - réglage des gains : volume Spotify haut en usage normal, niveau
+    d'écoute réglé à l'ampli ; Q2 OK, proportion exacte non relevée.
+- Options étudiées : garder la normalisation avec un seuil plus haut ;
+  rester en S16.
+- Conséquences : les morceaux ne sont plus ramenés à un niveau commun ;
+  l'écart de volume entre deux morceaux se corrige au téléphone ou à
+  l'ampli. `/etc/raspotify/conf` reste hors déploiement : le fichier du
+  dépôt suit le Pi, il ne l'écrase pas. Enregistrement sur la carte
+  vérifié par la copie `/media/root-ro/etc/raspotify/conf`.
+
+## D-23 — Ampli commandé aussi par fil, par sa prise « Remote IR Input » (complète D-13)
+
+- Date : 19 décembre 2026 — Statut : remplacé par D-27 (20 décembre 2026)
+- Contexte : l'ampli (AVR 235) est posé au-dessus du boîtier ; la LED de D4
+  ne l'atteint que par reflet, avec des pertes (échec d'un réveil, poêle à
+  bois à proximité). L'AVR 235 a une prise « Remote IR Input » à l'arrière.
+  Une seconde LED collée sur la façade (T30, `docs/ir-deux-diodes`) était
+  l'autre solution.
+- Décision (propriétaire) : le Nano envoie chaque code aussi sur **D7**,
+  sans porteuse, vers cette prise (220 Ω, jack 3,5 mm). La LED de D4 reste,
+  en secours. Sens du signal réglable sans téléversement (f0, f1, f2,
+  gardé en EEPROM), car le format attendu par l'AVR 235 n'est pas
+  documenté.
+- Raisons : liaison par fil insensible aux reflets, à l'éclairage et aux
+  obstacles ; rien de visible en façade ; le capteur de façade reste actif
+  (télécommande d'origine). Signal sans porteuse : chaîne Harman Kardon
+  (la sortie IR retire la porteuse, manuel de l'AVR 745) et montage publié
+  sur l'AVR 320.
+- Conséquences : D7 n'est plus libre ; les codes, les séquences et la
+  logique de D-13 ne changent pas ; une émission dure le même temps. Si
+  l'AVR 235 refuse ce signal dans les deux sens, on revient à T30.
+
+## D-24 — Spotify seulement avec l'heure juste ; chien de garde de librespot
+
+- Date : 19 décembre 2026 — Statut : accepté (tests H OK le 19 déc. 2026,
+  fusionnée dans `main` en 1.15.0 ; H4 et H6 restent à faire)
+- Contexte : le 19 déc. 2026, librespot a perdu sa liaison avec Spotify
+  (`Connection to server closed`, puis `Spirc shut down unexpectedly`) et
+  ne l'a jamais retrouvée : `Websocket connection failed` toutes les 6 s,
+  processus vivant, donc pas relancé par systemd ; l'appareil ne répondait
+  plus dans Spotify. Au même démarrage, l'horloge était partie avec
+  environ 14 h de retard : sans RTC et carte en lecture seule (D-09),
+  l'heure enregistrée ne suit pas ; librespot avait démarré avant la
+  synchronisation (saut d'horloge à 11:18:07, panne à 11:26:54). Le lien
+  entre les deux n'est pas prouvé.
+- Décision (propriétaire, 19 déc. 2026) :
+  - **raspotify ne démarre qu'une fois l'horloge synchronisée**
+    (complément `raspotify.service.d/attente-heure.conf`, attente **sans
+    limite** : sans internet, Spotify ne marche pas ; l'attente se termine
+    seule au retour du réseau). Tant que l'heure n'est pas bonne,
+    l'appareil n'apparaît pas dans Spotify : aucune session ne peut s'y
+    ouvrir ;
+  - **la vague du Nano dure jusque-là** : `facade.py` v1.4 n'envoie aucune
+    trame `ETAT` tant que l'heure n'est pas synchronisée et librespot pas
+    lancé ; M/A, BP2 à BP4 et la lecture sont **ignorés** pendant ce temps ;
+  - nouvelle commande `0x04 ATTENTE` (valeur 1) envoyée à la place, toutes
+    les 2 s. Le Nano jusqu'à v1.11 l'ignore (sa vague continue) ; une
+    animation propre, **les six LED qui respirent ensemble**, est prévue
+    sur le Nano (T34), après la fusion de `feature/ir-filaire` qui modifie
+    le même programme ;
+  - **chien de garde** (`raspotify-garde.timer`, chaque minute, root) :
+    relance raspotify quand au moins 20 échecs `Websocket connection
+    failed` en 3 min, dont au moins 5 dans la dernière minute, après 5 min
+    de fonctionnement ; 3 relances par heure au plus ;
+  - journal persistant : non retenu (A), la carte reste protégée (D-09).
+- Options étudiées : attendre la synchronisation par
+  `systemd-time-wait-sync` (agit sur tout ce qui suit `time-sync.target`) ;
+  plafond de 5 min à l'attente (risque de session bloquée) ; trame `ETAT 2`
+  (lue comme « marche » par le Nano actuel : elle allumerait l'ampli) ;
+  mise à jour de Raspotify (aucune version proposée par `apt` le 19 déc.
+  2026, à revoir avec T22).
+- Conséquences : P2 reste vrai pour l'écran et la face avant ; le chien de
+  garde est le seul de nos services qui relance raspotify, et seulement
+  quand la liaison est déjà perdue (la musique est alors arrêtée). Le
+  démarrage de Spotify est retardé d'environ 30 s après la mise sous
+  tension (synchronisation relevée 33 s après le démarrage, 19 déc. 2026).
+  Sans internet au démarrage, le boîtier reste dans son animation
+  d'attente, sans réaction aux boutons.
+
+## D-25 — L'écran montre les phases du démarrage, puis la veille (complète D-12)
+
+- Date : 19 décembre 2026 — Statut : accepté (H10 à H12 OK le 19 déc.
+  2026, fusionnée dans `main` en 1.15.0)
+- Contexte : avec D-24, le démarrage attend le réseau, l'heure puis
+  Spotify ; écran noir pendant tout ce temps (D-12), rien ne dit ce qui
+  est attendu.
+- Décision (propriétaire, 19 déc. 2026) : l'écran est allumé pendant le
+  démarrage et dit ce qui est attendu, puis s'éteint en veille comme avant :
+  - `lcd-splash` v1.3, au plus tôt : `Demarrage` / `Systeme...` ;
+  - `facade.py` v1.5 écrit `ETAT=attente` et `PHASE=reseau|heure|spotify`
+    dans `/run/spotysalon/etat` ; `lcd-watcher` v1.6 affiche ligne 1
+    `Demarrage` et le temps depuis la mise sous tension (`m:ss`), ligne 2
+    `Attente reseau`, `Attente heure` ou `Lance Spotify...` ;
+  - fin de l'attente : `Pret, en veille` pendant 2 s, puis écran noir et
+    rétroéclairage éteint (D-11) ; le splash de version reste au premier
+    réveil (D-12) ;
+  - un redémarrage de `facade` avec le Pi déjà prêt ne repasse pas par ces
+    écrans.
+- Options étudiées : garder l'écran noir (D-12) ; montrer la version
+  pendant le démarrage (gardée au premier réveil).
+- Conséquences : D-12 reste vraie pour la face avant (veille, ampli
+  éteint) ; seul l'écran s'allume quelques dizaines de secondes à la mise
+  sous tension. Réseau : route par défaut IPv4 présente
+  (`/proc/net/route`) ; heure : `/run/systemd/timesync/synchronized`.
+
+## D-26 — Le chien de garde relance aussi après « Spirc shut down unexpectedly » (complète D-24)
+
+- Date : 19 décembre 2026 — Statut : accepté (H13 et H14 OK le 19 déc.
+  2026, fusionnée dans `main` en 1.16.0 ; H15 à la prochaine panne)
+- Contexte : le 19 déc. 2026 à 17:22:50, librespot a de nouveau perdu sa
+  liaison (`Connection to server closed`, puis `Spirc shut down
+  unexpectedly` à 17:24:56). Cette fois, un seul `Websocket connection
+  failed`, puis plus rien : la panne est restée muette. Le seuil de D-24
+  (20 échecs en 3 min) n'a jamais été atteint et `raspotify-garde` v1.0
+  n'a pas relancé raspotify ; la musique s'est arrêtée, l'écran est resté
+  sur le dernier morceau à 0:00, le Pi n'a pas redémarré. Le journal ne
+  garde que les avertissements et les erreurs : aucun message ne dit que
+  librespot s'est repris.
+- Décision : `raspotify-garde` v1.1 garde le signe de D-24 (signe A) et en
+  ajoute un second (signe B) : **`Spirc shut down unexpectedly` écrit par le
+  processus librespot en cours** (filtre `_PID` sur le `MainPID` de
+  raspotify : une panne d'avant une relance ne compte plus), il y a plus de
+  **60 s**. Pas de délai de 5 min après le démarrage pour ce signe : il
+  n'apparaît qu'en panne. Même limite : 3 relances par heure au plus,
+  écrites dans le journal.
+- Options étudiées : se fier à l'état de la sortie ALSA (`state: RUNNING`)
+  pour ne pas relancer une lecture qui aurait repris (écarté : librespot
+  peut garder la sortie ouverte, l'état ne prouve pas que Spotify répond) ;
+  relancer sur `Connection to server closed` seul (écarté : librespot peut
+  s'en remettre, Spirc tombe environ 2 min plus tard s'il n'y arrive pas).
+- Conséquences : la musique revient environ 1 à 2 min après la chute de
+  Spirc (60 s de grâce, puis la passe suivante du timer), il faut relancer
+  la lecture depuis le téléphone. Si librespot se reprenait seul après la
+  chute de Spirc, il serait relancé quand même : coupure de quelques
+  secondes, acceptée.
+
+## D-27 — Ampli commandé par une seconde LED sur sa façade ; liaison filaire abandonnée (remplace D-23)
+
+- Date : 20 décembre 2026 — Statut : accepté
+- Contexte : D-23 essayée le 20 déc. 2026 : l'ampli ne réagit ni en f1 ni
+  en f2. Le signal de D7 a la forme, les niveaux et les durées de la sortie
+  IR OUT d'un lecteur DVD Harman Kardon, mesurée à l'oscilloscope. Le câble
+  de mesure branché directement entre ce DVD et la prise « Remote IR
+  Input » ne commande pas l'ampli non plus, et rien ne sort de la prise
+  IR OUT de l'ampli (repère 4) quand on utilise la télécommande (retour du
+  propriétaire) :
+  l'entrée filaire de cet AVR 235 est hors service.
+- Décision (propriétaire) : repli sur T30, une seconde LED infrarouge posée
+  sur la façade de l'ampli, près de son récepteur. Elle fonctionne « plutôt
+  très bien » (propriétaire, 20 déc. 2026).
+- Conséquences : T31 abandonnée. Le code de D7 reste dans le Nano v1.12
+  (f1 enregistré en EEPROM), sans effet tant que rien n'est branché sur
+  D7 ; gardé tel quel (propriétaire, 20 déc. 2026), ni retiré ni passé en f0. Le montage de la
+  seconde LED est décrit sur `docs/ir-deux-diodes` (`ir_diode_deportee.svg`,
+  tests I10 et I11), branche à fusionner.
+
+## D-28 — La dernière source demandée l'emporte : Spotify rendu muet pendant une radio (remplace « Spotify prioritaire » de D-17)
 
 - Date : 20 décembre 2026 — Statut : accepté
 - Contexte : avec D-17, un appui radio pendant une lecture Spotify était
@@ -491,7 +663,7 @@ qui cite la précédente. Prochain numéro : D-20.
   `radio.py` v1.1, `lcd-watcher` v1.7 (radio affichée même si Spotify
   joue), message « Spotify en cours / radio refusee » supprimé.
 
-## D-23 — La radio prend le niveau de Spotify ; correction en dB ; page d'accueil séparée (T30)
+## D-29 — La radio prend le niveau de Spotify ; correction en dB ; page d'accueil séparée (T38)
 
 - Date : 20 décembre 2026 — Statut : accepté
 - Contexte : au passage de Spotify à la radio, le son saute : librespot
@@ -514,10 +686,10 @@ qui cite la précédente. Prochain numéro : D-20.
   - **découpage** : la page d'accueil (`/` : en cours, Spotify avec
     pochette, radio avec station et titre ; volume général par le réglage
     matériel du DAC `'D10s '`, 0 à 127 ; boutons BP2 à BP4) et le passage
-    des réglages sur `/reglages` forment T30, sur une branche séparée après
+    des réglages sur `/reglages` forment T38, sur une branche séparée après
     la fusion de T20.
 - Options étudiées : régler le volume de Spotify depuis le boîtier
-  (impossible sans l'API web, D-22 option B) ; volume de la radio
+  (impossible sans l'API web, D-28 option B) ; volume de la radio
   indépendant (le saut demeure) ; tout faire dans T20 (validation plus
   longue, hook touché).
 - Conséquences : la plage de 60 dB et le volume initial de 50 % sont

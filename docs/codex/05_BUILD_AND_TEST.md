@@ -68,7 +68,11 @@ ne touche jamais à `raspotify.service` (P2) et ne lance pas le splash (G2).
 
 Fichiers déployés : `spotify-event.sh`, `lcd-watcher.py`, `lcd-splash.py`,
 `facade.py`, `lcd-watcher.service`, `lcd-splash.service`, `facade.service`
-(`deploy.ps1` v1.1). `deploy-install.sh` v1.2 réactive chaque unité modifiée
+(`deploy.ps1` v1.1) ; ceux de la page de réglage (v1.2) ; `raspotify-garde.sh`,
+`raspotify-garde.service`, `raspotify-garde.timer` et
+`raspotify.service.d/attente-heure.conf` (v1.3, D-24 : `deploy-install.sh`
+v1.4 active le timer, contrôle `raspotify.service` avec son complément, ne
+le relance pas). `deploy-install.sh` v1.2 réactive chaque unité modifiée
 (`systemctl reenable`, selon sa section `[Install]` : `lcd-splash` passe de
 `multi-user.target` à `sysinit.target`) et redémarre `facade` si `facade.py`
 ou son unité a changé, avant `lcd-watcher`. Depuis T18 et T20
@@ -263,7 +267,9 @@ redémarre plus après l'activation : retirer `overlayroot=tmpfs` de
 
 ## Arduino Nano : sauvegarde et diagnostic (T16)
 
-Le Nano en place est le **Nano d'origine, clone CH340 à ATmega168** (19200
+Depuis le 20 déc. 2026, le Nano en place est un **clone CH340 à ATmega328P,
+ancien chargeur** (57600 bauds, `cpu=atmega328old`, `-p atmega328p -b 57600`
+pour avrdude) ; avant, c'était le **Nano d'origine, clone CH340 à ATmega168** (19200
 bauds), programmé depuis le PC par l'IDE Arduino (carte « Arduino Nano »,
 processeur **« ATmega168 »**) ; il porte `nano/spotysalon-nano` depuis le
 18 déc. 2026, son programme d'origine est dans `nano/origine/`. Pour un
@@ -294,7 +300,11 @@ Si avrdude signale une signature différente (`0x1e940b` : ATmega168P ou
 168PA, marquage de la puce), remplacer `-p atmega168` par `-p atmega168p` ;
 en cas d'échec de synchronisation, essayer `-b 57600` puis `-b 115200`
 (chargeur remplacé sur certains clones). Retour au programme d'origine :
-même commande avec `-U flash:w:transfert\nano-origine.hex:i`.
+`-U flash:w:…` avec une image **réduite à la zone du programme** (adresses
+sous `0x3800` sur le 168, `0x7800` sur le 328) : l'image lue contient aussi
+le chargeur, et l'écrire telle quelle échoue à 99 % puis bloque le chargeur
+(`09_PIEGES.md`, 20 déc. 2026). Plus simple : recompiler la version voulue
+depuis Git et la téléverser (point 3).
 
 2) Diagnostic : ouvrir `tools/nano/diag-boutons/diag-boutons.ino` dans l'IDE,
 téléverser, ouvrir le moniteur série à 115200 bauds. Le Pi est alimenté en
@@ -322,7 +332,11 @@ $cli = "$env:LOCALAPPDATA\Programs\Arduino IDE\resources\app\lib\backend\resourc
 
 Sur l'ATmega168, v1.5 occupe 5 422 octets sur 14 336 et 273 octets de
 mémoire vive sur 1 024 ; v1.10 (infrarouge) 7 694 octets et 344 octets
-(compilations du 18 déc. 2026).
+(compilations du 18 déc. 2026) ; v1.11 (liaison filaire) 8 128 octets et
+349 octets, boucle de `salveIr` toujours à 28 cycles (19 déc. 2026) ;
+v1.12 (attente de l'heure) 8 546 octets et 377 octets, boucle de `salveIr`
+identique (20 déc. 2026), mêmes tailles et même boucle pour
+`cpu=atmega328old`.
 
 Contrôle de la porteuse infrarouge (v1.10), sans appareil de mesure :
 désassembler `salveIr` et compter les cycles d'un tour de boucle (attendu
@@ -336,10 +350,12 @@ $gcc = Get-ChildItem "$env:LOCALAPPDATA\Arduino15\packages\arduino\tools\avr-gcc
 ```
 
 Attendu à la mise sous tension : chenillard, puis double clignotement de
-M/A tant que le service du Pi n'envoie rien. Le port série peut être lu sans
-redémarrer le Nano si le programme qui l'ouvre laisse DTR inactif (par
-exemple `System.IO.Ports.SerialPort` de PowerShell, `DtrEnable` à faux, sa
-valeur par défaut) ; le moniteur de l'IDE, lui, le redémarre.
+M/A tant que le service du Pi n'envoie rien. Le port série peut parfois être
+lu sans redémarrer le Nano si le programme qui l'ouvre laisse DTR inactif
+(par exemple `System.IO.Ports.SerialPort` de PowerShell, `DtrEnable` à faux,
+sa valeur par défaut), mais pas toujours : une ouverture de ce type l'a
+redémarré le 20 déc. 2026 (`09_PIEGES.md`) ; le moniteur de l'IDE, lui, le
+redémarre toujours.
 
 ## Délai de la veille automatique réduit pour un test (T24, D-14)
 
@@ -423,8 +439,8 @@ ssh -t cnuma@<HOTE_PI> "bash /tmp/essai-dmix.sh"
 Prérequis, une seule fois, protection ouverte (`/` en `ext4`, voir « Carte
 SD en lecture seule ») et accès internet : le lecteur `mpg123` (9 paquets,
 environ 4 Mo) et `/etc/asound.conf` (mélangeur `dmix`, réglage de volume
-« Spotify » et périphérique « radio », D-20, D-22 ; `radio.py` v1.1 refuse
-de jouer sans `dmix` ni `pcm.radio`). Le Pi installé avant D-22 (dmix
+« Spotify » et périphérique « radio », D-20, D-28 ; `radio.py` v1.1 refuse
+de jouer sans `dmix` ni `pcm.radio`). Le Pi installé avant D-28 (dmix
 seul) doit recevoir le nouveau `asound.conf` de la même façon. Contrôle
 du réglage, après une première lecture Spotify : `amixer -c 1 sget
 Spotify`. Changer
@@ -474,6 +490,99 @@ ps -o pid,%cpu,rss,etime,args -C mpg123,librespot
 Sur le PC : `python tools/test_radio.py . <dossier temporaire vide>` (faux
 `mpg123`), `python tools/test_watcher.py . <dossier temporaire vide>`
 (faux écran).
+
+## Contrôle de la configuration de Raspotify (D-22)
+
+`/etc/raspotify/conf` est hors déploiement : il se modifie à la main sur le
+Pi (y toucher redémarre librespot et coupe la musique), puis le fichier du
+dépôt est mis à jour pour le suivre. Contrôles en lecture seule, sans
+afficher d'identifiant :
+
+```bash
+# sur le Pi : réglages actifs dans /etc (surcouche en RAM) et sur la carte
+sudo grep -nE '^#?LIBRESPOT_(BITRATE|FORMAT|DEVICE|ENABLE_VOLUME_NORMALISATION)=' \
+  /etc/raspotify/conf /media/root-ro/etc/raspotify/conf
+# paramètres réellement chargés par librespot depuis le dernier démarrage
+journalctl -u raspotify -b --no-pager | grep -iE 'bitrate|format|normalis|device' | tail -n 20
+```
+
+Attendu (D-22) : `LIBRESPOT_BITRATE=320`, `LIBRESPOT_FORMAT=S32`,
+`#LIBRESPOT_ENABLE_VOLUME_NORMALISATION=` et `#LIBRESPOT_DEVICE=`, identiques
+dans les deux fichiers. Si `/media/root-ro` diffère de `/etc`, la
+modification est restée en RAM et disparaîtra au redémarrage.
+
+## Attente de l'heure et chien de garde de Raspotify (T33, D-24)
+
+Fichiers déployés par `deploy.ps1` v1.3, protection ouverte comme pour tout
+déploiement (« Mise à jour avec la protection » ci-dessus). Le complément de
+`raspotify.service` ne s'applique qu'au démarrage suivant : le redémarrage
+qui referme la protection suffit.
+
+Contrôle préalable, en lecture seule, musique non coupée :
+
+```bash
+# sur le Pi : unité du paquet (pas d'ExecStartPre existant ?) et témoin
+# de synchronisation de systemd-timesyncd (attendu : le fichier existe)
+systemctl cat raspotify --no-pager
+ls -l /run/systemd/timesync/synchronized
+timedatectl | grep -i synchron
+```
+
+Cycle complet :
+
+```bash
+# 1) sur le Pi : ouvrir l'écriture ; après le redémarrage : ext4 puis 1
+sudo raspi-config nonint disable_overlayfs
+sudo reboot
+findmnt -n -o FSTYPE /
+sudo raspi-config nonint get_overlay_now
+```
+
+```powershell
+# 2) sur le PC, depuis la racine du dépôt, sur la branche à déployer
+powershell -ExecutionPolicy Bypass -File tools\deploy.ps1 -Hote <HOTE_PI>
+```
+
+```bash
+# 3) sur le Pi : contrôles (H2), puis refermer
+systemctl cat raspotify --no-pager | tail -n 12
+systemctl list-timers raspotify-garde.timer --no-pager
+sudo raspi-config nonint enable_overlayfs
+sudo raspi-config nonint enable_bootro
+sudo reboot
+```
+
+Après le redémarrage (H3) :
+
+```bash
+# ordre des événements : synchronisation de l'heure, puis librespot, puis
+# fin de l'attente de facade
+journalctl -b --no-pager -u systemd-timesyncd -u raspotify -u facade | head -n 40
+systemctl status raspotify --no-pager -n 5
+```
+
+État du chien de garde et relances :
+
+```bash
+systemctl list-timers raspotify-garde.timer --no-pager
+journalctl -u raspotify-garde -b --no-pager
+cat /run/spotysalon/raspotify-garde 2>/dev/null   # une ligne par relance
+```
+
+Relance à la main (même effet que le chien de garde) :
+`sudo systemctl restart raspotify`. Retour arrière : ouvrir l'écriture, puis
+`sudo systemctl disable --now raspotify-garde.timer`,
+`sudo rm -r /etc/systemd/system/raspotify.service.d /etc/systemd/system/raspotify-garde.* /usr/local/bin/raspotify-garde.sh`,
+réinstaller `facade.py` v1.3 depuis `/var/backups/spotysalon/<date-heure>/`,
+`sudo systemctl daemon-reload`, refermer.
+
+Sur le PC : `python tools/test_facade.py . <dossier vide>` et
+`bash tools/test_raspotify_garde.sh . <dossier vide>` (H1, H13).
+
+Depuis la v1.1 (D-26), le chien de garde relance aussi 60 s après
+`Spirc shut down unexpectedly` écrit par le librespot en cours. Pour le
+vérifier en panne :
+`journalctl _PID=$(systemctl show raspotify -p MainPID --value) --no-pager | grep Spirc`.
 
 ## Tests sur le Pi
 

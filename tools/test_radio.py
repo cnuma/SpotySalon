@@ -8,10 +8,10 @@
 #             mpg123 en mode commande (-R), faux fichiers de facade.py, du
 #             hook et des réglages ; appuis, refus, arrêt, Spotify
 #             prioritaire, veille, volume, échecs et reconnexion
-#             v1.1 la dernière source l'emporte (D-22) : faux amixer, Spotify
+#             v1.1 la dernière source l'emporte (D-28) : faux amixer, Spotify
 #             muet pendant la radio, radio arrêtée quand Spotify est relancé
 #             v1.2 radio au niveau de Spotify, suivi du volume du téléphone,
-#             correction en dB (D-23)
+#             correction en dB (D-29)
 # Usage     : python tools/test_radio.py . <dossier temporaire vide>
 # -----------------------------------------------------------------------------
 import sys, os, importlib.util, json, time
@@ -136,7 +136,7 @@ appui(2); passes(r, duree=0.3)
 verif("BP2 de nouveau : arrêt, mpg123 terminé", etat().get("ETAT") == "arret" and r.lecteur is None and proc.poll() is not None)
 
 verif("Spotify remis à 100 % au démarrage et à chaque arrêt", open(AMIX).read().split("\n").count("sset Spotify 100%") >= 2)
-# --- la dernière source l'emporte (D-22) ---
+# --- la dernière source l'emporte (D-28) ---
 def amix(): return open(AMIX).read().split("\n")
 ecrire(f"{tmp}/rl/meta.env", "STATE=playing\nLIBRESPOT_PID=abc\n")
 passes(r, duree=0.3)

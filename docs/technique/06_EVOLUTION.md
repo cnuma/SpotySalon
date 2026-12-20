@@ -40,10 +40,10 @@ M/A : un écran sur SPI1 utilise la sélection 0 (GPIO18) ou 2 (GPIO16).
 
 | Ressource | Libre |
 |---|---|
-| Broches | D7, D8, D12, D13 (LED de la carte) ; A4, A5 (I2C matériel) |
+| Broches | D7 (encore pilotée par la liaison filaire abandonnée, D-27), D8, D12, D13 (LED de la carte) ; A4, A5 (I2C matériel) |
 | Lignes des boutons | A0 à A3 et A6 sont câblées aux boutons et peuvent être lues ; le programme ne les lit pas |
 | Mémoire | programme : 7 694 octets sur 14 336 ; RAM : 344 octets sur 1 024 (v1.10) |
-| Liaison Pi → Nano | commandes `0x04` et suivantes libres ; `0x03` SURBRILLANCE utilisée par `facade.py` v1.2 (D-18) |
+| Liaison Pi → Nano | commandes `0x05` et suivantes libres ; `0x03` SURBRILLANCE (D-18) et `0x04` ATTENTE (D-24 ; animation du Nano en v1.12, T34) utilisées par `facade.py` |
 
 Un sens Nano → Pi n'existe pas. S'il est ajouté sur une ligne de bouton, le
 Nano ne doit **jamais** forcer 0 V : un appui mettrait le +5V directement
@@ -72,18 +72,17 @@ sur sa sortie (D-10).
 - BP1 n'est pas lu tant que sa ligne (GPIO11) porte la liaison vers le Nano
   (D-17).
 
-### Page web de réglage (T18)
+### Page de réglage
 
-- C'est une nouvelle surface réseau : elle s'inscrit au registre
-  `08_RISKS_AND_DEBT.md` avant la fusion.
-- Décidé (D-15) : page sans mot de passe pour commencer, joignable par
-  `raspotify.local` depuis la maison seulement ; elle règle le délai de
-  veille, les stations des boutons radio et le volume de la radio.
-- Décidé (D-16) : les réglages sont écrits sur la carte SD seulement au
-  clic sur « Enregistrer », en rouvrant brièvement la couche réelle sous la
-  surcouche ; seul écart admis à D-09. À vérifier sur le Pi avant tout code
-  (point de montage, droits) ; `deploy.ps1` ne doit jamais écraser ce
-  fichier.
+- Fait (T18, D-15, D-16, D-19) : `reglages.py`, fiche dans
+  `03_LOGICIEL.md` ; surface inscrite au registre (R10, R11).
+- Ajouter un réglage : l'ajouter à `defaut()` et à `valider()` de
+  `reglages.py` (contrôlé deux fois : par la page, puis par la copie root)
+  et au formulaire ; le service qui s'en sert relit le fichier quand il
+  change, comme `facade.py`. `deploy.ps1` ne doit jamais écraser
+  `/etc/spotysalon/reglages.json`.
+- Stations et volume de la radio sont déjà saisis et enregistrés : le
+  lecteur de radios (T20) n'a qu'à les lire.
 
 ### Lancer une playlist Spotify par un bouton (T19)
 
@@ -146,7 +145,7 @@ en partie).
 
 | Point | Règle |
 |---|---|
-| La lecture n'est jamais coupée ni retardée ; `raspotify.service` n'est pas touché | P2 |
+| La lecture n'est jamais coupée ni retardée ; `raspotify.service` n'est pas touché (seules exceptions décidées : attente de l'heure et chien de garde, D-24, D-26) | P2 |
 | Nom Spotify Connect, nom d'hôte, noms des services inchangés | G10 |
 | Une seule broche, un seul périphérique, un seul propriétaire, inscrit dans `00_CONTEXT.md` § 2 | G2 |
 | Aucune broche au-delà de 3,3 V | P6 |

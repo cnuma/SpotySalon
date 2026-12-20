@@ -18,7 +18,7 @@ Point d'entrée officiel de la documentation.
    `08_RISKS_AND_DEBT.md`, `10_TASK_HANDOFF.md` pour une évolution
    significative ;
 9. `docs/technique/` — référentiel technique : le boîtier tel qu'il est sur
-   `main`, pour le comprendre ou le faire évoluer (T25, en rédaction).
+   `main`, pour le comprendre ou le faire évoluer (T25).
 
 ## Où écrire quoi (G14)
 

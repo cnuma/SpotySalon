@@ -1,14 +1,18 @@
 # -----------------------------------------------------------------------------
 # Projet    : SpotySalon
 # Fichier   : tools/deploy.ps1 (lance sur le PC, Windows PowerShell 5.1)
-# Version   : v1.3  (2026-12-18)
+# Version   : v1.4  (2026-12-20)
 # Signature : #cNumaProd
 # Journal   : v1.0 deploiement des fichiers de l'ecran, /etc/cnuma-release
 #                  avec VERSION et SHA, controle sha256 (T04, G5, P1)
 #             v1.1 face avant : facade.py et facade.service (T16, D-10)
 #             v1.2 page de reglage : reglages.py et ses trois unites (T18, D-19) ;
 #                  /etc/spotysalon/reglages.json n'est jamais deploye
-#             v1.3 radios : radio.py et radio.service (T20, D-20) ; /etc/asound.conf
+#             v1.3 attente de l'heure et chien de garde de Raspotify (T33, D-24) :
+#                  raspotify-garde.sh, son service et son timer, complement
+#                  raspotify.service.d/attente-heure.conf (l'unite du paquet
+#                  n'est pas touchee)
+#             v1.4 radios : radio.py et radio.service (T20, D-20) ; /etc/asound.conf
 #                  et mpg123 restent installes a la main (05_BUILD_AND_TEST.md)
 # Usage     : powershell -ExecutionPolicy Bypass -File tools\deploy.ps1 -Hote <HOTE_PI>
 #             ... -Hote <HOTE_PI> -Verifier    # compare le Pi au depot, n'installe rien
@@ -45,6 +49,10 @@ $Fichiers = @(
     @{ Chemin = 'etc/systemd/system/reglages-web.service';  Mode = '644' },
     @{ Chemin = 'etc/systemd/system/reglages-sauver.service'; Mode = '644' },
     @{ Chemin = 'etc/systemd/system/reglages-sauver.path';  Mode = '644' },
+    @{ Chemin = 'usr/local/bin/raspotify-garde.sh';         Mode = '755' },
+    @{ Chemin = 'etc/systemd/system/raspotify-garde.service'; Mode = '644' },
+    @{ Chemin = 'etc/systemd/system/raspotify-garde.timer'; Mode = '644' },
+    @{ Chemin = 'etc/systemd/system/raspotify.service.d/attente-heure.conf'; Mode = '644' },
     @{ Chemin = 'usr/local/bin/radio.py';                   Mode = '755' },
     @{ Chemin = 'etc/systemd/system/radio.service';         Mode = '644' }
 )

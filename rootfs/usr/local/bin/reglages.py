@@ -18,7 +18,7 @@
 #                « Écouter ici » qui joue le flux dans le navigateur (T20,
 #                D-21)
 #           v1.3 texte d'aide : un appui pendant Spotify coupe le son de
-#                Spotify (D-22)
+#                Spotify (D-28)
 #           v1.4 liens testés automatiquement (D-21, demande du 20 déc.) :
 #                au chargement de la page et pendant la saisie, par
 #                /tester (JSON, en-tête X-SpotySalon exigé) ; bouton
@@ -27,7 +27,7 @@
 #                plus, résultats gardés 60 s
 #           v1.5 « Volume de la radio » remplacé par une correction du
 #                niveau de la radio par rapport à Spotify, de −20 à +20 dB
-#                (« correction_radio », D-23) ; « volume_radio » d'un
+#                (« correction_radio », D-29) ; « volume_radio » d'un
 #                fichier existant ignoré
 # Usage     : reglages.py web      # reglages-web.service, utilisateur cnuma
 #             reglages.py sauver   # reglages-sauver.service, root, lancé par
@@ -53,7 +53,7 @@ PORT       = int(os.environ.get("REGLAGES_PORT", "80"))
 
 BOUTONS = ("2", "3", "4")                 # D-17 : BP2 à BP4
 VEILLE_DEFAUT, VEILLE_MIN, VEILLE_MAX = 15, 5, 120   # D-14, D-19 (minutes)
-CORRECTION_MIN, CORRECTION_MAX = -20, 20      # dB, D-23
+CORRECTION_MIN, CORRECTION_MAX = -20, 20      # dB, D-29
 NOM_MAX, URL_MAX, TAILLE_MAX = 32, 500, 8192
 ESSAIS_REFERMER = 5
 # D-21 : test d'un lien par le lecteur du boîtier, sans sortie audio (-t)

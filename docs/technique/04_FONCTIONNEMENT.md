@@ -21,8 +21,8 @@ ne décide rien.
 | appui sur M/A | → marche | → veille |
 | lecture lancée depuis le téléphone | → marche | rien |
 | appui sur BP2, BP3 ou BP4 (D-18) | → marche, LED du bouton en surbrillance | LED du bouton en surbrillance, délai de veille relancé |
-| pause, arrêt, téléphone déconnecté | rien | l'écran passe au repos ; si aucune lecture ne reprend, veille 15 min plus tard (D-14) |
-| 15 min en marche sans lecture | — | → veille (D-14) |
+| pause, arrêt, téléphone déconnecté | rien | l'écran passe au repos ; si aucune lecture ne reprend, veille après le délai réglé (D-14, D-19) |
+| délai réglé écoulé sans lecture (15 min par défaut, de 5 à 120 min ou « jamais ») | — | → veille (D-14, D-19) |
 | mise sous tension, redémarrage du Pi ou de `facade` | → veille (D-12) | → veille (D-12) |
 
 ## Mise sous tension
@@ -38,8 +38,13 @@ sequenceDiagram
     N->>P: D2 à 1 : Pi alimenté (environ 2,4 s)
     Note over E: module allumé à la mise sous tension
     Note over N: attente du Pi : M/A respire, vague sur BP1 à BP5
-    P->>E: lcd-splash : écran noir (tôt au démarrage)
-    P->>N: facade démarre : trame ETAT 0
+    P->>E: lcd-splash : Demarrage / Systeme...
+    P->>N: facade démarre : trames ATTENTE 1 toutes les 2 s
+    Note over N: attente de l'heure : les six LED respirent ensemble (v1.12)
+    Note over E: lcd-watcher : Attente reseau, Attente heure, Lance Spotify...
+    Note over P: heure synchronisée : raspotify démarre (D-24)
+    P->>N: librespot lancé : trame ETAT 0
+    Note over E: Pret, en veille (2 s), puis écran noir
     Note over N: fin d'attente : toutes à 100 %, extinction vers la gauche
     Note over N: veille : M/A respire, aucun code infrarouge
 ```
@@ -48,8 +53,15 @@ sequenceDiagram
 |---|---|---|
 | chenillard (aller-retour M/A → BP5 → M/A, traînée) | environ 2,2 s | calcul : 11 pas de 160 ms + 480 ms |
 | Pi alimenté | au milieu d'une pause noire de 400 ms, environ 2,4 s après la mise sous tension | calcul |
-| démarrage du Pi jusqu'à la première trame | non mesuré | — |
+| démarrage du Pi jusqu'à la première trame `ETAT` | non mesuré ; dépend du réseau et de la synchronisation de l'heure | — |
 | fin d'attente | environ 1,6 s | calcul : 0,3 + 0,5 + 5 × 0,12 + 0,2 s |
+
+La fin du démarrage attend deux conditions (D-24) : heure synchronisée
+(`/run/systemd/timesync/synchronized`) et librespot lancé. L'écran montre
+ce qui manque, dans l'ordre : route réseau par défaut, heure, Spotify
+(D-25). Pendant ce temps, l'appareil n'apparaît pas dans Spotify, et M/A,
+BP2 à BP4 et la lecture sont ignorés. Sans internet, l'attente dure
+jusqu'au retour du réseau (R13).
 
 Après une mise sous tension, le Nano croit l'ampli éteint : il n'envoie
 aucun code, et un ampli resté allumé le reste (test I7). Le splash (version
@@ -73,8 +85,8 @@ et commit) n'apparaît qu'au premier passage en marche (D-12).
 
 ## Passage en veille
 
-1. Appui sur M/A en marche, 15 min sans lecture (D-14), ou redémarrage du
-   Pi ou de `facade`.
+1. Appui sur M/A en marche, délai sans lecture écoulé (D-14, D-19), ou
+   redémarrage du Pi ou de `facade`.
 2. `facade.py` écrit `ETAT=veille`, envoie `ETAT 0` et efface la
    surbrillance.
 3. `lcd-watcher` efface l'écran et éteint le rétroéclairage.
@@ -94,8 +106,8 @@ Ligne du bouton BP1 (GPIO11 du Pi → A7 du Nano), à travers le pont
 | Niveaux lus par le Nano (sur 1023) | repos < 300 ; Pi à 3,3 V : 300 à 899 (environ 650) ; appui sur BP1 : ≥ 900 |
 | Codage | durée des impulsions hautes : début 12 ms, bit 0 2 ms, bit 1 6 ms ; 2 ms à 0 V entre deux |
 | Trame | début + 24 bits, poids fort d'abord : commande, valeur, CRC-8 (polynôme 0x07) ; 60 à 200 ms |
-| Commandes | `0x01` ETAT (0 veille, 1 marche) ; `0x02` NIVEAU (0 à 255) ; `0x03` SURBRILLANCE (0 à 5, 255 aucune) |
-| Rythme | ETAT à chaque changement et au moins toutes les 2 s ; NIVEAU et SURBRILLANCE toutes les 30 s, SURBRILLANCE aussi à chaque appui sur BP2 à BP4 et au retour en veille |
+| Commandes | `0x01` ETAT (0 veille, 1 marche) ; `0x02` NIVEAU (0 à 255) ; `0x03` SURBRILLANCE (0 à 5, 255 aucune) ; `0x04` ATTENTE (1 : Pi vivant, démarrage pas fini, D-24 ; le Nano passe de la vague à la respiration commune des six LED, v1.12) |
+| Rythme | pendant l'attente du démarrage, ATTENTE toutes les 2 s à la place d'ETAT ; ensuite ETAT à chaque changement et au moins toutes les 2 s ; NIVEAU et SURBRILLANCE toutes les 30 s, SURBRILLANCE aussi à chaque appui sur BP2 à BP4 et au retour en veille |
 | Pertes | trame invalide, appui sur BP1 ou émission infrarouge en cours : trame ignorée, l'état revient au plus 2 s plus tard |
 | Silence | 7 s sans trame valide : le Nano repasse en « attente du Pi » (M/A respire, vague) sans toucher à l'ampli |
 
@@ -107,7 +119,9 @@ temps, le pont tient la ligne à 0 V et BP1 reste un bouton utilisable.
 | Situation | Ce qui se passe |
 |---|---|
 | Redémarrage du Pi (`sudo reboot`), Nano alimenté | Nano en attente après 7 s de silence ; au retour de `facade`, veille ; si l'ampli était allumé, le Nano l'éteint (D-13) |
-| Redémarrage de `facade` en marche | `ETAT 0` en moins de 7 s : veille, ampli éteint (test I9) ; musique non coupée |
+| Redémarrage de `facade` en marche | `ETAT 0` en moins de 7 s : veille, ampli éteint (test I9) ; musique non coupée ; pas de nouvel écran de démarrage, le Pi étant déjà prêt (D-25) |
+| Pas d'internet ou heure non synchronisée à la mise sous tension | attente sans limite : écran `Attente reseau` ou `Attente heure`, les six LED du Nano respirent ensemble, boutons sans effet, appareil absent de Spotify ; reprise seule au retour du réseau (D-24, R13) |
+| Liaison Spotify perdue, librespot vivant | relance de raspotify par le chien de garde, 1 à 3 min environ après la panne (calcul) ; lecture à relancer depuis le téléphone (D-24, D-26) ; 3 relances par heure au plus |
 | Redémarrage de Raspotify | coupure de la lecture ; le hook voit un nouveau numéro de processus librespot, l'ancien état est considéré arrêté ; écran au repos ; le boîtier garde son état |
 | librespot disparu sans événement | l'écran et `facade.py` vérifient `/proc/<pid>` : écran au repos, aucune entrée en marche |
 | Ampli éteint à sa télécommande, boîtier en marche | pas de changement d'état : une nouvelle lecture ne le rallume pas ; deux appuis sur M/A |

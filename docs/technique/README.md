@@ -15,13 +15,15 @@ recopier (G14).
 | Page | Contenu | État |
 |---|---|---|
 | [01_ARCHITECTURE.md](01_ARCHITECTURE.md) | Vue d'ensemble : chaînes audio, affichage, face avant, alimentation ; services et propriétaires des ressources | rédigée |
-| [02_MATERIEL.md](02_MATERIEL.md) | Carte d'interface, alimentations, brochage du Pi et du Nano, carte infrarouge, schémas | rédigée ; schéma de 2022 et photos attendus |
-| [03_LOGICIEL.md](03_LOGICIEL.md) | Fiche par composant : hook, `lcd-watcher`, `lcd-splash`, `facade`, programme du Nano ; fichiers d'état en RAM | rédigée |
+| [02_MATERIEL.md](02_MATERIEL.md) | Carte d'interface, alimentations, brochage du Pi et du Nano, carte infrarouge, schémas | rédigée, avec photos ; schéma de 2022 attendu |
+| [03_LOGICIEL.md](03_LOGICIEL.md) | Fiche par composant : hook, `lcd-watcher`, `lcd-splash`, `facade`, page de réglage, chien de garde, attente de l'heure, programme du Nano ; fichiers d'état en RAM | rédigée |
 | [04_FONCTIONNEMENT.md](04_FONCTIONNEMENT.md) | États veille / marche, mise sous tension, liaison Pi → Nano, ampli par infrarouge, cas particuliers | rédigée |
 | [05_EXPLOITATION.md](05_EXPLOITATION.md) | Mise à jour du Pi, du Nano et du système, retour arrière, réinstallation complète, diagnostic | rédigée ; étapes de réinstallation « à écrire » |
 | [06_EVOLUTION.md](06_EVOLUTION.md) | Ressources libres, points d'extension (boutons, T13, T18 à T20, encodeur), ajout d'un fichier, liste de contrôle avant fusion | rédigée |
 
 ## Tenue à jour
+
+État décrit : `main` en version 1.17.0 (20 déc. 2026).
 
 - Une évolution qui change ce qui est décrit ici met à jour la page dans le
   même commit (G12), au même titre que `00_CONTEXT.md`.

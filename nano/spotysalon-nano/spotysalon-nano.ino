@@ -1,7 +1,7 @@
 // -----------------------------------------------------------------------------
 // Projet    : SpotySalon - programme de l'Arduino Nano (carte d'interface)
 // Fichier   : nano/spotysalon-nano/spotysalon-nano.ino
-// Version   : v1.10 (2026-12-18)
+// Version   : v1.12 (2026-12-20)
 // Signature : #cNumaProd
 // Journal   : v1.0 réécriture complète (T16, D-10) : Pi alimenté dès la mise
 //             sous tension, chenillard, attente du Pi, veille (LED M/A qui
@@ -45,6 +45,18 @@
 //             C03F puis arrêt (9F60) ; protocole NEC, constructeur 80 70,
 //             porteuse 38 kHz produite par le programme ; commandes de test
 //             a1, a0, i<code>.
+//             v1.11 liaison filaire vers la prise « Remote IR Input » de
+//             l'ampli (AVR 235, T31) : chaque code NEC sort aussi sur D7,
+//             sans porteuse (enveloppe : 5 V pendant les salves, 0 V au
+//             repos), en même temps que la LED de D4, gardée ; sens réglable
+//             sans téléversement et gardé en EEPROM (octet 17) : commande
+//             f0 (sortie coupée, haute impédance), f1 (5 V pendant les
+//             salves, défaut), f2 (0 V pendant les salves), f (afficher).
+//             v1.12 attente de l'heure (T34, D-24) : à la trame ATTENTE 1
+//             reçue pendant la vague, les six LED respirent ensemble (fondu
+//             d'une seconde depuis la vague) ; fin par la trame ETAT, comme
+//             la vague ; Pi silencieux 7 s : retour à la vague ; commande de
+//             test t1.
 // Carte     : Arduino Nano, clone CH340, ATmega168 (Nano d'origine) ; IDE :
 //             « Arduino Nano », processeur « ATmega168 ». Compile aussi pour
 //             un ATmega328P (« ATmega328P (Old Bootloader) »).
@@ -52,7 +64,9 @@
 //             CRC-8). Le Nano ne lit aucun bouton : le Pi tient l'état (G2).
 // Port série: 115200 bauds, journal des états et des trames ; commandes de
 //             test équivalentes aux trames (e0, e1, n64, s2, s255, h) ;
-//             ampli : a1 (allumer), a0 (éteindre), ic03f (un code).
+//             ampli : a1 (allumer), a0 (éteindre), ic03f (un code) ;
+//             liaison filaire : f0, f1, f2, f (v1.11) ; t1 : comme la
+//             trame ATTENTE 1 (v1.12).
 // Attention : un redémarrage du Nano (téléversement, ouverture du port série
 //             avec DTR) fait retomber D2 : le Pi est coupé quelques secondes.
 // -----------------------------------------------------------------------------
@@ -70,6 +84,10 @@ const uint8_t LED_MA = 0;
 // Broche libre quelconque : la porteuse est produite par le programme (D3,
 // sortie MLI du Timer2 que prend IRremote, allume la LED de BP1).
 const uint8_t BROCHE_IR = 4;
+// Liaison filaire vers la prise « Remote IR Input » de l'ampli (T31) : même
+// code NEC que D4, sans porteuse ; câblage D7 -> 220 ohms -> pointe du jack
+// 3,5 mm, masse -> corps (docs/images/ir_filaire.svg).
+const uint8_t BROCHE_FILAIRE = 7;
 
 // --- Protocole (nano/README.md) -----------------------------------------------
 const int SEUIL_HAUT = 300;       // sur 1023 : Pi à 3,3 V ~ 650
@@ -82,6 +100,7 @@ const uint8_t NB_BITS = 24;                // commande, valeur, CRC-8
 const uint8_t CMD_ETAT = 0x01;            // 0 veille, 1 marche
 const uint8_t CMD_NIVEAU = 0x02;          // niveau perçu des LED en marche
 const uint8_t CMD_SURBRILLANCE = 0x03;    // index 0..5, 255 = aucune
+const uint8_t CMD_ATTENTE = 0x04;         // 1 : Pi vivant, heure ou Spotify pas prêts (D-24)
 
 // --- Comportement -------------------------------------------------------------
 const unsigned long PAS_CHENILLARD_MS = 160;   // avance de la tête
@@ -95,6 +114,8 @@ const unsigned long VAGUE_FONDU_MS = 200;      // fin : extinction de chaque LED
 const unsigned long PERIODE_ONDE_MS = 3000;    // attente : respiration de chaque LED
 const unsigned long DECALAGE_ONDE_MS = 400;    // attente : retard d'une LED sur sa voisine de gauche
 const uint8_t ONDE_MIN = 4, ONDE_MAX = 180;    // niveaux perçus
+const unsigned long PERIODE_ENSEMBLE_MS = 3000; // attente de l'heure : respiration commune des six
+const unsigned long FONDU_ENSEMBLE_MS = 1000;   // passage de la vague à la respiration commune
 const unsigned long DELAI_SILENCE_MS = 7000;   // sans trame : retour en attente
 const unsigned long PERIODE_RESPIRATION_MS = 4000;
 const uint8_t RESPIRATION_MIN = 8, RESPIRATION_MAX = 150;  // niveaux perçus
@@ -114,9 +135,13 @@ struct EtapeIr { uint16_t code; unsigned long apresMs; };  // depuis le début
 const EtapeIr ALLUMAGE[] = {{IR_MARCHE, 0}, {IR_VID3, 3000}, {IR_VID3, 6000}};
 const EtapeIr EXTINCTION[] = {{IR_MARCHE, 0}, {IR_ARRET, 1000}};
 
-enum Etat : uint8_t { CHENILLARD, ATTENTE_PI, FIN_ATTENTE, VEILLE, MARCHE };
+// Nouvel état à la fin : les numéros affichés par d ne changent pas.
+enum Etat : uint8_t { CHENILLARD, ATTENTE_PI, FIN_ATTENTE, VEILLE, MARCHE, ATTENTE_HEURE };
 // Journal des redémarrages en EEPROM : octets 0..15 = MCUSR, 16 = prochain
 const uint8_t EE_NB = 16, EE_INDEX = 16;
+// Octet 17 : sens de la liaison filaire (hors journal, gardé par z).
+const uint8_t EE_FILAIRE = 17;
+enum ModeFilaire : uint8_t { FIL_COUPE = 0, FIL_ACTIF_HAUT = 1, FIL_ACTIF_BAS = 2 };
 
 Etat etat = CHENILLARD;
 uint8_t niveauMarche = NIVEAU_DEFAUT;
@@ -126,6 +151,7 @@ unsigned long derniereTrameMs = 0;
 bool piAlimente = false;
 Etat etatVise = VEILLE;            // état demandé par le Pi, appliqué après la fin
 uint8_t niveauLed[NB_LED];         // dernier niveau perçu écrit (départ de la fin)
+uint8_t niveauDepart[NB_LED];      // niveaux à l'entrée de l'attente de l'heure (fondu)
 
 // Ampli
 bool ampliAllume = false;          // dernier ordre envoyé ; éteint après mise sous tension
@@ -134,6 +160,9 @@ uint8_t nbEtapesIr = 0, etapeIr = 0;
 unsigned long debutSequenceIrMs = 0;
 volatile uint8_t *portIr;
 uint8_t masqueIr;
+uint8_t modeFilaire = FIL_ACTIF_HAUT;
+volatile uint8_t *portFil;
+uint8_t masqueFil;
 
 // Réception
 bool haut = false;
@@ -164,6 +193,7 @@ const char *nomEtat(Etat e) {
     case ATTENTE_PI: return "attente du Pi";
     case FIN_ATTENTE: return "fin de l'attente";
     case VEILLE: return "veille";
+    case ATTENTE_HEURE: return "attente de l'heure";
     default: return "marche";
   }
 }
@@ -190,15 +220,47 @@ void toutesLeds(uint8_t niveau) {
 // (au plus 9 ms : millis() prend un peu de retard, sans effet ici).
 // Durée donnée en périodes de porteuse, calculée à la compilation.
 #define PERIODES(us) ((unsigned int)((us) * 38UL / 1000UL))
+
+// Liaison filaire (T31) : état de repos et état « salve » de D7, selon le sens.
+inline void filaireRepos() {
+  if (modeFilaire == FIL_ACTIF_BAS) *portFil |= masqueFil;
+  else *portFil &= ~masqueFil;
+}
+
+inline void filaireSalve() {
+  if (modeFilaire == FIL_ACTIF_HAUT) *portFil |= masqueFil;
+  else if (modeFilaire == FIL_ACTIF_BAS) *portFil &= ~masqueFil;
+}
+
+void reglerFilaire(uint8_t mode) {
+  modeFilaire = mode > FIL_ACTIF_BAS ? (uint8_t)FIL_ACTIF_HAUT : mode;
+  if (modeFilaire == FIL_COUPE) {
+    pinMode(BROCHE_FILAIRE, INPUT);   // haute impédance : rien n'est imposé
+    *portFil &= ~masqueFil;           // sans résistance de tirage interne
+  } else {
+    filaireRepos();                   // niveau de repos avant de passer en sortie
+    pinMode(BROCHE_FILAIRE, OUTPUT);
+  }
+}
+
+void afficherFilaire() {
+  Serial.print(F("FILAIRE D7 "));
+  if (modeFilaire == FIL_COUPE) Serial.println(F("coupée (f0)"));
+  else if (modeFilaire == FIL_ACTIF_HAUT) Serial.println(F("5 V pendant les salves (f1)"));
+  else Serial.println(F("0 V pendant les salves (f2)"));
+}
+
 void salveIr(unsigned int n) {
   uint8_t sreg = SREG;
   cli();
+  filaireSalve();                      // hors de la boucle : porteuse inchangée
   while (n--) {
     *portIr |= masqueIr;
     __builtin_avr_delay_cycles(140);
     *portIr &= ~masqueIr;
     __builtin_avr_delay_cycles(253);   // 421 - 140 - 28 (boucle)
   }
+  filaireRepos();
   SREG = sreg;
 }
 
@@ -270,6 +332,9 @@ void changerEtat(Etat e) {
   if (e == etat) return;
   etat = e;
   debutEtatMs = millis();
+  if (e == ATTENTE_HEURE) {
+    for (uint8_t i = 0; i < NB_LED; i++) niveauDepart[i] = niveauLed[i];
+  }
   Serial.print(F("ETAT "));
   Serial.println(nomEtat(e));
   // Ampli (D-13) : sur le dernier ordre envoyé, pas sur l'état précédent,
@@ -299,7 +364,7 @@ void appliquer(uint8_t cmd, uint8_t val, bool parLien) {
   Serial.println(val);
   if (cmd == CMD_ETAT) {
     Etat demande = val ? MARCHE : VEILLE;
-    if (etat == ATTENTE_PI) {
+    if (etat == ATTENTE_PI || etat == ATTENTE_HEURE) {
       etatVise = demande;
       changerEtat(FIN_ATTENTE);
     } else if (etat == FIN_ATTENTE) {
@@ -311,6 +376,10 @@ void appliquer(uint8_t cmd, uint8_t val, bool parLien) {
     niveauMarche = val;
   } else if (cmd == CMD_SURBRILLANCE) {
     surbrillance = (val < NB_LED) ? val : 255;
+  } else if (cmd == CMD_ATTENTE) {
+    // Seulement depuis la vague (démarrage, D-24) ; ailleurs, simple « Pi
+    // vivant » comme jusqu'à v1.11.
+    if (val && etat == ATTENTE_PI) changerEtat(ATTENTE_HEURE);
   }
 }
 
@@ -366,7 +435,9 @@ void recevoir() {
 }
 
 // Commandes de test : e0 / e1, n<niveau>, s<index>, h ; a1 / a0 (ampli),
-// i<code hexadécimal> (un code NEC, par exemple ic03f).
+// i<code hexadécimal> (un code NEC, par exemple ic03f) ; f0 / f1 / f2 / f
+// (liaison filaire : coupée, 5 V ou 0 V pendant les salves, afficher) ;
+// t1 (comme la trame ATTENTE 1).
 void lireTest() {
   static char ligne[12];
   static uint8_t n = 0;
@@ -379,11 +450,19 @@ void lireTest() {
       if (ligne[0] == 'e') appliquer(CMD_ETAT, val ? 1 : 0, false);
       else if (ligne[0] == 'n') appliquer(CMD_NIVEAU, (uint8_t)constrain(val, 0, 255), false);
       else if (ligne[0] == 's') appliquer(CMD_SURBRILLANCE, (uint8_t)constrain(val, 0, 255), false);
+      else if (ligne[0] == 't') appliquer(CMD_ATTENTE, (uint8_t)constrain(val, 0, 255), false);
       else if (ligne[0] == 'a') {
         if (val) allumerAmpli(); else eteindreAmpli();
       }
       else if (ligne[0] == 'i') {
         envoyerNec((uint16_t)strtoul(ligne + 1, 0, 16));
+      }
+      else if (ligne[0] == 'f') {
+        if (ligne[1] != '\0' && val >= FIL_COUPE && val <= FIL_ACTIF_BAS) {
+          reglerFilaire((uint8_t)val);
+          EEPROM.update(EE_FILAIRE, modeFilaire);
+        }
+        afficherFilaire();
       }
       else if (ligne[0] == 'd') {
         Serial.print(F("etat="));
@@ -424,6 +503,7 @@ void lireTest() {
         Serial.print(surbrillance);
         Serial.print(F(", ampli "));
         Serial.println(ampliAllume ? F("allumé") : F("éteint"));
+        afficherFilaire();
       }
       n = 0;
     } else if (n < sizeof(ligne) - 1) {
@@ -463,14 +543,19 @@ void chenillard(unsigned long t, uint8_t premiere) {
   for (uint8_t i = premiere; i < NB_LED; i++) ecrireLed(i, niveau[i]);
 }
 
-// Vague douce : LED i respire avec un retard de i décalages (vers la droite),
-// courbe adoucie (smoothstep) pour des sommets et des creux sans à-coup.
+// Respiration adoucie (smoothstep) pour des sommets et des creux sans à-coup :
+// p dans la période, départ au minimum.
+uint8_t respirationLisse(unsigned long p, unsigned long periode) {
+  unsigned long demi = periode / 2;
+  uint32_t x = (uint32_t)(p < demi ? p : periode - p) * 1000UL / demi;  // 0..1000
+  uint32_t lisse = x * x * (3000UL - 2UL * x) / 1000000UL;               // 0..1000
+  return ONDE_MIN + (uint8_t)((ONDE_MAX - ONDE_MIN) * lisse / 1000UL);
+}
+
+// Vague douce : LED i respire avec un retard de i décalages (vers la droite).
 uint8_t onde(unsigned long t, uint8_t i) {
   unsigned long p = (t + (NB_LED - i) * DECALAGE_ONDE_MS) % PERIODE_ONDE_MS;
-  unsigned long demi = PERIODE_ONDE_MS / 2;
-  uint32_t x = (uint32_t)(p < demi ? p : PERIODE_ONDE_MS - p) * 1000UL / demi;  // 0..1000
-  uint32_t lisse = x * x * (3000UL - 2UL * x) / 1000000UL;                         // 0..1000
-  return ONDE_MIN + (uint8_t)((ONDE_MAX - ONDE_MIN) * lisse / 1000UL);
+  return respirationLisse(p, PERIODE_ONDE_MS);
 }
 
 // Affichage des LED selon l'état (appelé à chaque tour).
@@ -498,6 +583,19 @@ void afficher() {
       for (uint8_t i = 1; i < NB_LED; i++) ecrireLed(i, onde(t, i));  // BP1 à BP5
       ecrireLed(LED_MA, respiration(t));
       break;
+    case ATTENTE_HEURE: {
+      // les six respirent ensemble (T34) ; fondu depuis la vague au début
+      uint8_t commun = respirationLisse(t % PERIODE_ENSEMBLE_MS, PERIODE_ENSEMBLE_MS);
+      for (uint8_t i = 0; i < NB_LED; i++) {
+        uint8_t niveau = commun;
+        if (t < FONDU_ENSEMBLE_MS) {
+          int16_t ecart = (int16_t)commun - niveauDepart[i];
+          niveau = (uint8_t)(niveauDepart[i] + (int16_t)((int32_t)ecart * (int32_t)t / (int32_t)FONDU_ENSEMBLE_MS));
+        }
+        ecrireLed(i, niveau);
+      }
+      break;
+    }
     case FIN_ATTENTE: {
       // montée à 100 %, plein, puis extinction une à une de BP5 vers M/A
       unsigned long debutVague = MONTEE_MS + PLEIN_MS;
@@ -548,11 +646,15 @@ void setup() {
   digitalWrite(BROCHE_IR, LOW);
   portIr = portOutputRegister(digitalPinToPort(BROCHE_IR));
   masqueIr = digitalPinToBitMask(BROCHE_IR);
+  portFil = portOutputRegister(digitalPinToPort(BROCHE_FILAIRE));
+  masqueFil = digitalPinToBitMask(BROCHE_FILAIRE);
+  reglerFilaire(EEPROM.read(EE_FILAIRE));   // 0xFF (jamais écrit) : défaut f1
   Serial.begin(115200);
-  Serial.println(F("SpotySalon nano v1.10 #cNumaProd"));
+  Serial.println(F("SpotySalon nano v1.12 #cNumaProd"));
   Serial.print(F("Redémarrage :"));
   afficherCause(cause);
   Serial.println();
+  afficherFilaire();
   debutEtatMs = millis();
   Serial.println(F("ETAT chenillard"));
 }
@@ -560,7 +662,8 @@ void setup() {
 void loop() {
   recevoir();
   lireTest();
-  if ((etat == VEILLE || etat == MARCHE) && millis() - derniereTrameMs > DELAI_SILENCE_MS) {
+  if ((etat == VEILLE || etat == MARCHE || etat == ATTENTE_HEURE)
+      && millis() - derniereTrameMs > DELAI_SILENCE_MS) {
     Serial.println(F("Pi silencieux"));
     changerEtat(ATTENTE_PI);
   }

@@ -13,7 +13,7 @@
 #                  stations lus dans /etc/spotysalon/reglages.json ; état,
 #                  station, titre ICY et messages écrits dans
 #                  /run/spotysalon-radio/etat pour lcd-watcher et facade
-#           v1.1 la dernière source demandée l'emporte (D-22) : un appui
+#           v1.1 la dernière source demandée l'emporte (D-28) : un appui
 #                pendant une lecture Spotify rend Spotify muet (réglage
 #                « Spotify » d'asound.conf, amixer) et lance la radio ;
 #                Spotify relancé du téléphone (passage à la lecture)
@@ -21,7 +21,7 @@
 #                radio ne joue, au démarrage et toutes les 10 s ; radio
 #                jouée sur le périphérique ALSA « radio » (sans le réglage
 #                de Spotify)
-#           v1.2 la radio prend le niveau de Spotify (D-23) : volume de
+#           v1.2 la radio prend le niveau de Spotify (D-29) : volume de
 #                librespot (VOLUME du hook, courbe logarithmique sur 60 dB)
 #                converti pour mpg123, suivi en direct (le curseur de volume
 #                du téléphone règle aussi la radio), plus une correction en
@@ -48,12 +48,12 @@ REGLAGES_FILE = os.environ.get("RADIO_REGLAGES", "/etc/spotysalon/reglages.json"
 ASOUND_FILE   = os.environ.get("RADIO_ASOUND", "/etc/asound.conf")
 MPG123        = shlex.split(os.environ.get("RADIO_MPG123", "mpg123 -R --rate 44100 -o alsa -a radio"))
 AMIXER        = shlex.split(os.environ.get("RADIO_AMIXER", "amixer -c 1 -q"))
-REGLAGE_SPOTIFY = "Spotify"        # softvol d'asound.conf, devant le mélangeur (D-22)
+REGLAGE_SPOTIFY = "Spotify"        # softvol d'asound.conf, devant le mélangeur (D-28)
 
 BOUTONS        = ("2", "3", "4")   # D-17 : BP2 à BP4
 SPOTIFY_INITIAL = 50               # LIBRESPOT_INITIAL_VOLUME (/etc/raspotify/conf)
 SPOTIFY_PLAGE_DB = 60.0            # plage de la courbe « log » de librespot (défaut)
-CORRECTION_MIN, CORRECTION_MAX = -20, 20   # dB, D-23
+CORRECTION_MIN, CORRECTION_MAX = -20, 20   # dB, D-29
 PAS_S          = 0.2               # boucle principale (G1)
 REGLAGES_PERIODE_S = 2.0
 VIVANT_S       = 5.0               # état réécrit au moins toutes les 5 s
@@ -95,7 +95,7 @@ def spotify_joue(meta=None):
 
 
 def volume_radio(meta, correction_db):
-    """Volume mpg123 (pourcentage d'amplitude) au niveau de Spotify (D-23).
+    """Volume mpg123 (pourcentage d'amplitude) au niveau de Spotify (D-29).
 
     librespot (mixeur logiciel, courbe « log ») applique au volume v (0 à 1)
     le gain 10^(plage/20 × (v − 1)) ; mpg123 VOLUME est un gain linéaire en
@@ -112,7 +112,7 @@ def volume_radio(meta, correction_db):
 
 
 def melangeur_present():
-    """dmix et périphérique « radio » dans asound.conf (D-20, D-22)."""
+    """dmix et périphérique « radio » dans asound.conf (D-20, D-28)."""
     try:
         with open(ASOUND_FILE, encoding="utf-8", errors="ignore") as f:
             lignes = [l.split("#", 1)[0].split() for l in f]
@@ -259,7 +259,7 @@ class Radio:
 
     # --- lecture --------------------------------------------------------------
     def muet(self, oui):
-        """Spotify muet pendant la radio (D-22), remis à 100 % ensuite."""
+        """Spotify muet pendant la radio (D-28), remis à 100 % ensuite."""
         if regler_spotify(0 if oui else 100):
             if oui != self.spotify_muet:
                 print("Spotify muet" if oui else "Spotify audible", flush=True)
@@ -379,7 +379,7 @@ class Radio:
                 self.arreter(cause="veille")
 
         # Spotify relancé du téléphone (passage à la lecture) : la dernière
-        # source demandée l'emporte (D-22). Un changement de morceau garde
+        # source demandée l'emporte (D-28). Un changement de morceau garde
         # STATE=playing (hook) et ne compte pas.
         meta = lire_cles(META_FILE)
         joue = spotify_joue(meta)
@@ -416,7 +416,7 @@ class Radio:
                 self.stations, self.correction = lire_reglages()
                 print(f"réglages relus : correction {self.correction:+d} dB, stations {sorted(self.stations)}", flush=True)
 
-        # Niveau de Spotify (téléphone) et correction : suivis en direct (D-23)
+        # Niveau de Spotify (téléphone) et correction : suivis en direct (D-29)
         volume = volume_radio(meta, self.correction)
         if volume != self.volume:
             self.volume = volume

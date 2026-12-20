@@ -1,0 +1,11 @@
+# /etc/systemd/system/raspotify-garde.service
+# Chien de garde de librespot (T33, D-24) : relance raspotify quand la
+# liaison avec Spotify reste perdue ; lancé par raspotify-garde.timer.
+# root : lecture du journal de raspotify et relance du service.
+[Unit]
+Description=Chien de garde de Raspotify SpotySalon (#cNumaProd)
+After=raspotify.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/raspotify-garde.sh

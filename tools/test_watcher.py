@@ -8,7 +8,7 @@
 #             unidecode remplacés) : écran Spotify, radio (station, titre,
 #             connexion), message de refus, priorité de Spotify, veille,
 #             état de radio périmé (T20, D-17, D-20)
-#             v1.1 radio affichée même si Spotify joue (D-22)
+#             v1.1 radio affichée même si Spotify joue (D-28)
 # Usage     : python tools/test_watcher.py . <dossier temporaire vide>
 # -----------------------------------------------------------------------------
 import sys, os, types, threading, time, importlib.util
@@ -64,7 +64,7 @@ verif("titre long : défile", a != b)
 ecrire(w.META_FILE, "STATE=paused\nTITLE=Chanson\nARTIST=Groupe\nDURATION_MS=1000\n")
 verif("Spotify en pause, radio en cours : écran radio", lignes()[0].startswith("France Inter"))
 ecrire(w.META_FILE, "STATE=playing\nTITLE=Chanson\nARTIST=Groupe\nDURATION_MS=200000\nPOSITION_MS=0\nUPDATED_TS=%d\n" % time.time())
-l = lignes(); verif("Spotify joue (rendu muet) et radio en cours : écran radio (D-22)", l[0].startswith("France Inter"))
+l = lignes(); verif("Spotify joue (rendu muet) et radio en cours : écran radio (D-28)", l[0].startswith("France Inter"))
 radio("arret", station="", m1="BP4 : aucune", m2="station reglee", mts=int(time.time()))
 l = lignes(0.8); verif("message affiché", l[0].startswith("BP4 : aucune") and l[1].startswith("station reglee"))
 l = lignes(3.5); verif("message effacé au bout de 3 s : retour à Spotify", l[0].startswith("Vol:"))

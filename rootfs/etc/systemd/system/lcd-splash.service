@@ -1,9 +1,10 @@
 # /etc/systemd/system/lcd-splash.service
-# Depuis v1.2 (D-12) : éteint le rétroéclairage le plus tôt possible au
-# démarrage (le PCF8574 démarre sorties à 1, rétroéclairage allumé). Le
-# splash (version, commit) est affiché par lcd-watcher au premier réveil.
+# Depuis v1.3 (D-25) : affiche « Demarrage / Systeme... » le plus tôt
+# possible ; lcd-watcher montre ensuite les phases puis éteint l'écran en
+# veille (v1.2, D-12 : écran noir). Le splash (version, commit) reste
+# affiché par lcd-watcher au premier réveil.
 [Unit]
-Description=LCD noir au démarrage (#cNumaProd)
+Description=LCD : debut du demarrage (#cNumaProd)
 DefaultDependencies=no
 After=systemd-modules-load.service local-fs.target
 Before=lcd-watcher.service facade.service
