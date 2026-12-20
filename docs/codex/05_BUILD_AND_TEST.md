@@ -97,6 +97,15 @@ Les procédures à la main ci-dessous (T03, T12) sont celles appliquées avant
 Toute procédure donnée dans la conversation est reportée ici ou dans le
 README de la fonction (G11).
 
+## Réinstallation et image de la carte SD (T27)
+
+Réinstallation complète d'un Pi (étapes 1 à 10, relevé du 20 déc. 2026) et
+image compressée de la carte SD, copiée à chaud protection active :
+`docs/technique/05_EXPLOITATION.md`, « Réinstaller un Pi à partir de zéro »
+et « Sauvegarde de la carte SD ». Relevé en lecture seule de
+l'installation : `tools/pi/releve-installation.sh` (usage dans son en-tête),
+sortie dans `transfert/`, relue avant tout report dans le dépôt (G9).
+
 ## Installation de la chaîne d'affichage (T03)
 
 Procédure appliquée le 17 décembre 2026, à rejouer sur un Pi réinstallé

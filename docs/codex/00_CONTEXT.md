@@ -140,7 +140,7 @@ ou secteur.
 
 | Élément | Valeur |
 |---|---|
-| Système | Raspberry Pi OS (Python 3.11, donc base Debian 12 « Bookworm » — à confirmer) |
+| Système | Raspberry Pi OS Lite 64 bits, image du 13 mai 2025, Debian 12.12 « Bookworm », noyau `6.12.34+rpt-rpi-v8` ; langue `en_GB.UTF-8`, clavier `fr`, fuseau `Europe/Paris` (relevé du 20 déc. 2026, `tools/pi/releve-installation.sh`) |
 | Nom d'hôte | `Raspotify` |
 | Utilisateur | `cnuma` (pas d'utilisateur `pi`) |
 | Récepteur Spotify | paquet `raspotify` 0.48.1, service `raspotify.service`, binaire `/usr/bin/librespot` 0.8.0 |
@@ -151,7 +151,8 @@ ou secteur.
 | Tampon des morceaux | `TMPDIR=/tmp` : librespot télécharge chaque morceau dans `/tmp` ; `/tmp` en RAM (tmpfs de 454 Mo, `tmp.mount`) depuis T11, 17 déc. 2026 ; `raspotify.service` a un `/tmp` privé (`/tmp/systemd-private-…-raspotify.service-…`), dans ce tmpfs ; avant T11, `/tmp` était sur la carte SD |
 | Autre librespot | `/usr/local/bin/librespot` 0.7.1, compilé à la main (nov. 2025), **non utilisé** par le service |
 | MPRIS / D-Bus | absent des deux librespot : pas de commande locale de la lecture |
-| Environnement Python de l'écran | `/opt/lcd-venv` (RPLCD 1.4.0, unidecode) |
+| Environnement Python de l'écran | `/opt/lcd-venv`, propriété de root : RPLCD 1.4.0, smbus2 0.5.0, Unidecode 1.4.0 (relevé du 20 déc. 2026) |
+| Liaison réseau | Ethernet (`eth0` connecté) ; Wi-Fi présent mais non utilisé (`wlan0` « unavailable ») (relevé du 20 déc. 2026) |
 | Carte SD en lecture seule (T15, D-09) | `overlayroot` 0.18 (et `cryptsetup`, dépendance) installé le 17 déc. 2026 ; `/` en overlay sur tmpfs et partition de démarrage en lecture seule ; échange supprimé ; minuteries `apt-daily`, `apt-daily-upgrade`, `man-db` désactivées ; 49 paquets du système en attente de mise à jour au 17 déc. 2026 (à faire protection désactivée) ; relevé du 18 déc. 2026 (`findmnt`) : `/` monté par `overlayroot`, couche réelle `/media/root-ro` (`/dev/mmcblk0p2`, ext4, `ro,relatime`), surcouche `/media/root-rw/overlay` en RAM (D-16) |
 
 ## 4. Chaîne d'affichage

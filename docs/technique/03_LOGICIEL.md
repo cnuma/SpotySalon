@@ -8,11 +8,11 @@ Vue d'ensemble : `01_ARCHITECTURE.md`.
 
 | Élément | Valeur |
 |---|---|
-| Système | Raspberry Pi OS (Python 3.11, base Debian 12 « Bookworm » à confirmer) |
+| Système | Raspberry Pi OS Lite 64 bits, Debian 12 « Bookworm » (relevé du 20 déc. 2026) ; réinstallation : `05_EXPLOITATION.md` |
 | Nom d'hôte, utilisateur | `Raspotify`, `cnuma` |
 | Récepteur | paquet `raspotify` 0.48.1, `/usr/bin/librespot` 0.8.0, `raspotify.service` |
 | Configuration du récepteur | `/etc/raspotify/conf` (root seulement) : `LIBRESPOT_NAME="SpotiPi - Salon"`, débit 320 kbit/s, format S32, normalisation coupée, sortie par défaut d'ALSA (`LIBRESPOT_DEVICE` vide) (D-22), volume initial 50, `LIBRESPOT_ONEVENT=/usr/local/bin/spotify-event.sh` |
-| Python de l'écran | `/opt/lcd-venv` : RPLCD 1.4.0, unidecode |
+| Python de l'écran | `/opt/lcd-venv` : RPLCD 1.4.0, smbus2 0.5.0, Unidecode 1.4.0 |
 | Python de la face avant | Python du système avec `python3-libgpiod` 1.6.3 (API v1) |
 | Protection de la carte SD | `overlayroot` : `/` en surcouche sur tmpfs, partition de démarrage en lecture seule (D-09) |
 
