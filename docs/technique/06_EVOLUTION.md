@@ -81,8 +81,9 @@ sur sa sortie (D-10).
   et au formulaire ; le service qui s'en sert relit le fichier quand il
   change, comme `facade.py`. `deploy.ps1` ne doit jamais écraser
   `/etc/spotysalon/reglages.json`.
-- Stations et volume de la radio sont déjà saisis et enregistrés : le
-  lecteur de radios (T20) n'a qu'à les lire.
+- Une page d'accueil séparée est prévue (T38) : `/` pour ce qui joue
+  (pochette Spotify, station et titre de la radio), le volume général et
+  les boutons BP2 à BP4 ; les réglages passeraient sur `/reglages`.
 
 ### Lancer une playlist Spotify par un bouton (T19)
 
@@ -92,20 +93,20 @@ sur sa sortie (D-10).
 - Le jeton est un secret : hors du dépôt (G9), et absent de la carte en
   clair si possible. Le registre des risques est à compléter.
 
-### Radios en direct (T20)
+### Radios en direct
 
-- Décidé (D-17) : Spotify prioritaire (appui radio refusé pendant une
-  lecture Spotify ; une lecture lancée du téléphone arrête la radio) ;
-  volume de la radio réglé dans la page web.
-- Il faut un second lecteur (`mpv` envisagé) : la sortie `hw:1,0` est
-  ouverte par librespot et ne se partage pas telle quelle (mélangeur `dmix`
-  envisagé, à tester avant tout, P2).
-- Une radio qui joue compte comme une lecture pour la veille automatique
-  (D-14) et fait passer en marche (D-10, D-13).
-- L'écran doit afficher la station : c'est une nouvelle source d'état pour
-  `lcd-watcher`, qui doit rester le seul à écrire sur l'écran (P4).
-- Le bouton appuyé, sa surbrillance et le réveil existent déjà (D-18) : le
-  lecteur de radios lit `/run/spotysalon/bouton`.
+- Fait (T20, D-20, D-21, D-28, D-29) : `radio.py`, fiche dans
+  `03_LOGICIEL.md`.
+- Autre source sonore : passer par le périphérique ALSA « radio » (ou un
+  autre périphérique branché sur le même `dmix`) ; jamais `hw:1,0`
+  directement, qui ferait s'arrêter librespot (`09_PIEGES.md`). Rendre
+  Spotify muet par le réglage « Spotify », dont `radio.py` est le seul
+  propriétaire : une seconde source passerait par lui.
+- Autre format que le MP3 (AAC, HLS) : il faudrait un autre lecteur
+  (`mpv` : 95 paquets, 133 Mo, D-20), et retirer l'extension de `NON_LUS`
+  dans `reglages.py`.
+- Une nouvelle source d'état pour l'écran passe par `lcd-watcher`, seul à
+  écrire sur l'écran (P4), comme `/run/spotysalon-radio/etat`.
 
 ### Écran avec pochette (T13)
 
@@ -119,9 +120,10 @@ sur sa sortie (D-10).
 
 Câblé sur GPIO23, 24, 25, avec un rappel de 10 k vers 3,3 V sur la carte. Il
 est désactivé (D-06) faute de commande locale sur librespot : le réactiver
-suppose de résoudre le même problème que T19. D-17 prévoit de l'utiliser
-plus tard pour le volume de la radio (décision à venir, qui remplacera D-06
-en partie).
+suppose de résoudre le même problème que T19. D-17 prévoyait de l'utiliser
+pour le volume de la radio ; depuis D-29, la radio suit le volume de
+Spotify : l'encodeur pourrait régler le volume matériel du DAC (`'D10s '`,
+0 à 127), comme le volume général prévu sur la page d'accueil (T38).
 
 ## Ajouter un fichier sur le Pi
 

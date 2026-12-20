@@ -31,7 +31,7 @@ arrière (vu sur photo ; liaison réellement utilisée à confirmer, T28).
 | Hub USB | Waveshare USB-HUB-4U, alimenté par le Mean Well | ports USB du DAC |
 | DAC | Topping, carte ALSA « D10s » (D10s probable), USB | sortie audio vers l'ampli |
 | Écran | LCD 16×2 HD44780, interface I2C PCF8574, adresse `0x27` | affichage |
-| Face avant | 6 boutons lumineux : M/A puis BP1 à BP5, de gauche à droite | M/A : veille / marche ; BP2 à BP4 : réveil, futurs boutons radio (D-18) ; BP1 et BP5 non lus |
+| Face avant | 6 boutons lumineux : M/A puis BP1 à BP5, de gauche à droite | M/A : veille / marche ; BP2 à BP4 : réveil et radios en direct (D-18, D-28) ; BP1 et BP5 non lus |
 | Encodeur | rotatif avec bouton, câblé | non utilisé (D-06) |
 | Émetteur infrarouge | petite carte : diode 940 nm, transistor 2N4401 | télécommande de l'ampli (D-13) |
 | Ampli | Harman Kardon AVR 235, entrée VID3 ; récepteur infrarouge en haut à gauche de la zone d'affichage (repère 32 du manuel) | hors boîtier |
@@ -104,7 +104,7 @@ carte d'interface.
 |---|---|---|---|---|---|
 | M/A | JP1-1 | A0 | 17 | D11 (J3-6) | veille / marche, lu par le Pi |
 | BP1 | JP1-6 | A7 | 11 | D3 (J3-1) | liaison Pi → Nano ; non lu (D-17) |
-| BP2 | JP1-5 | A6 | 9 | D5 (J3-2) | lu par le Pi : réveil, surbrillance (D-18) ; radio prévue (T20) |
+| BP2 | JP1-5 | A6 | 9 | D5 (J3-2) | lu par le Pi : réveil, radio de la station réglée, surbrillance tant qu'elle joue (D-18, D-21) |
 | BP3 | JP1-4 | A3 | 10 | D6 (J3-3) | idem |
 | BP4 | JP1-3 | A2 | 22 | D9 (J3-4) | idem |
 | BP5 | JP1-2 | A1 | 27 | D10 (J3-5) | **en défaut** : LED éteinte, ligne parasitée sans appui (T21) |
@@ -212,8 +212,10 @@ AVR 235 est hors service ; l'ampli est commandé par la seconde LED D1′
 Module I2C (PCF8574) au dos de l'écran, avec son potentiomètre de
 contraste (bleu). Ses résistances de tirage restent à vérifier (T28).
 
-- **DAC :** carte ALSA n° 1, mixeur matériel `'D10s '` non utilisé ; sortie
-  par défaut `hw:1,0` fixée par `/etc/asound.conf`. Branché sur le hub :
+- **DAC :** carte ALSA n° 1, S32_LE seulement (44,1 à 384 kHz) ; mixeur
+  matériel `'D10s '` (mono, 0 à 127) non utilisé, au maximum ; ouvert à
+  44,1 kHz par le mélangeur `dmix` d'`/etc/asound.conf`, que partagent
+  Spotify et les radios (D-20). Branché sur le hub :
   à confirmer.
 - **LCD :** alimenté en 5 V par J4. S'il porte ses propres résistances de
   tirage, le module I2C peut tirer SDA et SCL au-dessus de 3,3 V (à

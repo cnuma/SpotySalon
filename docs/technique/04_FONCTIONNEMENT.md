@@ -11,18 +11,19 @@ ne décide rien.
 
 | | Veille | Marche |
 |---|---|---|
-| Écran | noir, rétroéclairage éteint (D-11) | morceau en cours, ou `SpotiPi - Salon` si rien ne joue (D-08) |
-| LED de la face avant | M/A respire (4 s), les autres éteintes | toutes au niveau de marche (niveau perçu 50 sur 255), un bouton éventuellement en surbrillance |
+| Écran | noir, rétroéclairage éteint (D-11) | morceau ou station en cours, ou `SpotiPi - Salon` si rien ne joue (D-08) |
+| LED de la face avant | M/A respire (4 s), les autres éteintes | toutes au niveau de marche (niveau perçu 50 sur 255) ; le bouton de la radio en cours en surbrillance |
 | Ampli | éteint par le Nano au passage en veille | allumé et mis sur VID3 au passage en marche |
-| Musique | continue si une lecture était en cours : la veille ne coupe pas le son | — |
+| Musique | Spotify continue si une lecture était en cours : la veille ne coupe pas le son ; une radio s'arrête | — |
 
 | Événement | En veille | En marche |
 |---|---|---|
 | appui sur M/A | → marche | → veille |
 | lecture lancée depuis le téléphone | → marche | rien |
-| appui sur BP2, BP3 ou BP4 (D-18) | → marche, LED du bouton en surbrillance | LED du bouton en surbrillance, délai de veille relancé |
+| appui sur BP2, BP3 ou BP4 (D-18, D-28) | → marche, la station du bouton joue | la station du bouton joue (Spotify muet s'il jouait) ; sur la station en cours : radio arrêtée, Spotify de nouveau entendu |
+| lecture Spotify relancée depuis le téléphone pendant une radio | — | radio arrêtée, Spotify entendu |
 | pause, arrêt, téléphone déconnecté | rien | l'écran passe au repos ; si aucune lecture ne reprend, veille après le délai réglé (D-14, D-19) |
-| délai réglé écoulé sans lecture (15 min par défaut, de 5 à 120 min ou « jamais ») | — | → veille (D-14, D-19) |
+| délai réglé écoulé sans lecture ni radio (15 min par défaut, de 5 à 120 min ou « jamais ») | — | → veille (D-14, D-19) |
 | mise sous tension, redémarrage du Pi ou de `facade` | → veille (D-12) | → veille (D-12) |
 
 ## Mise sous tension
@@ -96,6 +97,31 @@ et commit) n'apparaît qu'au premier passage en marche (D-12).
 La lecture n'est pas arrêtée : la musique continue de sortir du DAC, ampli
 éteint. Pour l'arrêter, mettre en pause depuis le téléphone.
 
+## Radios en direct
+
+Une station par bouton, réglée sur la page (nom, lien MP3). La dernière
+source demandée l'emporte (D-28) :
+
+| Situation | Appui sur BP2 | Lecture Spotify relancée du téléphone |
+|---|---|---|
+| rien ne joue, ou Spotify en pause | France Culture (par exemple) joue | radio arrêtée |
+| Spotify joue | Spotify devient muet dans le boîtier (le téléphone l'affiche toujours en lecture), la radio joue | — |
+| radio de BP2 en cours | radio arrêtée ; Spotify, s'il jouait en silence, est de nouveau entendu là où il en est | radio arrêtée, Spotify entendu |
+| radio de BP3 en cours | BP2 remplace BP3 | radio arrêtée |
+
+- Pour revenir de la radio à Spotify : second appui sur le bouton allumé,
+  ou pause puis lecture sur le téléphone. Passer au morceau suivant sans
+  pause ne compte pas : la radio continue.
+- Écran : nom de la station, `Connexion...`, puis le titre en cours (s'il
+  est donné par le flux) ou `En direct`.
+- LED : le bouton de la radio en cours en surbrillance ; elle revient au
+  niveau des autres environ 3 s après l'arrêt de la radio (calcul).
+- Niveau : celui de Spotify réglé au téléphone ; le curseur du téléphone
+  règle aussi la radio en cours (D-29).
+- Flux indisponible : 3 essais en 15 à 20 s environ (calcul), puis écran
+  `BPn : flux` / `indisponible` 3 s. Bouton sans station : `BPn : aucune`
+  / `station reglee`.
+
 ## Liaison Pi → Nano
 
 Ligne du bouton BP1 (GPIO11 du Pi → A7 du Nano), à travers le pont
@@ -130,6 +156,8 @@ temps, le pont tient la ligne à 0 V et BP1 reste un bouton utilisable.
 | Redémarrage du Nano (téléversement, port série avec DTR) | Pi coupé quelques secondes puis redémarré (R9) |
 | Appui sur BP1 | la trame en cours est abandonnée ; aucun autre effet : BP1 n'est pas lu (D-17) |
 | BP5 | ligne parasitée (T21) : sans effet, personne ne la lit |
+| Radio en cours, `radio.service` arrêté ou planté | radio coupée ; Spotify remis audible au redémarrage du service (3 s) |
+| Radio en cours, coupure d'internet | 3 essais, puis `flux indisponible` ; rien ne rejoue seul au retour du réseau |
 | Appui très bref sur BP2 à BP4 pendant une trame | peut être manqué : les boutons ne sont pas lus pendant l'envoi (60 à 200 ms toutes les 2 s) |
 | Nano redémarré, boîtier en marche | surbrillance perdue, rappelée au plus 30 s plus tard |
 | Playlist « DJ » de Spotify | la lecture s'arrête au changement de morceau avec librespot 0.8.0 (T22, `09_PIEGES.md`) |
