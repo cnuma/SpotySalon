@@ -194,11 +194,14 @@ appui sur BP2 à BP4, inscrit par `facade.py` dans
 `/run/spotysalon/bouton`, est lu par `radio.py` (`radio.service`), qui
 lance `mpg123` sur le lien de la station (`/etc/spotysalon/reglages.json`)
 et écrit `ETAT` (`arret`, `connexion`, `lecture`), la station, le titre
-ICY et les messages dans `/run/spotysalon-radio/etat`. Refusé pendant une
-lecture Spotify ; un second appui sur la même station l'arrête ; arrêtée
-quand Spotify démarre ou reprend, et au passage en veille.
+ICY et les messages dans `/run/spotysalon-radio/etat`. La dernière source
+demandée l'emporte (D-22, `radio.py` v1.1) : pendant une lecture Spotify,
+l'appui rend Spotify muet (réglage ALSA « Spotify ») et lance la radio ;
+Spotify relancé du téléphone arrête la radio ; un second appui sur la même
+station l'arrête ; arrêtée aussi au passage en veille.
 `lcd-watcher` v1.6 affiche la station (ligne 1) et le titre ou « En
-direct » (ligne 2), sauf si Spotify joue ; les messages 3 s. `facade.py`
+direct » (ligne 2), même si Spotify joue en silence (v1.7, D-22) ; les
+messages 3 s. `facade.py`
 v1.4 compte une radio en cours comme une lecture (veille automatique) ;
 v1.5 : la surbrillance suit la radio en cours (D-21). `reglages.py` v1.2 :
 liens testés par `mpg123` du boîtier, écoute dans le navigateur (D-21).
@@ -230,7 +233,7 @@ sans l'utiliser.
 | `/etc/spotysalon/reglages.json` | réglages (délai de veille, stations de BP2 à BP4, volume de la radio), écrits par `reglages-sauver`, lus par `facade.py` v1.3 ; **jamais déployé ni versionné** (valeurs du propriétaire) | T18 |
 | `/usr/local/bin/radio.py` | radios en direct : `mpg123` piloté d'après les appuis | v1.0 (T20, D-20), branche `feature/radios`, non déployée |
 | `/etc/systemd/system/radio.service` | service des radios, `cnuma`, groupe `audio` | T20, non déployé |
-| `/etc/asound.conf` | sortie par défaut | T20 : `dmix` (`rootfs/etc/asound.conf`), installé à la main (`05_BUILD_AND_TEST.md`) ; sur le Pi au 18 déc. 2026 : plug direct vers `hw:1,0` (essai `dmix` en RAM seulement) |
+| `/etc/asound.conf` | sortie par défaut | T20 : `dmix`, puis D-22 : réglage « Spotify » (`softvol`) et périphérique « radio » (`rootfs/etc/asound.conf`), installé à la main (`05_BUILD_AND_TEST.md`) ; sur le Pi au 18 déc. 2026 : plug direct vers `hw:1,0` (essai `dmix` en RAM seulement) |
 | `/etc/systemd/system/lcd-daemon.service` | ancienne génération | désactivé (D-03), fichier conservé (T09) |
 | `/etc/raspotify/conf` | configuration de librespot | `LIBRESPOT_ONEVENT=/usr/local/bin/spotify-event.sh` ajouté en fin de fichier |
 | `/etc/systemd/system/tmp.mount` | `/tmp` en RAM (T11), copie de `/usr/share/systemd/tmp.mount` | installé et actif depuis le 17 déc. 2026, procédure T11 de `05_BUILD_AND_TEST.md` (hors `deploy.ps1`) |

@@ -2,7 +2,7 @@
 # -----------------------------------------------------------------------------
 # Project   : Spotify LCD Watcher (Raspberry Pi, HD44780 I²C)
 # File      : /usr/local/bin/lcd-watcher.py
-# Version   : v1.6  (2026-12-18)
+# Version   : v1.7  (2026-12-20)
 # Signature : #cNumaProd
 # Changelog : v1.0 base (scroll title/artist)
 #             v1.1 stable loop, no clear/flicker
@@ -21,6 +21,10 @@
 #                  "Connexion..." / "En direct"; shown unless Spotify is
 #                  playing; radio messages (refusal, no station...) shown
 #                  3 s over everything except standby
+#             v1.7 the last source asked for wins (D-22): a running radio
+#                  is shown even while Spotify plays (Spotify is muted by
+#                  radio.py, which stops the radio when Spotify is
+#                  relaunched)
 # -----------------------------------------------------------------------------
 
 import os, re, time, hashlib
@@ -229,9 +233,8 @@ def main():
                 time.sleep(STEP_MS/1000.0)
                 continue
 
-            # Live radio (T20): shown unless Spotify is playing (D-17)
-            if radio.get("ETAT") in ("connexion", "lecture") and not (
-                    state == "playing" and librespot_alive(meta.get("LIBRESPOT_PID", ""))):
+            # Live radio (T20): it has the floor while it runs (D-22)
+            if radio.get("ETAT") in ("connexion", "lecture"):
                 if radio["ETAT"] == "connexion":
                     text2 = "Connexion..."
                 else:

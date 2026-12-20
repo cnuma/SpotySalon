@@ -2,7 +2,7 @@
 # -----------------------------------------------------------------------------
 # Project   : SpotySalon - radios en direct lancées par BP2 à BP4
 # File      : /usr/local/bin/radio.py
-# Version   : v1.0  (2026-12-18)
+# Version   : v1.1  (2026-12-20)
 # Signature : #cNumaProd
 # Changelog : v1.0 lecteur mpg123 (mode commande -R) piloté par les appuis
 #                  inscrits par facade.py dans /run/spotysalon/bouton (T20,
@@ -13,12 +13,22 @@
 #                  stations lus dans /etc/spotysalon/reglages.json ; état,
 #                  station, titre ICY et messages écrits dans
 #                  /run/spotysalon-radio/etat pour lcd-watcher et facade
+#           v1.1 la dernière source demandée l'emporte (D-22) : un appui
+#                pendant une lecture Spotify rend Spotify muet (réglage
+#                « Spotify » d'asound.conf, amixer) et lance la radio ;
+#                Spotify relancé du téléphone (passage à la lecture)
+#                arrête la radio ; Spotify remis à 100 % dès qu'aucune
+#                radio ne joue, au démarrage et toutes les 10 s ; radio
+#                jouée sur le périphérique ALSA « radio » (sans le réglage
+#                de Spotify)
 # -----------------------------------------------------------------------------
 # Ne possède ni GPIO ni écran (G2, P4) : il lit les fichiers de facade.py et
 # du hook, et n'écrit que dans son propre dossier en RAM (G3). Ne touche
-# jamais à raspotify.service (P2). Refuse de jouer si /etc/asound.conf n'a
-# pas de mélangeur dmix : sans lui, une lecture Spotify lancée pendant la
-# radio ferait planter librespot (09_PIEGES.md, D-20). Python du système,
+# jamais à raspotify.service (P2) : il ne fait que baisser ou remettre le
+# réglage de volume ALSA de Spotify. Refuse de jouer si /etc/asound.conf n'a
+# pas le mélangeur dmix et le périphérique « radio » : sans mélangeur, une
+# lecture Spotify lancée pendant la radio ferait planter librespot
+# (09_PIEGES.md, D-20). Python du système,
 # bibliothèque standard seulement.
 
 import json, os, queue, shlex, subprocess, sys, threading, time
@@ -31,7 +41,9 @@ FACADE_FILE   = os.environ.get("RADIO_FACADE", "/run/spotysalon/etat")
 META_FILE     = os.environ.get("RADIO_META", "/run/librespot/meta.env")
 REGLAGES_FILE = os.environ.get("RADIO_REGLAGES", "/etc/spotysalon/reglages.json")
 ASOUND_FILE   = os.environ.get("RADIO_ASOUND", "/etc/asound.conf")
-MPG123        = shlex.split(os.environ.get("RADIO_MPG123", "mpg123 -R --rate 44100"))
+MPG123        = shlex.split(os.environ.get("RADIO_MPG123", "mpg123 -R --rate 44100 -o alsa -a radio"))
+AMIXER        = shlex.split(os.environ.get("RADIO_AMIXER", "amixer -c 1 -q"))
+REGLAGE_SPOTIFY = "Spotify"        # softvol d'asound.conf, devant le mélangeur (D-22)
 
 BOUTONS        = ("2", "3", "4")   # D-17 : BP2 à BP4
 VOLUME_DEFAUT  = 50
@@ -43,6 +55,7 @@ RELANCE_S      = 5.0               # attente avant de se reconnecter
 ESSAIS_MAX     = 3                 # échecs de suite avant d'abandonner
 LECTURE_STABLE_S = 30.0            # une lecture plus longue remet les échecs à 0
 ARRET_S        = 1.0               # QUIT laissé à mpg123 avant de le tuer
+GARDE_S        = 10.0              # Spotify remis à 100 % si aucune radio
 
 
 def lire_cles(chemin):
@@ -75,12 +88,26 @@ def spotify_joue():
 
 
 def melangeur_present():
+    """dmix et périphérique « radio » dans asound.conf (D-20, D-22)."""
     try:
         with open(ASOUND_FILE, encoding="utf-8", errors="ignore") as f:
             lignes = [l.split("#", 1)[0].split() for l in f]
     except OSError:
         return False
-    return any(l[:2] == ["type", "dmix"] for l in lignes)
+    dmix = any(l[:2] == ["type", "dmix"] for l in lignes)
+    radio = any(l[:1] == ["pcm.radio"] for l in lignes)
+    return dmix and radio
+
+
+def regler_spotify(pourcent):
+    """Volume ALSA de Spotify (0 = muet) ; faux si le réglage n'existe pas
+    encore (librespot n'a encore rien joué depuis le démarrage)."""
+    try:
+        p = subprocess.run(AMIXER + ["sset", REGLAGE_SPOTIFY, f"{pourcent}%"],
+                           capture_output=True, text=True, timeout=3)
+        return p.returncode == 0
+    except (OSError, subprocess.TimeoutExpired):
+        return False
 
 
 def lire_reglages():
@@ -182,6 +209,9 @@ class Radio:
         self.dernier_ecrit = 0.0
         self.dernier_appui = self.lire_appui()     # un ancien appui n'est pas rejoué
         self.etat_facade = lire_cles(FACADE_FILE).get("ETAT", "")
+        self.spotify_avant = spotify_joue()
+        self.spotify_muet = False
+        self.derniere_garde = 0.0          # Spotify remis à 100 % dès la 1re passe
         self.ecrire()
 
     # --- fichier d'état -------------------------------------------------------
@@ -203,8 +233,18 @@ class Radio:
         self.ecrire()
 
     # --- lecture --------------------------------------------------------------
+    def muet(self, oui):
+        """Spotify muet pendant la radio (D-22), remis à 100 % ensuite."""
+        if regler_spotify(0 if oui else 100):
+            if oui != self.spotify_muet:
+                print("Spotify muet" if oui else "Spotify audible", flush=True)
+        elif oui:
+            print("réglage Spotify introuvable (librespot n'a encore rien joué ?)", flush=True)
+        self.spotify_muet = oui
+
     def demarrer(self, n):
         self.couper()
+        self.muet(True)
         nom, url = self.stations[n]
         self.bouton, self.station, self.url = n, nom, url
         self.echecs = 0
@@ -237,6 +277,7 @@ class Radio:
         self.relance_a = None
         if etait:
             print(f"radio arrêtée ({cause})", flush=True)
+            self.muet(False)
         if ligne1:
             self.annoncer(ligne1, ligne2, f"message : {ligne1} / {ligne2}")
         else:
@@ -285,9 +326,7 @@ class Radio:
     def appui(self, n):
         if n not in BOUTONS:
             return
-        if spotify_joue():
-            self.annoncer("Spotify en cours", "radio refusee", f"BP{n} refusé : Spotify joue")
-        elif self.bouton == n:
+        if self.bouton == n:
             self.arreter(cause=f"BP{n} appuyé de nouveau")
         elif n not in self.stations:
             self.annoncer(f"BP{n} : aucune", "station reglee", f"BP{n} : aucune station réglée")
@@ -314,9 +353,19 @@ class Radio:
             if etat_facade == "veille" and self.bouton:
                 self.arreter(cause="veille")
 
-        # Spotify démarre ou reprend : il est prioritaire (D-17)
-        if self.bouton and spotify_joue():
-            self.arreter(cause="Spotify joue")
+        # Spotify relancé du téléphone (passage à la lecture) : la dernière
+        # source demandée l'emporte (D-22). Un changement de morceau garde
+        # STATE=playing (hook) et ne compte pas.
+        joue = spotify_joue()
+        if joue and not self.spotify_avant and self.bouton:
+            self.arreter(cause="Spotify relancé")
+        self.spotify_avant = joue
+
+        # Garde : aucune radio, Spotify toujours audible (plantage, démarrage)
+        if not self.bouton and maintenant - self.derniere_garde >= GARDE_S:
+            self.derniere_garde = maintenant
+            regler_spotify(100)
+            self.spotify_muet = False
 
         if self.lecteur:
             try:

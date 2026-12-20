@@ -2,12 +2,14 @@
 # -----------------------------------------------------------------------------
 # Projet    : SpotySalon
 # Fichier   : tools/test_radio.py (lancé sur le PC, jamais installé)
-# Version   : v1.0  (2026-12-18)
+# Version   : v1.1  (2026-12-20)
 # Signature : #cNumaProd
 # Journal   : v1.0 logique de radio.py simulée (T20, D-17, D-20) : faux
 #             mpg123 en mode commande (-R), faux fichiers de facade.py, du
 #             hook et des réglages ; appuis, refus, arrêt, Spotify
 #             prioritaire, veille, volume, échecs et reconnexion
+#             v1.1 la dernière source l'emporte (D-22) : faux amixer, Spotify
+#             muet pendant la radio, radio arrêtée quand Spotify est relancé
 # Usage     : python tools/test_radio.py . <dossier temporaire vide>
 # -----------------------------------------------------------------------------
 import sys, os, importlib.util, json, time
@@ -38,12 +40,17 @@ for ligne in sys.stdin:
                 dire("@I ICY-META: StreamTitle='Artiste - Morceau';StreamUrl='';")
 ''')
 CMDS = f"{tmp}/commandes.log"
+AMIX = f"{tmp}/amixer.log"
+FAUX_AMIXER = f"{tmp}/faux_amixer.py"
+open(FAUX_AMIXER, "w", encoding="utf-8").write(
+    "import sys\nopen(sys.argv[1], 'a').write(' '.join(sys.argv[2:]) + '\\n')\n")
 py = sys.executable.replace("\\", "/")
 os.environ.update({
     "RADIO_RUN_DIR": f"{tmp}/run", "RADIO_BOUTON": f"{tmp}/fa/bouton",
     "RADIO_FACADE": f"{tmp}/fa/etat", "RADIO_META": f"{tmp}/rl/meta.env",
     "RADIO_REGLAGES": f"{tmp}/reglages.json", "RADIO_ASOUND": f"{tmp}/asound.conf",
     "RADIO_MPG123": f'"{py}" "{FAUX.replace(chr(92), "/")}" "{CMDS.replace(chr(92), "/")}"',
+    "RADIO_AMIXER": f'"{py}" "{FAUX_AMIXER.replace(chr(92), "/")}" "{AMIX.replace(chr(92), "/")}"',
 })
 spec = importlib.util.spec_from_file_location("radio", racine + "/rootfs/usr/local/bin/radio.py")
 m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
@@ -93,7 +100,9 @@ verif("mélangeur absent (dmix seulement en commentaire)", not m.melangeur_prese
 appui(2); passes(r, duree=0.3)
 verif("BP2 sans mélangeur : refusé, message", r.lecteur is None and etat().get("MESSAGE2") == "melangeur absent")
 ecrire(f"{tmp}/asound.conf", "pcm.dacpartage {\n  type dmix\n}\n")
-verif("mélangeur présent", m.melangeur_present())
+verif("dmix sans périphérique radio : refusé", not m.melangeur_present())
+ecrire(f"{tmp}/asound.conf", "pcm.dacpartage {\n  type dmix\n}\npcm.radio {\n  type plug\n}\n")
+verif("mélangeur et périphérique radio présents", m.melangeur_present())
 
 # --- station absente ---
 appui(4); passes(r, duree=0.3)
@@ -115,11 +124,29 @@ proc = r.lecteur.proc
 appui(2); passes(r, duree=0.3)
 verif("BP2 de nouveau : arrêt, mpg123 terminé", etat().get("ETAT") == "arret" and r.lecteur is None and proc.poll() is not None)
 
-# --- Spotify prioritaire (D-17) ---
+verif("Spotify remis à 100 % au démarrage et à chaque arrêt", open(AMIX).read().split("\n").count("sset Spotify 100%") >= 2)
+# --- la dernière source l'emporte (D-22) ---
+def amix(): return open(AMIX).read().split("\n")
 ecrire(f"{tmp}/rl/meta.env", "STATE=playing\nLIBRESPOT_PID=abc\n")
+passes(r, duree=0.3)
+n = len(amix()) - 1; appui(2)
+verif("Spotify joue : BP2 lance la radio", passes(r, lambda: etat().get("ETAT") == "lecture"))
+verif("Spotify rendu muet (sset Spotify 0%)", "sset Spotify 0%" in amix()[n:])
+ecrire(f"{tmp}/rl/meta.env", "STATE=playing\nLIBRESPOT_PID=abc\nTITLE=suivant\n")
+r.derniere_garde = 0; passes(r, duree=0.5)
+verif("changement de morceau Spotify (toujours playing) : radio gardée, pas de garde", etat().get("ETAT") == "lecture" and amix()[-2] == "sset Spotify 0%")
+proc = r.lecteur.proc
 appui(2); passes(r, duree=0.3)
-verif("Spotify joue : BP2 refusé, message", r.lecteur is None and etat().get("MESSAGE1") == "Spotify en cours")
-ecrire(f"{tmp}/rl/meta.env", "STATE=paused\nLIBRESPOT_PID=abc\n")
+verif("second appui : radio arrêtée, Spotify audible", etat().get("ETAT") == "arret" and proc.poll() is not None and amix()[-2] == "sset Spotify 100%")
+appui(3); passes(r, lambda: r.lecteur is not None and r.echecs == 0, 1)
+appui(2); passes(r, lambda: etat().get("ETAT") == "lecture" and etat().get("BOUTON") == "2")
+verif("changement de station pendant Spotify : reste muet", amix()[-2] == "sset Spotify 0%")
+ecrire(f"{tmp}/rl/meta.env", "STATE=paused\nLIBRESPOT_PID=abc\n"); passes(r, duree=0.3)
+proc = r.lecteur.proc
+ecrire(f"{tmp}/rl/meta.env", "STATE=playing\nLIBRESPOT_PID=abc\n"); passes(r, duree=0.3)
+verif("Spotify relancé du téléphone (pause -> lecture) : radio arrêtée, Spotify audible",
+      etat().get("ETAT") == "arret" and proc.poll() is not None and amix()[-2] == "sset Spotify 100%")
+ecrire(f"{tmp}/rl/meta.env", "STATE=paused\nLIBRESPOT_PID=abc\n"); passes(r, duree=0.3)
 appui(2)
 verif("Spotify en pause : BP2 autorisé", passes(r, lambda: etat().get("ETAT") == "lecture"))
 proc = r.lecteur.proc
@@ -129,13 +156,14 @@ verif("Spotify reprend : radio arrêtée", etat().get("ETAT") == "arret" and pro
 ecrire(f"{tmp}/rl/meta.env", "STATE=stopped\n")
 
 # --- changement de station, puis échecs et abandon ---
+n_ko = commandes().count("LOAD http://ko/panne.mp3")
 appui(2); passes(r, lambda: etat().get("ETAT") == "lecture")
 proc = r.lecteur.proc
 appui(3); passes(r, duree=0.2)
 verif("BP3 pendant BP2 : ancien mpg123 terminé", proc.poll() is not None)
 verif("flux en panne : 3 essais puis arrêt et message",
       passes(r, lambda: etat().get("ETAT") == "arret", 4) and etat().get("MESSAGE2") == "indisponible")
-verif("3 LOAD envoyés pour BP3", commandes().count("LOAD http://ko/panne.mp3") == 3)
+verif("3 LOAD envoyés pour BP3", commandes().count("LOAD http://ko/panne.mp3") - n_ko == 3)
 
 # --- flux coupé : reconnexion ---
 reglages(volume=70, BP2=("Coupe", "http://ok/coupe.mp3"), BP3=("Lent", "http://ok/lent.mp3"))

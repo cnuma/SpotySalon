@@ -2,7 +2,7 @@
 # -----------------------------------------------------------------------------
 # Project   : SpotySalon - page de réglage et enregistrement sur la carte SD
 # File      : /usr/local/bin/reglages.py
-# Version   : v1.2  (2026-12-18)
+# Version   : v1.3  (2026-12-20)
 # Signature : #cNumaProd
 # Changelog : v1.0 page web http://raspotify.local (délai de veille, stations
 #                  des boutons BP2 à BP4, volume de la radio) et copie des
@@ -17,6 +17,8 @@
 #                chaque enregistrement, un lien illisible est refusé ; bouton
 #                « Écouter ici » qui joue le flux dans le navigateur (T20,
 #                D-21)
+#           v1.3 texte d'aide : un appui pendant Spotify coupe le son de
+#                Spotify (D-22)
 # Usage     : reglages.py web      # reglages-web.service, utilisateur cnuma
 #             reglages.py sauver   # reglages-sauver.service, root, lancé par
 #                                  # reglages-sauver.path
@@ -380,8 +382,9 @@ sur cet appareil (un navigateur lit aussi des formats que le boîtier refuse).</
 </form>
 <p class="aide">Liens de flux : MP3 seulement, lien direct (par exemple sur
 fluxradios.com, ou http://icecast.radiofrance.fr/franceinter-midfi.mp3).
-Un appui sur le bouton lance la station, un second l'arrête ; refusé
-pendant une lecture Spotify. Les réglages sont écrits
+Un appui sur le bouton lance la station, un second l'arrête ; pendant une
+lecture Spotify, la radio prend la main et Spotify est rendu muet, jusqu'à
+l'arrêt de la radio ou une relance de Spotify depuis le téléphone. Les réglages sont écrits
 sur la carte SD à chaque enregistrement.</p>
 </body></html>"""
 

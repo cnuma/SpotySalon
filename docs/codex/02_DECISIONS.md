@@ -311,7 +311,8 @@ qui cite la précédente. Prochain numéro : D-20.
 
 ## D-17 — Radios en direct : trois boutons, Spotify prioritaire, volume par la page web
 
-- Date : 18 décembre 2026 — Statut : accepté
+- Date : 18 décembre 2026 — Statut : accepté ; « Spotify prioritaire »
+  remplacé par D-22 (la dernière source demandée l'emporte)
 - Contexte : T17 (lecture des boutons par le Pi) et T20 (radios en direct).
   Le Pi ne peut pas lire BP1 : sa ligne (GPIO11) porte la liaison Pi → Nano
   (D-10) ; BP5 est en défaut (T21). Librespot n'a aucune commande locale :
@@ -448,3 +449,36 @@ qui cite la précédente. Prochain numéro : D-20.
   les liens saisis (R10, R13) ; une coupure d'internet au moment
   d'enregistrer bloque l'enregistrement (recommencer) ; `facade.py` lit
   l'état de `radio.py` pour la LED.
+
+## D-22 — La dernière source demandée l'emporte : Spotify rendu muet pendant une radio (remplace « Spotify prioritaire » de D-17)
+
+- Date : 20 décembre 2026 — Statut : accepté
+- Contexte : avec D-17, un appui radio pendant une lecture Spotify était
+  refusé. Le propriétaire veut que la source entendue soit toujours la
+  dernière demandée. Librespot n'a aucune commande locale (pas de pause
+  pilotable depuis le Pi, D-06).
+- Décision (propriétaire, option A) :
+  - un appui sur un bouton radio pendant une lecture Spotify lance la radio
+    et **rend Spotify muet** dans le boîtier : Spotify passe par un réglage
+    de volume ALSA « Spotify » (`softvol`, `asound.conf`) que `radio.py`
+    met à 0 ; la radio joue sur le périphérique « radio », sans ce
+    réglage ; Spotify continue de jouer en silence (le téléphone affiche
+    toujours la lecture) ;
+  - Spotify **relancé** depuis le téléphone (passage de pause ou d'arrêt à
+    la lecture) arrête la radio et redevient audible ; un changement de
+    morceau ne compte pas (le hook garde `STATE=playing`) : si Spotify
+    jouait en silence, faire pause puis lecture ;
+  - l'arrêt de la radio (second appui, veille, échec) remet Spotify à
+    100 % ; `radio.py` le remet aussi à 100 % à son démarrage et toutes
+    les 10 s tant qu'aucune radio ne joue.
+- Options étudiées : B pause par l'API web de Spotify (compte développeur,
+  jeton hors dépôt, Premium, nouvelle surface ; possible plus tard, avec
+  T19) ; C redémarrer Raspotify (téléphone déconnecté, droits root,
+  contraire à P2).
+- Conséquences : `asound.conf` remplacé (installation à la main, coupure
+  de la musique) ; le réglage « Spotify » n'existe qu'après la première
+  lecture de librespot depuis le démarrage (radio lancée avant : Spotify
+  pas encore muet, sans effet puisqu'il ne joue pas) ; Spotify muet
+  continue de consommer des données et d'avancer dans sa liste ;
+  `radio.py` v1.1, `lcd-watcher` v1.7 (radio affichée même si Spotify
+  joue), message « Spotify en cours / radio refusee » supprimé.

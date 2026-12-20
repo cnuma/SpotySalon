@@ -422,7 +422,12 @@ ssh -t cnuma@<HOTE_PI> "bash /tmp/essai-dmix.sh"
 
 Prérequis, une seule fois, protection ouverte (`/` en `ext4`, voir « Carte
 SD en lecture seule ») et accès internet : le lecteur `mpg123` (9 paquets,
-environ 4 Mo) et le mélangeur `dmix` dans `/etc/asound.conf`. Changer
+environ 4 Mo) et `/etc/asound.conf` (mélangeur `dmix`, réglage de volume
+« Spotify » et périphérique « radio », D-20, D-22 ; `radio.py` v1.1 refuse
+de jouer sans `dmix` ni `pcm.radio`). Le Pi installé avant D-22 (dmix
+seul) doit recevoir le nouveau `asound.conf` de la même façon. Contrôle
+du réglage, après une première lecture Spotify : `amixer -c 1 sget
+Spotify`. Changer
 `asound.conf` exige un redémarrage de Raspotify : **coupure de la
 musique**. Ordre : ouvrir la protection, ces deux étapes, `deploy.ps1`,
 refermer la protection.
