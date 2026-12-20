@@ -3,7 +3,8 @@
 Format : contexte, décision, options étudiées, justification, conséquences,
 date, statut (proposé, accepté, remplacé, abandonné). Une décision acceptée
 ne se modifie pas en silence : elle est remplacée par une nouvelle décision
-qui cite la précédente. Prochain numéro : D-20.
+qui cite la précédente. Prochain numéro : D-26 (D-20 et D-21 sont pris sur `feature/radios`, D-23 sur
+`feature/ir-filaire`).
 
 ## D-01 — Raspotify comme seul lecteur
 
@@ -389,3 +390,133 @@ qui cite la précédente. Prochain numéro : D-20.
   sûre par renommage, puis vidage du cache avant le retour en lecture
   seule, qui libère la couche ; l'alternance de deux fichiers sans
   suppression n'est pas nécessaire.
+
+## D-22 — Qualité audio Spotify : normalisation coupée, format S32
+
+- Date : 18 décembre 2026 — Statut : accepté (test d'écoute Q2 OK le
+  18 déc. 2026)
+- Contexte : son de Spotify jugé dégradé sur les passages forts par
+  rapport au CD. La normalisation de librespot était active
+  (`LIBRESPOT_ENABLE_VOLUME_NORMALISATION=`, méthode dynamique par défaut :
+  limiteur à −2 dBFS) et le format de sortie était celui par défaut (S16).
+- Décision (propriétaire, appliquée sur le Pi le 18 déc. 2026 depuis une
+  autre session, reportée ensuite dans le dépôt) :
+  - normalisation de librespot **désactivée** (ligne commentée) ;
+  - **`LIBRESPOT_FORMAT=S32`** : le volume logiciel (`softvol`) se calcule
+    sans perte de résolution, cohérent avec le mélangeur `dmix` en S32_LE
+    de D-20 (`feature/radios`) ;
+  - `LIBRESPOT_BITRATE=320` conservé ; **`LIBRESPOT_DEVICE` reste vide** :
+    la sortie passe par `/etc/asound.conf` (et le `dmix` de D-20) ;
+  - réglage des gains : volume Spotify haut en usage normal, niveau
+    d'écoute réglé à l'ampli ; Q2 OK, proportion exacte non relevée.
+- Options étudiées : garder la normalisation avec un seuil plus haut ;
+  rester en S16.
+- Conséquences : les morceaux ne sont plus ramenés à un niveau commun ;
+  l'écart de volume entre deux morceaux se corrige au téléphone ou à
+  l'ampli. `/etc/raspotify/conf` reste hors déploiement : le fichier du
+  dépôt suit le Pi, il ne l'écrase pas. Enregistrement sur la carte
+  vérifié par la copie `/media/root-ro/etc/raspotify/conf`.
+
+## D-24 — Spotify seulement avec l'heure juste ; chien de garde de librespot
+
+- Date : 19 décembre 2026 — Statut : accepté (tests H OK le 19 déc. 2026,
+  fusionnée dans `main` en 1.15.0 ; H4 et H6 restent à faire)
+- Contexte : le 19 déc. 2026, librespot a perdu sa liaison avec Spotify
+  (`Connection to server closed`, puis `Spirc shut down unexpectedly`) et
+  ne l'a jamais retrouvée : `Websocket connection failed` toutes les 6 s,
+  processus vivant, donc pas relancé par systemd ; l'appareil ne répondait
+  plus dans Spotify. Au même démarrage, l'horloge était partie avec
+  environ 14 h de retard : sans RTC et carte en lecture seule (D-09),
+  l'heure enregistrée ne suit pas ; librespot avait démarré avant la
+  synchronisation (saut d'horloge à 11:18:07, panne à 11:26:54). Le lien
+  entre les deux n'est pas prouvé.
+- Décision (propriétaire, 19 déc. 2026) :
+  - **raspotify ne démarre qu'une fois l'horloge synchronisée**
+    (complément `raspotify.service.d/attente-heure.conf`, attente **sans
+    limite** : sans internet, Spotify ne marche pas ; l'attente se termine
+    seule au retour du réseau). Tant que l'heure n'est pas bonne,
+    l'appareil n'apparaît pas dans Spotify : aucune session ne peut s'y
+    ouvrir ;
+  - **la vague du Nano dure jusque-là** : `facade.py` v1.4 n'envoie aucune
+    trame `ETAT` tant que l'heure n'est pas synchronisée et librespot pas
+    lancé ; M/A, BP2 à BP4 et la lecture sont **ignorés** pendant ce temps ;
+  - nouvelle commande `0x04 ATTENTE` (valeur 1) envoyée à la place, toutes
+    les 2 s. Le Nano jusqu'à v1.11 l'ignore (sa vague continue) ; une
+    animation propre, **les six LED qui respirent ensemble**, est prévue
+    sur le Nano (T34), après la fusion de `feature/ir-filaire` qui modifie
+    le même programme ;
+  - **chien de garde** (`raspotify-garde.timer`, chaque minute, root) :
+    relance raspotify quand au moins 20 échecs `Websocket connection
+    failed` en 3 min, dont au moins 5 dans la dernière minute, après 5 min
+    de fonctionnement ; 3 relances par heure au plus ;
+  - journal persistant : non retenu (A), la carte reste protégée (D-09).
+- Options étudiées : attendre la synchronisation par
+  `systemd-time-wait-sync` (agit sur tout ce qui suit `time-sync.target`) ;
+  plafond de 5 min à l'attente (risque de session bloquée) ; trame `ETAT 2`
+  (lue comme « marche » par le Nano actuel : elle allumerait l'ampli) ;
+  mise à jour de Raspotify (aucune version proposée par `apt` le 19 déc.
+  2026, à revoir avec T22).
+- Conséquences : P2 reste vrai pour l'écran et la face avant ; le chien de
+  garde est le seul de nos services qui relance raspotify, et seulement
+  quand la liaison est déjà perdue (la musique est alors arrêtée). Le
+  démarrage de Spotify est retardé d'environ 30 s après la mise sous
+  tension (synchronisation relevée 33 s après le démarrage, 19 déc. 2026).
+  Sans internet au démarrage, le boîtier reste dans son animation
+  d'attente, sans réaction aux boutons.
+
+## D-25 — L'écran montre les phases du démarrage, puis la veille (complète D-12)
+
+- Date : 19 décembre 2026 — Statut : accepté (H10 à H12 OK le 19 déc.
+  2026, fusionnée dans `main` en 1.15.0)
+- Contexte : avec D-24, le démarrage attend le réseau, l'heure puis
+  Spotify ; écran noir pendant tout ce temps (D-12), rien ne dit ce qui
+  est attendu.
+- Décision (propriétaire, 19 déc. 2026) : l'écran est allumé pendant le
+  démarrage et dit ce qui est attendu, puis s'éteint en veille comme avant :
+  - `lcd-splash` v1.3, au plus tôt : `Demarrage` / `Systeme...` ;
+  - `facade.py` v1.5 écrit `ETAT=attente` et `PHASE=reseau|heure|spotify`
+    dans `/run/spotysalon/etat` ; `lcd-watcher` v1.6 affiche ligne 1
+    `Demarrage` et le temps depuis la mise sous tension (`m:ss`), ligne 2
+    `Attente reseau`, `Attente heure` ou `Lance Spotify...` ;
+  - fin de l'attente : `Pret, en veille` pendant 2 s, puis écran noir et
+    rétroéclairage éteint (D-11) ; le splash de version reste au premier
+    réveil (D-12) ;
+  - un redémarrage de `facade` avec le Pi déjà prêt ne repasse pas par ces
+    écrans.
+- Options étudiées : garder l'écran noir (D-12) ; montrer la version
+  pendant le démarrage (gardée au premier réveil).
+- Conséquences : D-12 reste vraie pour la face avant (veille, ampli
+  éteint) ; seul l'écran s'allume quelques dizaines de secondes à la mise
+  sous tension. Réseau : route par défaut IPv4 présente
+  (`/proc/net/route`) ; heure : `/run/systemd/timesync/synchronized`.
+
+## D-26 — Le chien de garde relance aussi après « Spirc shut down unexpectedly » (complète D-24)
+
+- Date : 19 décembre 2026 — Statut : accepté (H13 et H14 OK le 19 déc.
+  2026, fusionnée dans `main` en 1.16.0 ; H15 à la prochaine panne)
+- Contexte : le 19 déc. 2026 à 17:22:50, librespot a de nouveau perdu sa
+  liaison (`Connection to server closed`, puis `Spirc shut down
+  unexpectedly` à 17:24:56). Cette fois, un seul `Websocket connection
+  failed`, puis plus rien : la panne est restée muette. Le seuil de D-24
+  (20 échecs en 3 min) n'a jamais été atteint et `raspotify-garde` v1.0
+  n'a pas relancé raspotify ; la musique s'est arrêtée, l'écran est resté
+  sur le dernier morceau à 0:00, le Pi n'a pas redémarré. Le journal ne
+  garde que les avertissements et les erreurs : aucun message ne dit que
+  librespot s'est repris.
+- Décision : `raspotify-garde` v1.1 garde le signe de D-24 (signe A) et en
+  ajoute un second (signe B) : **`Spirc shut down unexpectedly` écrit par le
+  processus librespot en cours** (filtre `_PID` sur le `MainPID` de
+  raspotify : une panne d'avant une relance ne compte plus), il y a plus de
+  **60 s**. Pas de délai de 5 min après le démarrage pour ce signe : il
+  n'apparaît qu'en panne. Même limite : 3 relances par heure au plus,
+  écrites dans le journal.
+- Options étudiées : se fier à l'état de la sortie ALSA (`state: RUNNING`)
+  pour ne pas relancer une lecture qui aurait repris (écarté : librespot
+  peut garder la sortie ouverte, l'état ne prouve pas que Spotify répond) ;
+  relancer sur `Connection to server closed` seul (écarté : librespot peut
+  s'en remettre, Spirc tombe environ 2 min plus tard s'il n'y arrive pas).
+- Conséquences : la musique revient environ 1 à 2 min après la chute de
+  Spirc (60 s de grâce, puis la passe suivante du timer), il faut relancer
+  la lecture depuis le téléphone. Si librespot se reprenait seul après la
+  chute de Spirc, il serait relancé quand même : coupure de quelques
+  secondes, acceptée.

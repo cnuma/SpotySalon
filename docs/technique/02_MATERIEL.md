@@ -18,7 +18,7 @@ de l'écran, hub USB, Raspberry Pi 3B, nappe grise vers la carte d'interface
 (bleue : Arduino Nano, porte-fusibles transparents, connecteurs des
 boutons). À droite : DAC, bloc d'alimentation, connecteurs et entrée
 secteur à l'arrière. Un câble réseau relie le Pi à une prise de la face
-arrière.
+arrière (vu sur photo ; liaison réellement utilisée à confirmer, T28).
 
 ## Composants
 
@@ -133,8 +133,7 @@ masse pour les boutons, 10 k vers le 3,3 V pour l'encodeur.
 **Conséquence :** SPI0 (GPIO9, 10, 11) est pris par les boutons. Il est
 désactivé (`dtparam=spi=on` commenté dans `config.txt`, aucun
 `/dev/spidev`) et ne doit pas être activé (D-18) ; un écran SPI devra
-passer par SPI1 (T13). Liste des broches libres : `06_EVOLUTION.md`
-(à venir).
+passer par SPI1 (T13). Liste des broches libres : `06_EVOLUTION.md`.
 
 ## Arduino Nano : broches utilisées
 
@@ -159,8 +158,8 @@ série avec DTR redémarre le Nano, donc coupe le Pi (R9).
   fourni par le CH340, est trop faible).
 - R1 68 Ω : environ 53 mA de crête dans la diode (calcul, non mesuré) ; si
   la portée manque, deux 100 Ω en parallèle (environ 73 mA).
-- Seconde diode D1′, déportée près de l'ampli (T30, prévue, pas encore
-  montée) : seconde branche identique en parallèle, R1′ 68 Ω depuis le +5V,
+- Seconde diode D1′, déportée près de l'ampli (T30, posée le 20 déc. 2026,
+  efficace selon le propriétaire ; tensions de I10 non relevées) : seconde branche identique en parallèle, R1′ 68 Ω depuis le +5V,
   D1′, cathode sur le collecteur du 2N4401 (même point que D1). Environ
   106 mA de crête dans le transistor (600 mA au plus ; 4,3 mA de base
   suffisent à le saturer), calcul non mesuré. R1′ côté boîtier, câble à 2 fils
@@ -203,6 +202,8 @@ Relevés regroupés dans T28.
 | DAC branché sur le hub | `00_CONTEXT.md` § 2 |
 | Tension reçue par le Pi (après fusible, transistor, nappe) | T08 |
 | Résistances de tirage du module I2C du LCD | `00_CONTEXT.md` § 2 |
+| Liaison réseau du Pi : câble Ethernet vers la face arrière, ou Wi-Fi | `00_CONTEXT.md` § 2 |
+| LED de BP5 allumée sur la photo de face, alors que BP5 est en défaut | T21 |
 | Réparation de BP5 | T21 |
 
 ## Schémas et photos

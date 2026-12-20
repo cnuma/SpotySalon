@@ -113,7 +113,7 @@ n'est pas modifié.
 | I8 | En marche : pause, reprise, changement de morceau, avance rapide | Aucun code envoyé, ampli inchangé, musique jamais coupée (P2) | `feature/ir-ampli` | OK 18 déc. 2026 (retour du propriétaire) |
 | I9 | En marche, ampli allumé : `sudo systemctl restart facade` | Boîtier en veille (D-12), l'ampli s'éteint (conséquence de D-13) ; musique non coupée par le Pi | `feature/ir-ampli` | OK 18 déc. 2026 (retour du propriétaire) |
 | I10 | T30, seconde diode D1′ montée (R1′ 68 Ω), boîtier hors tension : continuité de chaque branche ; sous tension, bout libre de R2 au +5V 10 s au plus | Environ 3,6 V aux bornes de R1 **et** de R1′ (environ 53 mA chacune) ; noter les deux valeurs dans `00_CONTEXT.md` § 2 | `docs/ir-deux-diodes` | |
-| I11 | T30 : refaire I4 puis I6, D1 masquée (main devant la face avant), puis D1′ seule visible | L'ampli s'allume sur VID3 puis s'éteint ; boîtier inchangé par ailleurs | `docs/ir-deux-diodes` | |
+| I11 | T30 : refaire I4 puis I6, D1 masquée (main devant la face avant), puis D1′ seule visible | L'ampli s'allume sur VID3 puis s'éteint ; boîtier inchangé par ailleurs | `docs/ir-deux-diodes` || OK le 20 déc. 2026 (retour du propriétaire : seconde LED posée, l'ampli obéit « plutôt très bien ») |
 
 ## V — Veille automatique (T24, D-14)
 
@@ -167,6 +167,41 @@ réglage ».
 | W10 | Cocher « Jamais », Enregistrer ; pause plus de 5 min | `facade` : `délai de veille : jamais` ; reste en marche | `feature/page-web` (fusionnée) || OK 18 déc. 2026 (retour du propriétaire) |
 | W11 | Enregistrer pendant une lecture Spotify | Musique jamais coupée (P2) | `feature/page-web` (fusionnée) || OK 18 déc. 2026 (retour du propriétaire) : musique jamais coupée |
 | W12 | Remettre 15 min, Enregistrer ; `ps -o pid,%cpu,rss,etime,args -C python3` (G6) | `reglages-web` : charge quasi nulle au repos, quelques Mo | `feature/page-web` (fusionnée) || OK 18 déc. 2026 (retour du propriétaire) ; chiffres de charge non rapportés (G6, à relever) |
+
+## Q — Qualité audio Spotify (D-22)
+
+Configuration modifiée à la main sur le Pi (hors déploiement). Contrôles en
+lecture seule : `05_BUILD_AND_TEST.md`, « Contrôle de la configuration de
+Raspotify ».
+
+| Code | Action | Attendu | Bloque la fusion de | OK / KO, date |
+|---|---|---|---|---|
+| Q1 | `journalctl -u raspotify` depuis le dernier démarrage, puis la copie `/media/root-ro/etc/raspotify/conf` | Paramètres chargés : `BITRATE=320`, `FORMAT=S32`, pas de normalisation, pas de `LIBRESPOT_DEVICE` ; même chose dans la copie de la carte | `docs/audio-spotify` | OK 18 déc. 2026 (autre session) : librespot démarré à 22:49:03, après la modification |
+| Q2 | Spotify à 80–100 %, ampli plus bas pour retrouver le niveau habituel ; comparer au CD au même niveau d'écoute | Passages forts sans écrasement ; écart avec le CD jugé acceptable par le propriétaire | `docs/audio-spotify` (D-22 acceptée) | OK 18 déc. 2026 (retour du propriétaire) ; proportion des gains non relevée |
+| Q3 | `sudo reboot`, puis refaire Q1 | Mêmes paramètres chargés après le redémarrage | — | |
+
+## H — Heure juste et chien de garde de Raspotify (T33, D-24)
+
+Procédure et commandes : `05_BUILD_AND_TEST.md`, « Attente de l'heure et
+chien de garde de Raspotify ».
+
+| Code | Action | Attendu | Bloque la fusion de | OK / KO, date |
+|---|---|---|---|---|
+| H1 | Sur le PC : `python tools/test_facade.py . <dossier vide>` et `bash tools/test_raspotify_garde.sh . <dossier vide>` | `RESULTAT OK` pour les deux | `fix/raspotify-chien-de-garde` (fusionnée) | OK 19 déc. 2026 (PC) |
+| H2 | Après le cycle de déploiement : `systemctl cat raspotify` ; `systemctl list-timers raspotify-garde.timer` | Le complément `attente-heure.conf` apparaît après l'unité du paquet ; le timer est programmé (première passe 5 min après le démarrage, puis chaque minute) | `fix/raspotify-chien-de-garde` (fusionnée) | OK 19 déc. 2026 : `bbe85ad` déployé, protection refermée (`overlay`), `attente-heure.conf` présent dans `/media/root-ro`, `ExecStartPre` chargé, timer programmé, `raspotify`, `facade`, `lcd-watcher` actifs |
+| H3 | Couper le secteur 10 s, remettre, observer la face avant | Vague jusqu'à l'heure synchronisée (environ 30 s de plus qu'avant), puis fin d'attente et veille ; dans le journal, `Initial clock synchronization` avant le démarrage de librespot | `fix/raspotify-chien-de-garde` (fusionnée) | OK 19 déc. 2026 (retour du propriétaire : « messages clairs ») |
+| H4 | Pendant la vague de H3 : chercher `SpotiPi - Salon` dans Spotify, appuyer sur M/A et BP2 | Appareil absent de Spotify ; appuis sans effet (ampli éteint) | — (fusion sans ce test, accord du propriétaire le 19 déc. 2026) | À refaire : Spotify non regardé pendant le démarrage (19 déc. 2026) ; contrôle sans téléphone possible : `pgrep -a librespot` vide pendant `Attente heure` |
+| H5 | Après H3 : lancer un morceau, appuyer sur M/A | Comme F6 et F5 : réveil, lecture, puis veille | `fix/raspotify-chien-de-garde` (fusionnée) | OK 19 déc. 2026 (retour du propriétaire : « messages clairs ») |
+| H6 | Câble réseau débranché : couper le secteur, remettre, attendre 2 min, rebrancher | Vague tant que le réseau manque, raspotify en `activating` ; au retour du réseau, fin d'attente sans autre action | — (fusion sans ce test, accord du propriétaire le 19 déc. 2026) | |
+| H7 | Musique en cours, plus de 5 min après le démarrage : `journalctl -u raspotify-garde -b --no-pager` | Aucune relance ; aucune ligne écrite (rien à signaler) | `fix/raspotify-chien-de-garde` (fusionnée) | OK 19 déc. 2026 (retour du propriétaire : « messages clairs ») |
+| H8 | Relevé G6 : `systemctl show raspotify-garde -p CPUUsageNSec` après une passe | Quelques dizaines de ms par passe ; `get_throttled` à `0x0` | `fix/raspotify-chien-de-garde` (fusionnée) | OK 19 déc. 2026 (retour du propriétaire : « messages clairs ») |
+| H10 | Sur le PC : `python tools/test_lcd_demarrage.py . <dossier vide>` | `RESULTAT OK` (textes, phases, « Pret » puis veille) | `fix/raspotify-chien-de-garde` (fusionnée) | OK 19 déc. 2026 (PC) |
+| H11 | Couper le secteur 10 s, remettre, regarder l'écran | `Demarrage` / `Systeme...`, puis `Demarrage  m:ss` avec `Attente reseau` (bref), `Attente heure`, `Lance Spotify...`, puis `Pret, en veille` 2 s et écran noir ; lisible, sans clignotement | `fix/raspotify-chien-de-garde` (fusionnée) | OK 19 déc. 2026 (retour du propriétaire : « messages clairs ») |
+| H12 | Pi prêt, en marche : `sudo systemctl restart facade` | Pas d'écran de démarrage : veille directe (D-12) | `fix/raspotify-chien-de-garde` (fusionnée) | OK 19 déc. 2026 (retour du propriétaire : « messages clairs ») |
+| H9 | À la prochaine panne : `journalctl -u raspotify-garde -b --no-pager` | `liaison Spotify perdue … : relance de raspotify`, puis l'appareil revient dans Spotify sans intervention | — | KO 19 déc. 2026 avec v1.0 : panne muette à 17:24 (`Spirc shut down unexpectedly`, un seul échec websocket), aucune relance ; corrigé par T36 (H13 à H15) |
+| H13 | Sur le PC : `bash tools/test_raspotify_garde.sh . <dossier vide>` | `RESULTAT OK` (21 cas, dont 9 du signe B : délai de grâce, PID précédent, limite par heure) | `fix/raspotify-garde-spirc` (fusionnée) | OK 19 déc. 2026 (PC) |
+| H14 | Après le cycle de déploiement : `head -n 6 /usr/local/bin/raspotify-garde.sh` ; musique en cours, plus de 5 min après le démarrage : `journalctl -u raspotify-garde -b --no-pager` | Version v1.1 ; aucune relance | `fix/raspotify-garde-spirc` (fusionnée) | OK 19 déc. 2026 (retour du propriétaire : déploiement fait, v1.1 installée) |
+| H15 | À la prochaine panne (`Spirc shut down unexpectedly` dans `journalctl -u raspotify -b`) | Dans les 2 min : `liaison Spotify perdue (Spirc arrêté il y a … s …) : relance de raspotify` dans `journalctl -u raspotify-garde`, l'appareil revient dans Spotify | — | |
 
 ## Résultats
 
@@ -225,3 +260,4 @@ réglage ».
 | 18 déc. 2026 | `feature/page-web` `0718fd8` (Pi en `f129605`) | W8 | OK (retour du propriétaire) : valeur invalide refusée par message, réglages inchangés | W5 téléphone, ampli par BP2, W9 à W12, `deploy.ps1 -Verifier` |
 | 18 déc. 2026 | `feature/page-web` `f84957d` (Pi en `f129605`) | W5, W9 à W12 | OK (retour du propriétaire) ; W12 : chiffres de `ps` non rapportés | ampli par BP2 hors du trajet infrarouge, `deploy.ps1 -Verifier`, puis fusion dans `main` en 1.14.0 |
 | 18 déc. 2026 | `feature/page-web` `6d6c7ed` (Pi en `f129605`) | conformité (P1) ; ampli par BP2 | `deploy.ps1 -Verifier` : 11 fichiers conformes, protection active ; ampli allumé par un réveil sur BP2 (retour du propriétaire) : l'échec précédent venait sans doute de l'infrarouge masqué ; W1 à W12 OK | fusion dans `main` en 1.14.0 ; chiffres G6 de `reglages-web` à relever |
+| 18 déc. 2026 | `docs/audio-spotify` `dc23b2f` (config modifiée à la main sur le Pi) | Q1, Q2 | Q1 OK (autre session) ; Q2 OK (retour du propriétaire) : D-22 acceptée | Q3 (après redémarrage) ; relevé de la config pour confirmer le dépôt |

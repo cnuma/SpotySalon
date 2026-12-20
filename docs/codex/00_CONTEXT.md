@@ -28,7 +28,7 @@ les fichiers installés ; les décisions sont dans `02_DECISIONS.md`.
 | Sortie par défaut | `hw:1,0` (`/etc/asound.conf`) | fichier |
 | Écran | LCD 16×2 HD44780, interface I2C PCF8574, adresse `0x27`, bus 1 | `i2cdetect -y 1` |
 | Ampli | Harman Kardon **AVR 235** (propriétaire, 19 déc. 2026), entrée VID3 pour le DAC ; récepteur infrarouge derrière la « Remote Sensor Window » (repère 32 du manuel), en haut à gauche de la zone d'affichage, à droite du logo AVR 235 ; télécommande infrarouge NEC, constructeur `80 70` : mise en marche `C03F`, VID3 `CE31`, arrêt `C03F` puis `9F60` | propriétaire, 18 déc. 2026 |
-| LED infrarouge (T23, D-13) | petite carte en place sur D4 (I4 OK le 18 déc. 2026) : montage de l'émetteur de HAPanel (`cnuma/HAPanel`, `docs/INFRAROUGE.md`, validé au banc le 10 déc. 2026 : diode IR 940 nm, NPN 2N4401 (retenu, en stock ; pattes E, B, C de gauche à droite, face plate vers soi), R2 1 kΩ de D4 à la base, R3 10 kΩ de la base à la masse), mais alimenté par le **+5V** de la carte d'interface (le 3,3 V du Nano vient du CH340, trop faible) ; R1 = **68 Ω** (environ 53 mA de crête, le courant validé sur HAPanel ; calcul, non mesuré) ; si la portée manque, deux 100 Ω en parallèle (50 Ω, environ 73 mA) ; LED tournée vers la fenêtre infrarouge de l'ampli ; schéma et câblage : `docs/images/ir_ampli_cablage.svg` ; carte montée par le propriétaire le 18 déc. 2026, connecteur à 3 broches vu côté composants : GND – D4 – +5V ; l'ampli répond (tests I2 à I9, sauf I3). Essai sur table : AE2 à AE5 de HAPanel en 5 V, attendu environ 3,6 V aux bornes de R1 (68 Ω). Seconde diode D1′ près de l'ampli, retenue par le propriétaire le 18 déc. 2026 (T30, pas encore montée) : seconde branche R1′ 68 Ω + D1′ en parallèle sur le même collecteur, R1′ côté boîtier, câble à 2 fils torsadés ; environ 106 mA de crête dans le 2N4401 (calcul). Disposition (propriétaire, 19 déc. 2026) : l'ampli est posé au-dessus du boîtier, D1 ne l'atteint que par reflet sur une surface (pertes) ; D1′ est à coller sur la façade de l'ampli à 1 ou 2 cm de sa fenêtre infrarouge (repère 32), tournée vers elle ; schéma : `docs/images/ir_diode_deportee.svg` | propriétaire, 18 et 19 déc. 2026 |
+| LED infrarouge (T23, D-13) | petite carte en place sur D4 (I4 OK le 18 déc. 2026) : montage de l'émetteur de HAPanel (`cnuma/HAPanel`, `docs/INFRAROUGE.md`, validé au banc le 10 déc. 2026 : diode IR 940 nm, NPN 2N4401 (retenu, en stock ; pattes E, B, C de gauche à droite, face plate vers soi), R2 1 kΩ de D4 à la base, R3 10 kΩ de la base à la masse), mais alimenté par le **+5V** de la carte d'interface (le 3,3 V du Nano vient du CH340, trop faible) ; R1 = **68 Ω** (environ 53 mA de crête, le courant validé sur HAPanel ; calcul, non mesuré) ; si la portée manque, deux 100 Ω en parallèle (50 Ω, environ 73 mA) ; LED tournée vers la fenêtre infrarouge de l'ampli ; schéma et câblage : `docs/images/ir_ampli_cablage.svg` ; carte montée par le propriétaire le 18 déc. 2026, connecteur à 3 broches vu côté composants : GND – D4 – +5V ; l'ampli répond (tests I2 à I9, sauf I3). Essai sur table : AE2 à AE5 de HAPanel en 5 V, attendu environ 3,6 V aux bornes de R1 (68 Ω). Seconde diode D1′ près de l'ampli, retenue par le propriétaire le 18 déc. 2026 (T30, posée le 20 déc. 2026, l'ampli obéit bien (I11) ; tensions de I10 non relevées) : seconde branche R1′ 68 Ω + D1′ en parallèle sur le même collecteur, R1′ côté boîtier, câble à 2 fils torsadés ; environ 106 mA de crête dans le 2N4401 (calcul). Disposition (propriétaire, 19 déc. 2026) : l'ampli est posé au-dessus du boîtier, D1 ne l'atteint que par reflet sur une surface (pertes) ; D1′ est à coller sur la façade de l'ampli à 1 ou 2 cm de sa fenêtre infrarouge (repère 32), tournée vers elle ; schéma : `docs/images/ir_diode_deportee.svg` | propriétaire, 18 et 19 déc. 2026 |
 | Encodeur | rotatif + bouton poussoir, câblé ; brochage relevé le 17 déc. 2026 (ci-dessous) ; alimentation du module (broche « + » éventuelle, 3,3 V ou 5 V) à vérifier (P6) | propriétaire, `find-encoder-pins.sh` |
 
 ### Brochage GPIO
@@ -128,7 +128,12 @@ Un problème d'alimentation a existé par le passé (symptôme non retrouvé). L
 17 décembre, une sous-tension de 12 s a été relevée pendant un démarrage ; le
 comportement pendant plusieurs jours de lecture reste à relever (T08). Le
 journal système n'est pas persistant : les messages d'un démarrage précédent
-sont perdus.
+sont perdus. Le 19 décembre vers 16:18, le Pi a redémarré sans action du
+propriétaire : `get_rsts=1000` (remise sous tension), chien de garde
+matériel non armé (`RuntimeWatchdogUSec=0`), mémoire et couche en RAM
+quasi vides, aucun redémarrage programmé. Cause à trouver : redémarrage du
+Nano (journal des causes en EEPROM à lire, T34), alimentation du Pi (T08)
+ou secteur.
 
 ## 3. Logiciels
 
@@ -140,7 +145,8 @@ sont perdus.
 | Récepteur Spotify | paquet `raspotify` 0.48.1, service `raspotify.service`, binaire `/usr/bin/librespot` 0.8.0 |
 | Nom Spotify Connect | `SpotiPi - Salon` (`LIBRESPOT_NAME`) |
 | Configuration | `/etc/raspotify/conf` (lisible par root seulement) |
-| Volume | mixeur logiciel de librespot (`softvol`, valeur par défaut), volume initial 50 |
+| Volume | mixeur logiciel de librespot (`softvol`, valeur par défaut), volume initial 50 ; en usage, volume Spotify haut et niveau réglé à l'ampli (D-22) |
+| Format et normalisation | `LIBRESPOT_FORMAT=S32`, normalisation coupée, `LIBRESPOT_DEVICE` vide (D-22, modifié sur le Pi le 18 déc. 2026 ; auparavant S16 par défaut et normalisation dynamique active) |
 | Tampon des morceaux | `TMPDIR=/tmp` : librespot télécharge chaque morceau dans `/tmp` ; `/tmp` en RAM (tmpfs de 454 Mo, `tmp.mount`) depuis T11, 17 déc. 2026 ; `raspotify.service` a un `/tmp` privé (`/tmp/systemd-private-…-raspotify.service-…`), dans ce tmpfs ; avant T11, `/tmp` était sur la carte SD |
 | Autre librespot | `/usr/local/bin/librespot` 0.7.1, compilé à la main (nov. 2025), **non utilisé** par le service |
 | MPRIS / D-Bus | absent des deux librespot : pas de commande locale de la lecture |
@@ -188,6 +194,12 @@ affiche le splash au premier réveil ; `lcd-splash` v1.2 ne fait plus que
 infrarouge et le met sur VID3 ; au retour en veille, il l'éteint
 (`nano/README.md`).
 
+Démarrage (D-25, T35, fusionnée dans `main` en 1.15.0) : `lcd-splash`
+v1.3 affiche `Demarrage` / `Systeme...` ; `facade.py` v1.5 écrit la phase
+attendue (`ETAT=attente`, `PHASE=reseau|heure|spotify`) ; `lcd-watcher`
+v1.6 l'affiche avec le temps écoulé, puis `Pret, en veille` 2 s avant
+l'écran noir.
+
 Au démarrage (jusqu'à v1.9.0), `lcd-splash.service` affiche 3 s `#cNumaProd` et, ligne 2, la
 version et le commit déployé lus dans `/etc/cnuma-release` (par exemple `v1.7.0 63939da` ;
 `*` après le commit si des fichiers non commités ont été déployés). Ce fichier
@@ -202,9 +214,9 @@ sans l'utiliser.
 | Fichier | Rôle | État |
 |---|---|---|
 | `/usr/local/bin/spotify-event.sh` | hook librespot | v1.5 (T12), appelé par `LIBRESPOT_ONEVENT` |
-| `/usr/local/bin/lcd-watcher.py` | affichage | v1.5 (T16), écran de repos, extinction en veille, splash au premier réveil |
-| `/usr/local/bin/lcd-splash.py` | écran de démarrage | v1.2 (T16), éteint l'écran tôt au démarrage |
-| `/usr/local/bin/facade.py` | face avant : M/A, état veille / marche, liaison vers le Nano | v1.0 (T16), Python du système ; v1.1 (T24) : veille après 15 min sans lecture, déployée le 18 déc. 2026 depuis `feature/veille-auto` (`7d22854`), fusionnée dans `main` en 1.12.0 ; v1.2 (T17) : boutons BP2 à BP4, déployée le 18 déc. 2026 depuis `feature/boutons` (`e25b832`), fusionnée dans `main` en 1.13.0 |
+| `/usr/local/bin/lcd-watcher.py` | affichage | v1.5 (T16), écran de repos, extinction en veille, splash au premier réveil ; v1.6 (T35, D-25) : phases du démarrage, installée le 19 déc. 2026 |
+| `/usr/local/bin/lcd-splash.py` | écran de démarrage | v1.2 (T16), éteint l'écran tôt au démarrage ; v1.3 (T35, D-25) : `Demarrage` / `Systeme...`, installée le 19 déc. 2026 |
+| `/usr/local/bin/facade.py` | face avant : M/A, état veille / marche, liaison vers le Nano | v1.0 (T16), Python du système ; v1.1 (T24) : veille après 15 min sans lecture, déployée le 18 déc. 2026 depuis `feature/veille-auto` (`7d22854`), fusionnée dans `main` en 1.12.0 ; v1.2 (T17) : boutons BP2 à BP4, déployée le 18 déc. 2026 depuis `feature/boutons` (`e25b832`), fusionnée dans `main` en 1.13.0 ; v1.4 et v1.5 (T33, T35, D-24, D-25) : attente de l'heure, phase du démarrage pour l'écran, installées le 19 déc. 2026, fusionnées dans `main` en 1.15.0 |
 | `/etc/cnuma-release` | version déployée | écrit par `tools/deploy.ps1` (G5) |
 | `/etc/systemd/system/lcd-watcher.service` | service du watcher | actif, `User=cnuma`, Python de `/opt/lcd-venv` |
 | `/etc/systemd/system/lcd-splash.service` | service du splash | actif, rattaché à `sysinit.target` (T16) |
@@ -212,6 +224,8 @@ sans l'utiliser.
 | `/usr/local/bin/reglages.py` | page de réglage (`web`, `cnuma`) et copie des réglages sur la carte (`sauver`, root) | v1.0 (T18, D-19), déployée le 18 déc. 2026 (`f129605`), fusionnée dans `main` en 1.14.0 |
 | `/etc/systemd/system/reglages-web.service` | page `http://raspotify.local`, port 80 | T18 |
 | `/etc/systemd/system/reglages-sauver.path`, `reglages-sauver.service` | copie sur la carte à chaque demande déposée dans `/run/reglages-web/demande.json` | T18 |
+| `/etc/systemd/system/raspotify.service.d/attente-heure.conf` | complément de l'unité du paquet : librespot attend l'horloge synchronisée (D-24) | T33, installé le 19 déc. 2026 (`bbe85ad`), fusionné dans `main` en 1.15.0 |
+| `/usr/local/bin/raspotify-garde.sh`, `/etc/systemd/system/raspotify-garde.service`, `raspotify-garde.timer` | chien de garde : relance raspotify quand la liaison avec Spotify reste perdue (D-24), ou 60 s après `Spirc shut down unexpectedly` (v1.1, D-26) | T33, idem ; timer activé ; v1.1 (T36) installée le 19 déc. 2026, fusionnée dans `main` en 1.16.0 |
 | `/etc/spotysalon/reglages.json` | réglages (délai de veille, stations de BP2 à BP4, volume de la radio), écrits par `reglages-sauver`, lus par `facade.py` v1.3 ; **jamais déployé ni versionné** (valeurs du propriétaire) | T18 |
 | `/etc/systemd/system/lcd-daemon.service` | ancienne génération | désactivé (D-03), fichier conservé (T09) |
 | `/etc/raspotify/conf` | configuration de librespot | `LIBRESPOT_ONEVENT=/usr/local/bin/spotify-event.sh` ajouté en fin de fichier |

@@ -8,7 +8,13 @@ n'en recopie aucun. Un piège qui ne vaut plus est barré, avec sa date.
 
 - **`/etc/raspotify/conf` lisible par root seulement** (17 déc. 2026) : un
   `grep` sans `sudo` échoue en silence si sa sortie d'erreur est masquée, et
-  on croit la configuration vide. Toujours `sudo grep`.
+  on croit la configuration vide. Toujours `sudo grep`. Le dossier
+  `/etc/raspotify` lui-même est réservé à root (18 déc. 2026) : `cd` et
+  `stat` y échouent ; passer le chemin complet à `sudo <commande>`.
+- **Ne jamais régler `LIBRESPOT_DEVICE=hw:…`** (18 déc. 2026, D-22) : la
+  sortie contourne `/etc/asound.conf`, donc le `dmix` de D-20, et
+  librespot s'arrête si la radio occupe le DAC. Laisser la ligne
+  commentée.
 - **umask 077 de Raspotify** (17 déc. 2026) : les fichiers créés par le hook
   (lancé par librespot) ne sont lisibles que par leur propriétaire ; le
   watcher (`cnuma`) lit un fichier vide et affiche `Vol:000 --:--`. Corrigé
@@ -29,6 +35,18 @@ n'en recopie aucun. Un piège qui ne vaut plus est barré, avec sa date.
   aucun événement (`stopped` absent) ; `meta.env` reste en `STATE=playing`
   et le watcher décompte jusqu'à `-0:00` (T12).
 
+- **Liaison Spotify perdue, librespot vivant** (19 déc. 2026, librespot
+  0.8.0) : après `Connection to server closed` puis `Spirc shut down
+  unexpectedly`, librespot réessaie sans fin (`Websocket connection
+  failed … close_notify` toutes les 6 s) ; le processus vit, donc
+  `systemctl status` dit `active (running)` et systemd ne relance rien,
+  mais l'appareil ne répond plus dans Spotify. Remède :
+  `sudo systemctl restart raspotify` ; automatique depuis D-24
+  (`raspotify-garde`). **La panne peut aussi être muette** (19 déc. 2026,
+  17:24) : un seul échec websocket, puis plus rien dans le journal ; seul
+  `Spirc shut down unexpectedly` la signale (D-26). Pour la voir, ne pas
+  filtrer sur `-p warning` en enlevant les lignes `context info` : lire
+  `journalctl -u raspotify -b` en entier.
 - **DJ de Spotify non pris en charge** (18 déc. 2026) : avec la playlist DJ
   (`automix.mode: radio`), librespot 0.8.0 ne charge pas la suite
   (`Invalid state { the provided context has no tracks }`, puis
@@ -57,6 +75,14 @@ n'en recopie aucun. Un piège qui ne vaut plus est barré, avec sa date.
 - **Journal non persistant** (17 déc. 2026) : `journalctl -b -1` ne donne
   rien ; après un redémarrage (voulu ou coupure), les messages d'avant sont
   perdus. `last -x reboot shutdown` montre au moins si l'arrêt était propre.
+- **Horloge en retard à chaque démarrage** (19 déc. 2026) : pas de RTC, et
+  la carte en lecture seule (D-09) garde l'heure enregistrée lors de la
+  protection ; le Pi démarre donc avec un retard qui grandit (14 h le
+  19 déc.), corrigé par `systemd-timesyncd` environ 30 s plus tard.
+  Conséquences : `systemctl status` annonce un service lancé « depuis
+  14 h » alors que le Pi vient de démarrer, et `journalctl --list-boots`
+  date le démarrage de la veille. L'heure réelle du démarrage se lit dans
+  `uptime`. raspotify attend la synchronisation depuis D-24.
 
 - **`findmnt` avec plusieurs chemins** (17 déc. 2026) : `findmnt / /tmp` lit
   le premier comme source et le second comme point de montage, et ne trouve
@@ -64,7 +90,9 @@ n'en recopie aucun. Un piège qui ne vaut plus est barré, avec sa date.
 - **Protection lecture seule active** (17 déc. 2026) : tout ce qui est écrit
   (fichier installé, réglage) va dans la surcouche en RAM et disparaît au
   redémarrage ; `deploy-install.sh` v1.1 refuse donc d'installer. Ouvrir
-  l'écriture d'abord (`05_BUILD_AND_TEST.md`, T15).
+  l'écriture d'abord (`05_BUILD_AND_TEST.md`, T15). Pour savoir si une
+  modification sous `/etc` est vraiment sur la carte, lire sa copie dans
+  `/media/root-ro/…` (18 déc. 2026, D-22) : `/etc` montre la surcouche.
 - **`disable_bootro` refusé sous la surcouche** (17 déc. 2026, S11) : avec
   `/` en overlay, `raspi-config nonint disable_bootro` affiche « Overlay in
   use; cannot update fstab » et ne fait rien ; `disable_overlayfs` passe.
