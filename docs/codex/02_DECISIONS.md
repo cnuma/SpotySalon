@@ -551,7 +551,8 @@ qui cite la précédente. Prochain numéro : D-28 (D-20 et D-21 sont pris sur `f
   IR OUT d'un lecteur DVD Harman Kardon, mesurée à l'oscilloscope. Le câble
   de mesure branché directement entre ce DVD et la prise « Remote IR
   Input » ne commande pas l'ampli non plus, et rien ne sort de la prise
-  IR OUT quand on utilise la télécommande (retour du propriétaire) :
+  IR OUT de l'ampli (repère 4) quand on utilise la télécommande (retour du
+  propriétaire) :
   l'entrée filaire de cet AVR 235 est hors service.
 - Décision (propriétaire) : repli sur T30, une seconde LED infrarouge posée
   sur la façade de l'ampli, près de son récepteur. Elle fonctionne « plutôt
