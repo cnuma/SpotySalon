@@ -25,7 +25,8 @@ peut lire ce qui joue, pas piloter la lecture (pause, morceau suivant).
 
 | Fichier | Écrit par | Lu par | Contenu |
 |---|---|---|---|
-| `/run/librespot/meta.env` | hook | `facade.py`, `lcd-watcher` | `TITLE`, `ARTIST`, `ALBUM`, `DURATION_MS`, `POSITION_MS`, `STATE` (`playing`, `paused`, `stopped`, `unknown`), `UPDATED_TS`, `VOLUME`, `LIBRESPOT_PID` |
+| `/run/librespot/meta.env` | hook | `facade.py`, `lcd-watcher`, `radio.py`, page d'accueil | `TITLE`, `ARTIST`, `ALBUM`, `DURATION_MS`, `POSITION_MS`, `STATE` (`playing`, `paused`, `stopped`, `unknown`), `UPDATED_TS`, `VOLUME`, `LIBRESPOT_PID`, `COVER_URL` (pochette, hook v1.6, T38) |
+| `/run/reglages-web/appui` | page d'accueil (`reglages.py` v1.6) | `facade.py` v1.7 | `APPUI` (`2` à `4` ou `arret`), `ID` (unique), `UPDATED_TS` ; T38 |
 | `/run/librespot/lcd_raw.txt` | hook | `lcd-watcher` (détection d'un changement) | titre et artiste bruts, une ligne chacun |
 | `/run/librespot/lcd_cache.txt` | hook | personne (ancienne génération) | titre et artiste tronqués à 16 caractères |
 | `/run/librespot/nowplaying.txt` | hook | personne (aide au diagnostic) | journal des événements, limité à 600 lignes |
@@ -49,7 +50,7 @@ réglage, ci-dessous).
 
 | | |
 |---|---|
-| Fichier | `rootfs/usr/local/bin/spotify-event.sh` → `/usr/local/bin/spotify-event.sh`, v1.5 |
+| Fichier | `rootfs/usr/local/bin/spotify-event.sh` → `/usr/local/bin/spotify-event.sh`, v1.6 (`COVER_URL`, T38) |
 | Lancé par | librespot, à chaque événement (`LIBRESPOT_ONEVENT`), sous l'utilisateur de Raspotify |
 | Entrées | variables de librespot : `PLAYER_EVENT`, `NAME`, `ARTISTS`, `ALBUM`, `DURATION_MS`, `POSITION_MS`, `VOLUME`… ; `meta.env` précédent |
 | Sorties | fichiers de `/run/librespot/` |
@@ -139,7 +140,7 @@ le splash de version est affiché par `lcd-watcher`.
 
 | | |
 |---|---|
-| Fichier | `rootfs/usr/local/bin/facade.py`, v1.6 ; unité `facade.service` |
+| Fichier | `rootfs/usr/local/bin/facade.py`, v1.7 (appuis de la page d'accueil, T38) ; unité `facade.service` |
 | Lancé par | systemd, `Restart=always` (3 s), utilisateur `cnuma`, groupe `gpio`, Python du système ; `RuntimeDirectory=spotysalon` (crée `/run/spotysalon`, gardé au redémarrage du service) |
 | Entrées | GPIO17 (M/A), GPIO9, 10, 22 (BP2 à BP4), `meta.env`, `/run/spotysalon-radio/etat`, `/etc/spotysalon/reglages.json`, `/run/systemd/timesync/synchronized`, `/proc/net/route` |
 | Sorties | `/run/spotysalon/etat` et `bouton` ; trames vers le Nano sur GPIO11 ; journal (`journalctl -u facade`) |
@@ -200,17 +201,31 @@ Boucle toutes les 20 ms :
   `FACADE_RUN_DIR`, `FACADE_META` et `FACADE_REGLAGES` (chemins, pour la
   simulation sur le PC, `tools/test_facade.py`).
 
-## Page de réglage — `reglages.py`
+## Page d'accueil et page de réglage — `reglages.py`
 
 | | |
 |---|---|
-| Fichier | `rootfs/usr/local/bin/reglages.py`, v1.5 ; unités `reglages-web.service`, `reglages-sauver.path`, `reglages-sauver.service` |
+| Fichier | `rootfs/usr/local/bin/reglages.py`, v1.6 ; unités `reglages-web.service` (groupe `audio` depuis T38), `reglages-sauver.path`, `reglages-sauver.service` |
 | Rôle `web` | `reglages-web.service`, `Restart=always` (3 s), utilisateur `cnuma`, seul droit ajouté `CAP_NET_BIND_SERVICE` (port 80), système en lecture seule pour lui (`ProtectSystem=strict`) |
 | Rôle `sauver` | `reglages-sauver.service`, root, une fois par demande, lancé par `reglages-sauver.path` quand `/run/reglages-web/demande.json` change |
 | Entrées | formulaire de la page ; `/etc/spotysalon/reglages.json` |
 | Sorties | `demande.json` (page) ; `reglages.json` et `resultat` (copie root) ; journaux `journalctl -u reglages-web`, `-u reglages-sauver` |
 
-Fonctionnement (D-15, D-16, D-19) :
+Page d'accueil `/` (v1.6, T38, D-29) : page fixe, remplie toutes les 2 s
+par `GET /etat` (JSON) : source (`radio` si `radio.py` joue ou se
+connecte, sinon `spotify` en lecture ou en pause, sinon `rien`), titre,
+artiste, album, pochette (`COVER_URL`, `https://` seulement), avance
+estimée ; station et titre de la radio ; état de la façade ; volume du DAC
+(`amixer -c 1 sget 'D10s '`, gardé 1,5 s) ; noms des stations. Le curseur
+envoie `POST /volume` (0 à 127, toutes les 250 ms au plus pendant le
+glissement) ; les boutons envoient `POST /bouton` (`n=2` à `4` ou
+`arret`), qui écrit `/run/reglages-web/appui`, traité par `facade.py`
+comme un appui réel. `/etat`, `/volume` et `/bouton` exigent l'en-tête
+`X-SpotySalon: 1` (R10) ; le texte n'est jamais inséré en HTML (JS,
+`textContent`).
+
+Page de réglage `/reglages` (D-15, D-16, D-19) ; un envoi sur `/` est
+encore accepté :
 
 1. La page affiche les réglages courants : délai de veille (5 à 120 min,
    ou « jamais »), pour BP2 à BP4 le nom de la station (32 caractères au
@@ -408,7 +423,7 @@ coupe le Pi (R9).
 | `tools/deploy.ps1` + `tools/deploy-install.sh` | déploiement sur le Pi : paquet, manifeste sha256, installation des seuls fichiers changés, sauvegarde, `/etc/cnuma-release` ; `-Verifier` compare le Pi au dépôt | `05_BUILD_AND_TEST.md` ; `05_EXPLOITATION.md` |
 | `tools/test_facade.py` | simulation de `facade.py` sur le PC (GPIO simulées) | cahier de tests, F1 |
 | `tools/test_lcd_demarrage.py` | simulation des écrans de démarrage de `lcd-watcher` | cahier de tests, H10 |
-| `tools/test_reglages.py` | simulation de la page de réglage et de la copie sur la carte | cahier de tests, W1, R3 |
+| `tools/test_reglages.py` | simulation de la page d'accueil, de la page de réglage et de la copie sur la carte | cahier de tests, W1, R3, U1 |
 | `tools/test_radio.py` | simulation de `radio.py` (faux `mpg123`, faux `amixer`) | cahier de tests, R1 |
 | `tools/test_watcher.py` | simulation de l'écran radio de `lcd-watcher` | cahier de tests, R2 |
 | `tools/test_raspotify_garde.sh` | simulation du chien de garde (21 cas) | cahier de tests, H13 |

@@ -2,7 +2,7 @@
 # -----------------------------------------------------------------------------
 # Projet    : SpotySalon
 # Fichier   : tools/test_reglages.py (lancé sur le PC, jamais installé)
-# Version   : v1.4  (2026-12-20)
+# Version   : v1.5  (2026-12-20)
 # Signature : #cNumaProd
 # Journal   : v1.0 contrôles, page web (vrai serveur sur 127.0.0.1) et
 #             sauvegarde sur une fausse couche réelle (T18, D-15, D-16, D-19)
@@ -12,6 +12,9 @@
 #             boîtier », refus à l'enregistrement, « Écouter ici » (D-21)
 #             v1.3 test automatique par /tester (en-tête exigé, multitâche)
 #             v1.4 correction du niveau de la radio en dB (D-29)
+#             v1.5 page d'accueil (T38) : réglages sur /reglages, /etat
+#             (Spotify, radio, rien), volume du DAC par un faux amixer,
+#             appuis déposés pour facade.py, en-tête exigé
 # Usage     : python tools/test_reglages.py . <dossier temporaire vide>
 # -----------------------------------------------------------------------------
 import sys, os, json, threading, importlib.util, urllib.request, urllib.parse, urllib.error
@@ -23,7 +26,27 @@ os.environ.update({
     "REGLAGES_RESULTAT": tmp + "/run-sauver/resultat",
     "REGLAGES_COUCHE": tmp + "/couche",
     "REGLAGES_COUCHE_FICHIER": tmp + "/couche/etc/spotysalon/reglages.json",
+    "REGLAGES_META": tmp + "/rl/meta.env",
+    "REGLAGES_RADIO": tmp + "/radio/etat",
+    "REGLAGES_FACADE": tmp + "/sps/etat",
+    "REGLAGES_APPUI": tmp + "/run-web/appui",
 })
+for d in ("rl", "radio", "sps"):
+    os.makedirs(tmp + "/" + d, exist_ok=True)
+# Faux amixer -c 1 [-q] sget|sset 'D10s ' [N] : valeur gardée dans un fichier
+FAUX_AMIXER = os.path.abspath(tmp + "/faux_amixer.py").replace("\\", "/")
+open(FAUX_AMIXER, "w", encoding="utf-8").write('''import sys, os
+f = os.path.join(os.path.dirname(os.path.abspath(__file__)), "dac")
+a = [x for x in sys.argv[1:] if x not in ("-q",)][2:]
+if a[1] != "D10s ": print("Unable to find simple control", file=sys.stderr); sys.exit(1)
+if os.path.exists(f + ".panne"): sys.exit(1)
+if a[0] == "sset": open(f, "w").write(a[2])
+v = int(open(f).read()) if os.path.exists(f) else 127
+if a[0] == "sget":
+    print("Simple mixer control 'D10s ',0\\n  Limits: Playback 0 - 127")
+    print(f"  Mono: Playback {v} [{round(v*100/127)}%] [{v-127}.00dB] [on]")
+''')
+os.environ["REGLAGES_AMIXER"] = f'"{sys.executable.replace(chr(92), "/")}" "{FAUX_AMIXER}" -c 1'
 os.makedirs(tmp + "/couche", exist_ok=True)
 # Faux mpg123 -v -t : lisible sauf si le lien contient « ko » ou « lent »
 FAUX = os.path.abspath(tmp + "/faux_mpg123.py").replace("\\", "/")
@@ -78,7 +101,8 @@ verif("liens .mp3 et sans extension : acceptés par la page", not g.formats_refu
 # --- Page web : vrai serveur sur 127.0.0.1 ---
 serveur = g.creer_serveur("127.0.0.1", 0)
 threading.Thread(target=serveur.serve_forever, daemon=True).start()
-base = f"http://127.0.0.1:{serveur.server_address[1]}/"
+racine_url = f"http://127.0.0.1:{serveur.server_address[1]}/"
+base = racine_url + "reglages"
 class SansRedirection(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, *a, **k): return None
 ouvreur = urllib.request.build_opener(SansRedirection)
@@ -103,7 +127,7 @@ verif("POST lien javascript: refusé, texte saisi échappé", code == 400 and 'v
 code, corps = requete(formulaire(url2="http://icecast.radiofrance.fr/franceinter-hifi.aac"))
 verif("POST lien .aac : refusé (400), message MP3, rien déposé", code == 400 and "MP3" in corps and not os.path.exists(os.environ["REGLAGES_DEMANDE"]))
 def tester(url, entete=True):
-    req = urllib.request.Request(base + "tester?url=" + urllib.parse.quote(url, safe=""),
+    req = urllib.request.Request(racine_url + "tester?url=" + urllib.parse.quote(url, safe=""),
                                  headers={"X-SpotySalon": "1"} if entete else {})
     try:
         rep = ouvreur.open(req, timeout=20); return rep.status, json.loads(rep.read().decode("utf-8"))
@@ -139,10 +163,102 @@ code, _ = requete(formulaire(), {"Origin": "http://autre-site.test"})
 verif("POST depuis une autre origine : refusé (403)", code == 403 and not os.path.exists(os.environ["REGLAGES_DEMANDE"]))
 code, _ = requete(b"x" * (g.TAILLE_MAX + 1))
 verif("POST trop grand : refusé (413)", code == 413)
-code, _ = requete(formulaire(), {"Origin": base.rstrip("/")})
+code, _ = requete(formulaire(), {"Origin": racine_url.rstrip("/")})
 verif("POST valide : redirection (303) et demande déposée", code == 303 and os.path.exists(os.environ["REGLAGES_DEMANDE"]))
 code, corps = requete()
 verif("page juste après : « Enregistrement en cours »", "Enregistrement en cours" in corps)
+
+# --- Page d'accueil (T38) ---
+def appel(chemin, donnees=None, entete=True, origine=None):
+    h = {"X-SpotySalon": "1"} if entete else {}
+    if origine: h["Origin"] = origine
+    req = urllib.request.Request(racine_url + chemin, data=donnees, headers=h)
+    try:
+        rep = ouvreur.open(req, timeout=10); corps = rep.read().decode("utf-8"); code = rep.status
+    except urllib.error.HTTPError as ex:
+        corps = ex.read().decode("utf-8"); code = ex.code
+    try:
+        return code, json.loads(corps)
+    except ValueError:
+        return code, corps
+import time as _tm
+maint = int(_tm.time())
+def ecrire(nom, texte): open(tmp + "/" + nom, "w", encoding="utf-8").write(texte)
+code, corps = appel("")
+verif("GET / : page d'accueil, lien vers /reglages, volume, BP2 à BP4, rien d'inséré en HTML",
+      code == 200 and 'href="/reglages"' in corps and 'id="volume"' in corps
+      and all(f'id="b{n}"' in corps for n in "234") and "France Inter" not in corps and "/etat" in corps)
+verif("accueil : « Arrêter la radio » caché par défaut", 'id="arret" onclick="appui(\'arret\')" hidden' in corps)
+code, corps = requete()
+verif("GET /reglages : page de réglage", code == 200 and 'name="veille"' in corps and 'href="/"' in corps)
+code, _ = appel("etat", entete=False)
+verif("/etat sans l'en-tête de la page : refusé (403)", code == 403)
+code, r_ = appel("etat")
+verif("/etat sans aucun état : rien en cours, volume 127 (0 dB)", code == 200 and r_["source"] == "rien"
+      and r_["volume"] == {"valeur": 127, "db": 0})
+ecrire("rl/meta.env", f"TITLE=Titre é\nARTIST=Artiste\nALBUM=Album\nDURATION_MS=200000\nPOSITION_MS=10000\n"
+       f"STATE=playing\nUPDATED_TS={maint - 5}\nVOLUME=40000\nLIBRESPOT_PID=\n"
+       f"COVER_URL=https://i.scdn.co/image/ab67616d0000b273ccc\n")
+code, r_ = appel("etat")
+verif("/etat Spotify en lecture : titre, pochette, position estimée (environ 15 s)",
+      r_["source"] == "spotify" and r_["spotify"]["titre"] == "Titre é"
+      and r_["spotify"]["pochette"].endswith("b273ccc") and 14000 <= r_["spotify"]["position_ms"] <= 17000)
+ecrire("rl/meta.env", 'STATE=paused\nTITLE=<b>x</b>\nPOSITION_MS=900000\nDURATION_MS=200000\n'
+       'COVER_URL=https://x.test/a"><script>\nLIBRESPOT_PID=\n')
+code, r_ = appel("etat")
+verif("/etat Spotify en pause : position bornée à la durée, pochette piégée retirée",
+      r_["source"] == "spotify" and r_["spotify"]["etat"] == "paused" and r_["spotify"]["position_ms"] == 200000
+      and r_["spotify"]["pochette"] == "")
+ecrire("rl/meta.env", "STATE=playing\nLIBRESPOT_PID=999999\n")
+code, r_ = appel("etat")
+verif("/etat librespot disparu : rien en cours", r_["source"] == "rien" and r_["spotify"]["etat"] == "stopped")
+ecrire("radio/etat", f"ETAT=lecture\nBOUTON=3\nSTATION=FIP\nTITRE=Artiste - Morceau\nUPDATED_TS={maint}\n")
+ecrire("sps/etat", "ETAT=marche\n")
+code, r_ = appel("etat")
+verif("/etat radio en cours : prioritaire, station, titre, bouton 3, état de la façade",
+      r_["source"] == "radio" and r_["radio"]["station"] == "FIP" and r_["radio"]["bouton"] == "3"
+      and r_["radio"]["titre"] == "Artiste - Morceau" and r_["facade"] == "marche")
+ecrire("radio/etat", f"ETAT=lecture\nBOUTON=3\nSTATION=FIP\nUPDATED_TS={maint - 60}\n")
+code, r_ = appel("etat")
+verif("/etat état de la radio périmé (service arrêté) : ignoré", r_["source"] == "rien" and r_["radio"]["bouton"] == "")
+code, r_ = appel("volume", b"valeur=100", entete=False)
+verif("/volume sans l'en-tête : refusé (403), volume inchangé", code == 403 and not os.path.exists(tmp + "/dac"))
+code, r_ = appel("volume", b"valeur=100", origine="http://autre-site.test")
+verif("/volume depuis une autre origine : refusé (403)", code == 403 and not os.path.exists(tmp + "/dac"))
+for v in (b"valeur=128", b"valeur=-1", b"valeur=fort", b""):
+    code, _ = appel("volume", v)
+    verif(f"/volume {v.decode() or '(vide)'} : refusé (400)", code == 400 and not os.path.exists(tmp + "/dac"))
+code, r_ = appel("volume", b"valeur=100&fin=1")
+verif("/volume 100 : réglé, relu (-27 dB)", code == 200 and r_["volume"] == {"valeur": 100, "db": -27}
+      and open(tmp + "/dac").read() == "100")
+code, r_ = appel("etat")
+verif("/etat juste après : volume relu à 100 (cache vidé)", r_["volume"]["valeur"] == 100)
+code, r_ = appel("volume", b"valeur=0")
+verif("/volume 0 accepté (bornes)", code == 200 and r_["volume"]["valeur"] == 0)
+ecrire("dac.panne", "")
+code, r_ = appel("volume", b"valeur=50")
+verif("/volume amixer en échec : erreur 500 avec message", code == 500 and "DAC" in r_["texte"])
+_tm.sleep(g.VOLUME_CACHE_S + 0.1)
+code, r_ = appel("etat")
+verif("/etat volume illisible : null (curseur désactivé)", r_["volume"] is None)
+os.remove(tmp + "/dac.panne")
+code, _ = appel("bouton", b"n=2", entete=False)
+verif("/bouton sans l'en-tête : refusé (403), rien déposé", code == 403 and not os.path.exists(os.environ["REGLAGES_APPUI"]))
+for v in (b"n=5", b"n=1", b"n=", b"n=2%0AAPPUI=3"):
+    code, _ = appel("bouton", v)
+    verif(f"/bouton {v.decode()} : refusé (400)", code == 400 and not os.path.exists(os.environ["REGLAGES_APPUI"]))
+code, r_ = appel("bouton", b"n=3")
+a1 = open(os.environ["REGLAGES_APPUI"], encoding="utf-8").read()
+verif("/bouton 3 : appui déposé pour facade (APPUI, ID, UPDATED_TS)", code == 200 and "APPUI=3\n" in a1
+      and "ID=" in a1 and "UPDATED_TS=" in a1 and "BP3" in r_["texte"])
+code, r_ = appel("bouton", b"n=arret")
+a2 = open(os.environ["REGLAGES_APPUI"], encoding="utf-8").read()
+verif("/bouton arret : déposé, nouvel identifiant", code == 200 and "APPUI=arret\n" in a2
+      and a1.split("ID=")[1].split()[0] != a2.split("ID=")[1].split()[0])
+os.remove(os.environ["REGLAGES_APPUI"])
+for f_ in ("rl/meta.env", "radio/etat", "sps/etat", "dac"):
+    if os.path.exists(tmp + "/" + f_): os.remove(tmp + "/" + f_)
+code, corps = requete()
 
 # --- Sauvegarde (rôle root), fausse couche réelle ---
 verif("sauver : code 0", g.sauver() == 0)
@@ -154,7 +270,7 @@ verif("résultat OK écrit", "RESULTAT=OK" in open(os.environ["REGLAGES_RESULTAT
 os.utime(os.environ["REGLAGES_RESULTAT"], None)
 code, corps = requete()
 verif("page : valeurs enregistrées et message OK", 'value="20"' in corps and "France Inter" in corps and 'class="ok"' in corps)
-requete(formulaire(jamais="1"), {"Origin": base.rstrip("/")}); g.sauver()
+requete(formulaire(jamais="1"), {"Origin": racine_url.rstrip("/")}); g.sauver()
 verif("« jamais » enregistré", g.lire_reglages()["veille"] == "jamais")
 code, corps = requete()
 verif("page : case « Jamais » cochée", 'name="jamais" value="1" checked' in corps)
@@ -170,7 +286,7 @@ open(os.environ["REGLAGES_FICHIER"], "w").write("{abîmé")
 verif("fichier de réglages abîmé : valeurs par défaut", g.lire_reglages() == g.defaut())
 # refermeture impossible : signalée, rien n'est caché
 g.refermer_couche = lambda: False
-requete(formulaire(), {"Origin": base.rstrip("/")})
+requete(formulaire(), {"Origin": racine_url.rstrip("/")})
 verif("carte restée ouverte : code 1 et message « redémarrer »", g.sauver() == 1 and "redémarrer" in open(os.environ["REGLAGES_RESULTAT"], encoding="utf-8").read())
 serveur.shutdown()
 print("RESULTAT", "OK" if ok else "KO")

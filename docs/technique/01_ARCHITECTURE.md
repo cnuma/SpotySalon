@@ -154,9 +154,15 @@ de deux signes (D-24, D-26) :
 Trois relances par heure au plus. Une relance coupe la lecture : il faut
 la relancer depuis le téléphone. Détail : `03_LOGICIEL.md`.
 
-### 6. Page de réglage
+### 6. Page d'accueil et page de réglage
 
-`http://raspotify.local` (port 80, réseau de la maison, sans mot de passe :
+Page d'accueil `http://raspotify.local/` (T38, D-29) : ce qui joue
+(Spotify avec pochette, ou radio avec station et titre), volume général
+(réglage matériel du DAC), boutons des stations et « Arrêter la radio »,
+transmis à `facade.py` comme un appui sur la face avant. Les réglages
+sont sur `http://raspotify.local/reglages`.
+
+`http://raspotify.local/reglages` (port 80, réseau de la maison, sans mot de passe :
 D-15, R10) règle le délai de retour en veille, le nom et le lien du flux des
 stations de BP2 à BP4, et une correction du niveau de la radio (−20 à
 +20 dB, D-29). Chaque lien est décodé quelques secondes par le `mpg123`
@@ -195,7 +201,7 @@ titre en cours si le flux le donne. Détail : `03_LOGICIEL.md`.
 | `lcd-splash.service` | `lcd-splash.py` (`/opt/lcd-venv`) | root | écran `Demarrage` au plus tôt (une fois) | `sysinit.target`, avant `facade` et `lcd-watcher` |
 | `facade.service` | `facade.py` (Python du système, `python3-libgpiod`) | `cnuma`, groupe `gpio` | veille / marche, liaison vers le Nano | `multi-user.target`, avant `lcd-watcher` |
 | `lcd-watcher.service` | `lcd-watcher.py` (`/opt/lcd-venv`) | `cnuma`, groupe `i2c` | affichage | `multi-user.target` |
-| `reglages-web.service` | `reglages.py web` (Python du système) | `cnuma`, seul droit ajouté : ouvrir le port 80 | page de réglage | `multi-user.target` |
+| `reglages-web.service` | `reglages.py web` (Python du système) | `cnuma`, groupe `audio`, seul droit ajouté : ouvrir le port 80 | page d'accueil et page de réglage | `multi-user.target` |
 | `reglages-sauver.path` → `reglages-sauver.service` | `reglages.py sauver` | root | copie des réglages sur la carte SD | à chaque demande déposée par la page |
 | `raspotify-garde.timer` → `raspotify-garde.service` | `raspotify-garde.sh` | root | chien de garde de librespot | chaque minute, à partir de 5 min après le démarrage |
 | `radio.service` | `radio.py` (Python du système) et `mpg123` | `cnuma`, groupe `audio` | radios en direct | `multi-user.target`, après `facade` et le réseau |
