@@ -59,7 +59,7 @@ code est envoyé deux fois (108 ms d'écart). Une émission dure environ
 
 Abandonnée le 20 déc. 2026 (D-27) : l'entrée de l'ampli est hors service.
 Le code reste dans le programme (f1 enregistré), sans effet tant que rien
-n'est branché sur D7 ; retrait ou passage en `f0` à décider.
+n'est branché sur D7 ; gardé tel quel (propriétaire, 20 déc. 2026).
 
 Chaque code sort aussi sur **D7**, sans porteuse, vers la prise « Remote
 IR Input » (repère 3) à l'arrière de l'AVR 235 : D7 → 220 Ω → pointe d'un

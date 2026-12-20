@@ -559,6 +559,6 @@ qui cite la précédente. Prochain numéro : D-28 (D-20 et D-21 sont pris sur `f
   très bien » (propriétaire, 20 déc. 2026).
 - Conséquences : T31 abandonnée. Le code de D7 reste dans le Nano v1.12
   (f1 enregistré en EEPROM), sans effet tant que rien n'est branché sur
-  D7 ; son retrait ou le passage en f0 est à décider. Le montage de la
+  D7 ; gardé tel quel (propriétaire, 20 déc. 2026), ni retiré ni passé en f0. Le montage de la
   seconde LED est décrit sur `docs/ir-deux-diodes` (`ir_diode_deportee.svg`,
   tests I10 et I11), branche à fusionner.
