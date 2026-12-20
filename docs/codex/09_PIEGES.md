@@ -218,3 +218,13 @@ n'en recopie aucun. Un piège qui ne vaut plus est barré, avec sa date.
   fichiers communs (`facade.py`, `lcd-watcher.py`) et efface celles de
   l'autre branche déjà déployée ; `-Verifier` depuis `main` le montre.
   Après une fusion, redéployer `main`.
+- **`git merge -F -` ne lit pas l'entrée standard** (20 déc. 2026) :
+  contrairement à `git commit -F -`, `git merge` répond « could not read
+  file '-' » et ne fusionne rien ; passer le message par un fichier
+  (`-F <fichier>`). Ne pas enchaîner la poussée vers `main` sur la
+  fusion avec `;` : avec `&&`, rien n'est parti.
+- **Lettre de tests déjà prise par les invariants** (20 déc. 2026) : P
+  désigne les invariants du boîtier (P1 à P6, `03_INVARIANTS.md`) ; les
+  tests de la page d'accueil ont pris U. Avant de créer une série du
+  cahier, vérifier que la lettre n'est ni une série existante ni un
+  préfixe d'invariant (G, P).
