@@ -25,10 +25,17 @@ flowchart LR
         web[reglages.py<br/>reglages-web.service] -- demande en RAM --> sauv[reglages-sauver<br/>root]
         sauv --> regl[("/etc/spotysalon<br/>reglages.json")]
         regl -- délai de veille --> fac
+        fac -- appui BP2 à BP4 --> radio[radio.py<br/>radio.service]
+        regl -- stations, correction --> radio
+        run1 -- volume, lecture --> radio
+        radio -- station, titre --> lcdw
+        radio -- mpg123 --> mix
         garde[raspotify-garde<br/>chaque minute] -. relance si liaison perdue .-> lib
     end
     nav[Navigateur<br/>réseau de la maison] -- "http://raspotify.local" --> web
-    lib -- USB, ALSA hw:1,0 --> dac[DAC USB<br/>Topping D10s] --> ampli[Ampli<br/>Harman Kardon, VID3]
+    radio -. flux MP3 .- net[Flux radio<br/>internet]
+    lib -- "ALSA « Spotify » (softvol)" --> mix[mélangeur dmix<br/>/etc/asound.conf]
+    mix -- USB, hw:1,0 --> dac[DAC USB<br/>Topping D10s] --> ampli[Ampli<br/>Harman Kardon, VID3]
     lcdw -- I2C 0x27 --> lcd[LCD 16×2]
     ma[Bouton M/A] -- GPIO17 --> fac
     bp[Boutons BP2 à BP4] -- GPIO9, 10, 22 --> fac
@@ -39,17 +46,27 @@ flowchart LR
 ```
 
 Quatre chaînes se partagent le boîtier ; seule la première est
-indispensable, et aucune des autres ne doit la gêner (P2).
+indispensable, et aucune des autres ne doit la gêner (P2). Les radios en
+direct (§ 7) passent par la même sortie audio.
 
 ### 1. Audio
 
 Téléphone → serveurs Spotify → `librespot` (paquet Raspotify,
-`raspotify.service`) → ALSA, sortie par défaut `hw:1,0`
-(`/etc/asound.conf`) → DAC USB → ampli, entrée VID3.
+`raspotify.service`) → ALSA, sortie par défaut de `/etc/asound.conf` :
+réglage de volume « Spotify » (`softvol`), puis mélangeur `dmix` à
+44,1 kHz, S32 → `hw:1,0` → DAC USB → ampli, entrée VID3 (D-20, D-28).
+
+- Le mélangeur laisse la radio (`mpg123`, périphérique « radio ») et
+  Spotify ouvrir le DAC en même temps. Sans lui, une lecture Spotify
+  lancée pendant une radio fait s'arrêter librespot (DAC occupé,
+  `docs/codex/09_PIEGES.md`).
+- Le réglage « Spotify » vaut 100 % en temps normal ; `radio.py` le met à
+  0 % pendant une radio (Spotify muet dans le boîtier, toujours en lecture
+  sur le téléphone).
 
 - Le téléphone ne fait que piloter : le Pi télécharge lui-même le flux.
 - Le volume est celui du mixeur logiciel de librespot, réglé au téléphone ;
-  le volume du DAC n'est pas touché.
+  la radio en reprend le niveau (D-29). Le volume du DAC n'est pas touché.
 - Nom vu par le téléphone : `SpotiPi - Salon` (`LIBRESPOT_NAME`), stable
   (G10).
 - Deux exceptions décidées à la règle « ne pas toucher à
@@ -86,8 +103,11 @@ puis :
 - passe en marche quand une lecture démarre ou sur un appui en veille ;
   repasse en veille sur un appui en marche ;
 - sur un appui sur BP2, BP3 ou BP4 : passe en marche, met la LED du bouton
-  en surbrillance et inscrit l'appui dans `/run/spotysalon/bouton`, que
-  lira le futur lecteur de radios (D-18, T20) ;
+  en surbrillance et inscrit l'appui dans `/run/spotysalon/bouton`, lu par
+  `radio.py` (D-18, § 7) ; ensuite, la surbrillance suit la radio en cours
+  (D-21) ;
+- compte une radio en cours comme une lecture (passage en marche, pas de
+  veille automatique) ;
 - écrit `ETAT=veille|marche` dans `/run/spotysalon/etat`, lu par
   `lcd-watcher` ;
 - envoie l'état au Nano par la ligne du bouton BP1 (GPIO11 vers l'entrée
@@ -138,13 +158,34 @@ la relancer depuis le téléphone. Détail : `03_LOGICIEL.md`.
 
 `http://raspotify.local` (port 80, réseau de la maison, sans mot de passe :
 D-15, R10) règle le délai de retour en veille, le nom et le lien du flux des
-stations de BP2 à BP4, et le volume de la radio ; stations et volume sont
-enregistrés pour les radios (T20), que rien n'utilise encore. La page
+stations de BP2 à BP4, et une correction du niveau de la radio (−20 à
++20 dB, D-29). Chaque lien est décodé quelques secondes par le `mpg123`
+du boîtier, automatiquement pendant la saisie, et peut être écouté dans
+le navigateur ; un lien illisible est refusé à l'enregistrement (D-21). La page
 tourne sous `cnuma` et dépose la demande en RAM ; un service root séparé,
 déclenché par systemd, la revérifie et l'écrit dans
 `/etc/spotysalon/reglages.json`, sur la couche réelle de la carte comme
 dans la surcouche : seul écart admis à la lecture seule (D-16, D-19).
-`facade.py` relit ce fichier quand il change.
+`facade.py` et `radio.py` relisent ce fichier quand il change.
+
+### 7. Radios en direct
+
+Un appui sur BP2, BP3 ou BP4 lance la station réglée pour ce bouton
+(D-17, D-20) : `facade.py` inscrit l'appui, `radio.py` (`radio.service`)
+le lit et lance `mpg123` sur le flux MP3, vers le périphérique ALSA
+« radio » du mélangeur. La dernière source demandée l'emporte (D-28) :
+
+- appui pendant une lecture Spotify : Spotify devient muet dans le boîtier,
+  la radio joue ;
+- second appui sur le bouton de la station en cours : la radio s'arrête,
+  Spotify est de nouveau entendu là où il en est ;
+- Spotify mis en pause puis relancé depuis le téléphone : la radio
+  s'arrête ;
+- passage en veille : la radio s'arrête.
+
+Le niveau de la radio suit le volume de Spotify réglé au téléphone, plus
+la correction de la page (D-29). `lcd-watcher` affiche la station et le
+titre en cours si le flux le donne. Détail : `03_LOGICIEL.md`.
 
 ## Services du Pi
 
@@ -157,6 +198,7 @@ dans la surcouche : seul écart admis à la lecture seule (D-16, D-19).
 | `reglages-web.service` | `reglages.py web` (Python du système) | `cnuma`, seul droit ajouté : ouvrir le port 80 | page de réglage | `multi-user.target` |
 | `reglages-sauver.path` → `reglages-sauver.service` | `reglages.py sauver` | root | copie des réglages sur la carte SD | à chaque demande déposée par la page |
 | `raspotify-garde.timer` → `raspotify-garde.service` | `raspotify-garde.sh` | root | chien de garde de librespot | chaque minute, à partir de 5 min après le démarrage |
+| `radio.service` | `radio.py` (Python du système) et `mpg123` | `cnuma`, groupe `audio` | radios en direct | `multi-user.target`, après `facade` et le réseau |
 
 `spotify-event.sh` n'est pas un service : il est lancé par librespot à
 chaque événement. `lcd-daemon.service` (ancienne génération) est désactivé
@@ -166,12 +208,14 @@ chaque événement. `lcd-daemon.service` (ancienne génération) est désactivé
 
 | Ressource | Seul propriétaire |
 |---|---|
-| sortie audio `hw:1,0` | `librespot` |
+| sortie audio `hw:1,0` | mélangeur `dmix` d'`/etc/asound.conf`, partagé par `librespot` (via le réglage « Spotify ») et `mpg123` (périphérique « radio ») |
+| réglage ALSA « Spotify » (carte 1) | `radio.py` |
 | écran, I2C `0x27` | `lcd-watcher` en marche ; `lcd-splash` seulement au démarrage, avant lui |
 | GPIO17 (M/A), GPIO9, 10, 22 (BP2 à BP4), GPIO11 (liaison vers le Nano) | `facade.py` |
 | `/run/librespot/` | écrit par le hook ; lu par `facade.py` et `lcd-watcher` |
 | `/run/spotysalon/` | écrit par `facade.py` (`etat`, `bouton`) ; `lcd-watcher` y écrit seulement le repère `splash_vu`, `raspotify-garde.sh` le relevé de ses relances (`raspotify-garde`) |
-| `/etc/spotysalon/reglages.json` | écrit par `reglages-sauver` seul ; lu par `facade.py` et la page |
+| `/run/spotysalon-radio/` | écrit par `radio.py` (`etat`) ; lu par `facade.py` et `lcd-watcher` |
+| `/etc/spotysalon/reglages.json` | écrit par `reglages-sauver` seul ; lu par `facade.py`, `radio.py` et la page |
 | port TCP 80 | `reglages-web` |
 | relance de `raspotify.service` | `raspotify-garde.sh` seul (D-24) |
 | alimentation du Pi (D2), LED des boutons, LED infrarouge (D4) | programme du Nano |

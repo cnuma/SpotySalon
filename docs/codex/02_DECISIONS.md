@@ -3,8 +3,7 @@
 Format : contexte, décision, options étudiées, justification, conséquences,
 date, statut (proposé, accepté, remplacé, abandonné). Une décision acceptée
 ne se modifie pas en silence : elle est remplacée par une nouvelle décision
-qui cite la précédente. Prochain numéro : D-28 (D-20 et D-21 sont pris sur `feature/radios`, D-23 sur
-`feature/ir-filaire`).
+qui cite la précédente. Prochain numéro : D-30.
 
 ## D-01 — Raspotify comme seul lecteur
 
@@ -312,7 +311,8 @@ qui cite la précédente. Prochain numéro : D-28 (D-20 et D-21 sont pris sur `f
 
 ## D-17 — Radios en direct : trois boutons, Spotify prioritaire, volume par la page web
 
-- Date : 18 décembre 2026 — Statut : accepté
+- Date : 18 décembre 2026 — Statut : accepté ; « Spotify prioritaire »
+  remplacé par D-28 (la dernière source demandée l'emporte)
 - Contexte : T17 (lecture des boutons par le Pi) et T20 (radios en direct).
   Le Pi ne peut pas lire BP1 : sa ligne (GPIO11) porte la liaison Pi → Nano
   (D-10) ; BP5 est en défaut (T21). Librespot n'a aucune commande locale :
@@ -390,6 +390,73 @@ qui cite la précédente. Prochain numéro : D-28 (D-20 et D-21 sont pris sur `f
   sûre par renommage, puis vidage du cache avant le retour en lecture
   seule, qui libère la couche ; l'alternance de deux fichiers sans
   suppression n'est pas nécessaire.
+
+## D-20 — Radios : lecteur `mpg123`, DAC partagé par `dmix`, précisions de D-17
+
+- Date : 18 décembre 2026 — Statut : accepté pour le lecteur et les
+  précisions ; `dmix` en essai (adopté seulement si l'essai réussit)
+- Contexte : T20. Relevés du 18 déc. 2026 : librespot libère le DAC en
+  pause (`closed`), mais si le DAC est occupé quand une lecture Spotify
+  démarre, librespot s'arrête en erreur et systemd le relance 12 s plus
+  tard (`09_PIEGES.md`) ; aucun lecteur installé ; `mpv` : 95 paquets,
+  133 Mo et 6 bibliothèques mises à jour, `mpg123` : 9 paquets, 4 Mo ;
+  France Inter et France Culture existent en AAC 192 kbit/s et en MP3
+  128 kbit/s (`…-midfi.mp3`), 48 kHz, sans titre ICY (`icy-metaint`
+  absent).
+- Décision (propriétaire) :
+  - lecteur **`mpg123`** (MP3 seulement) ; la page de réglage refusera un
+    lien non MP3 ; les liens de BP2 et BP3 passent en `…-midfi.mp3` ; le
+    titre en cours est affiché quand le flux le fournit ;
+  - DAC partagé par le mélangeur ALSA **`dmix`** à 44,1 kHz (fréquence de
+    Spotify), pour librespot comme pour la radio : l'alternance simple est
+    exclue (P2). Essai d'abord, protection active (modification en RAM,
+    annulée au redémarrage) ;
+  - un appui sur le bouton de la station en cours **arrête** la radio ;
+  - Spotify **en pause** : un appui radio est **autorisé** ; la radio
+    s'arrête quand Spotify reprend.
+- Options étudiées : `mpv` (tous formats, mais lourd et mise à jour de
+  bibliothèques partagées) ; alternance simple sur `hw:1,0` sans
+  mélangeur (plante Raspotify) ; appui sur la station en cours sans effet ;
+  radio refusée tant que Spotify est en pause.
+- Conséquences : `mpg123` installé une fois, protection ouverte ;
+  `/etc/asound.conf` versionné et installé par une procédure à la main
+  (hors `deploy.ps1` : il coupe le son) ; la radio est convertie à
+  44,1 kHz par `mpg123`.
+
+## D-21 — Liens testés par le boîtier, écoute dans la page, surbrillance qui suit la radio
+
+- Date : 18 décembre 2026 — Statut : accepté (refus à l'enregistrement :
+  recommandation de l'agent, à confirmer par le propriétaire)
+- Contexte : premier essai de T20 sur le Pi : liens encore en AAC, trois
+  échecs par bouton, « flux indisponible » ; la LED du bouton restait en
+  surbrillance après la reprise de Spotify (retours du propriétaire, 18
+  déc. 2026).
+- Décision (propriétaire) :
+  - la page de réglage teste les liens **avec le lecteur du boîtier**
+    (`mpg123 -t`, quelques secondes décodées, sans son) : bouton « Tester
+    sur le boîtier » (rien n'est enregistré) et à chaque enregistrement ;
+    un lien illisible **bloque** l'enregistrement ;
+  - bouton « Écouter ici » : le flux joué par le navigateur du PC ou du
+    téléphone (un navigateur lit aussi l'AAC : seul le test du boîtier
+    fait foi) ;
+  - la surbrillance d'un bouton suit la radio : allumée pendant la
+    connexion et la lecture de sa station, effacée dès qu'elle s'arrête
+    (Spotify, second appui, échec, refus), 3 s après l'appui au plus tard.
+- Options étudiées : simple avertissement à l'enregistrement (un lien
+  illisible enregistré quand même) ; test par lecture d'en-têtes HTTP
+  (ne prouve pas que `mpg123` décode le flux).
+- Mise à jour du 20 décembre 2026 (propriétaire) : le test est
+  **automatique**, sans bouton : au chargement de la page et pendant la
+  saisie (0,8 s après la dernière frappe), la page demande `/tester` au
+  boîtier et affiche ✓ ou ✗ sous le lien ; bouton « Tester sur le
+  boîtier » retiré ; `/tester` exige l'en-tête `X-SpotySalon` (une autre
+  page web ne peut pas faire lire un lien par le boîtier), 3 tests à la
+  fois au plus, résultat gardé 60 s ; serveur multitâche (un test ne
+  bloque pas la page).
+- Conséquences : `reglages-web` lance `mpg123` et fait sortir le Pi vers
+  les liens saisis (R10, R13) ; une coupure d'internet au moment
+  d'enregistrer bloque l'enregistrement (recommencer) ; `facade.py` lit
+  l'état de `radio.py` pour la LED.
 
 ## D-22 — Qualité audio Spotify : normalisation coupée, format S32
 
@@ -562,3 +629,70 @@ qui cite la précédente. Prochain numéro : D-28 (D-20 et D-21 sont pris sur `f
   D7 ; gardé tel quel (propriétaire, 20 déc. 2026), ni retiré ni passé en f0. Le montage de la
   seconde LED est décrit sur `docs/ir-deux-diodes` (`ir_diode_deportee.svg`,
   tests I10 et I11), branche à fusionner.
+
+## D-28 — La dernière source demandée l'emporte : Spotify rendu muet pendant une radio (remplace « Spotify prioritaire » de D-17)
+
+- Date : 20 décembre 2026 — Statut : accepté
+- Contexte : avec D-17, un appui radio pendant une lecture Spotify était
+  refusé. Le propriétaire veut que la source entendue soit toujours la
+  dernière demandée. Librespot n'a aucune commande locale (pas de pause
+  pilotable depuis le Pi, D-06).
+- Décision (propriétaire, option A) :
+  - un appui sur un bouton radio pendant une lecture Spotify lance la radio
+    et **rend Spotify muet** dans le boîtier : Spotify passe par un réglage
+    de volume ALSA « Spotify » (`softvol`, `asound.conf`) que `radio.py`
+    met à 0 ; la radio joue sur le périphérique « radio », sans ce
+    réglage ; Spotify continue de jouer en silence (le téléphone affiche
+    toujours la lecture) ;
+  - Spotify **relancé** depuis le téléphone (passage de pause ou d'arrêt à
+    la lecture) arrête la radio et redevient audible ; un changement de
+    morceau ne compte pas (le hook garde `STATE=playing`) : si Spotify
+    jouait en silence, faire pause puis lecture ;
+  - l'arrêt de la radio (second appui, veille, échec) remet Spotify à
+    100 % ; `radio.py` le remet aussi à 100 % à son démarrage et toutes
+    les 10 s tant qu'aucune radio ne joue.
+- Options étudiées : B pause par l'API web de Spotify (compte développeur,
+  jeton hors dépôt, Premium, nouvelle surface ; possible plus tard, avec
+  T19) ; C redémarrer Raspotify (téléphone déconnecté, droits root,
+  contraire à P2).
+- Conséquences : `asound.conf` remplacé (installation à la main, coupure
+  de la musique) ; le réglage « Spotify » n'existe qu'après la première
+  lecture de librespot depuis le démarrage (radio lancée avant : Spotify
+  pas encore muet, sans effet puisqu'il ne joue pas) ; Spotify muet
+  continue de consommer des données et d'avancer dans sa liste ;
+  `radio.py` v1.1, `lcd-watcher` v1.7 (radio affichée même si Spotify
+  joue), message « Spotify en cours / radio refusee » supprimé.
+
+## D-29 — La radio prend le niveau de Spotify ; correction en dB ; page d'accueil séparée (T38)
+
+- Date : 20 décembre 2026 — Statut : accepté
+- Contexte : au passage de Spotify à la radio, le son saute : librespot
+  applique une courbe logarithmique sur 60 dB (réglages par défaut,
+  `/etc/raspotify/conf` n'en change aucun ; relevé du 20 déc. 2026), donc
+  Spotify à 50 % est atténué d'environ 30 dB, alors que la radio réglée à
+  50 sur la page ne l'était que de 6 dB (calcul, à confirmer à l'oreille).
+  Le boîtier ne peut pas régler le volume de Spotify (D-06). Le
+  propriétaire veut aussi régler le niveau depuis la page, voir la pochette
+  et les informations de la radio, sur une page d'accueil distincte de la
+  configuration.
+- Décision (propriétaire) :
+  - **la radio prend le niveau de Spotify** : `radio.py` convertit le
+    volume de librespot (`VOLUME` du hook, 0 à 65535) en gain linéaire pour
+    `mpg123` (10^(60/20 × (v − 1))), le suit en direct (le curseur de
+    volume du téléphone règle aussi la radio, Spotify muet ou en pause), et
+    y ajoute une **correction de −20 à +20 dB** réglée dans la page (0 par
+    défaut), à la place du « volume de la radio » (`volume_radio` ignoré) ;
+    au retour, Spotify retrouve son propre niveau, inchangé ;
+  - **découpage** : la page d'accueil (`/` : en cours, Spotify avec
+    pochette, radio avec station et titre ; volume général par le réglage
+    matériel du DAC `'D10s '`, 0 à 127 ; boutons BP2 à BP4) et le passage
+    des réglages sur `/reglages` forment T38, sur une branche séparée après
+    la fusion de T20.
+- Options étudiées : régler le volume de Spotify depuis le boîtier
+  (impossible sans l'API web, D-28 option B) ; volume de la radio
+  indépendant (le saut demeure) ; tout faire dans T20 (validation plus
+  longue, hook touché).
+- Conséquences : la plage de 60 dB et le volume initial de 50 % sont
+  repris de librespot dans `radio.py` : à revoir si `/etc/raspotify/conf`
+  change `LIBRESPOT_VOLUME_CTRL`, `LIBRESPOT_VOLUME_RANGE` ou le volume
+  initial ; Spotify au plus bas (0) rend aussi la radio muette.

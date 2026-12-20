@@ -2,7 +2,7 @@
 # -----------------------------------------------------------------------------
 # Project   : Spotify LCD Watcher (Raspberry Pi, HD44780 I²C)
 # File      : /usr/local/bin/lcd-watcher.py
-# Version   : v1.6  (2026-12-19)
+# Version   : v1.8  (2026-12-20)
 # Signature : #cNumaProd
 # Changelog : v1.0 base (scroll title/artist)
 #             v1.1 stable loop, no clear/flicker
@@ -19,6 +19,13 @@
 #                  ETAT=attente, line 1 "Demarrage" + time since power-up,
 #                  line 2 the phase (network, clock, Spotify); then
 #                  "Pret, en veille" for 2 s before the standby blank screen
+#             v1.8 live radio (T20, D-17, D-20, D-28), read from
+#                  /run/spotysalon-radio/etat (written by radio.py): line 1
+#                  station name, line 2 stream title (ICY) scrolling, or
+#                  "Connexion..." / "En direct"; the last source asked for
+#                  wins (D-28): a running radio is shown even while Spotify
+#                  plays (muted by radio.py); radio messages (refusal, no
+#                  station...) shown 3 s over everything except standby
 # -----------------------------------------------------------------------------
 
 import os, re, time, hashlib
@@ -33,6 +40,9 @@ FACADE_DIR  = "/run/spotysalon"          # written by facade.py (D-10)
 ETAT_FILE   = f"{FACADE_DIR}/etat"
 SPLASH_FLAG = f"{FACADE_DIR}/splash_vu"   # RAM: shown once per power-up
 SPLASH_S    = 3
+RADIO_FILE  = "/run/spotysalon-radio/etat"   # written by radio.py (T20)
+RADIO_STALE_S = 15                           # radio.py rewrites every 5 s
+MESSAGE_S   = 3
 READY_S     = 2                           # "Pret" shown before standby (D-25)
 BOOT_TEXT   = {                           # PHASE written by facade.py v1.5
     "reseau":  "Attente reseau",
@@ -97,6 +107,22 @@ def facade_state(text=None):
     m = re.search(r"^ETAT=(\w+)", rf(ETAT_FILE) if text is None else text, re.M)
     return m.group(1) if m else ""
 
+def read_radio():
+    """radio.py state; {} if absent or stale (service stopped)."""
+    d = parse_keys(rf(RADIO_FILE))
+    try:
+        if time.time() - int(d.get("UPDATED_TS", "0")) > RADIO_STALE_S:
+            return {}
+    except ValueError:
+        return {}
+    return d
+
+def parse_keys(s):
+    d={}
+    for line in s.splitlines():
+        if "=" in line:
+            k,v=line.split("=",1); d[k.strip()]=v.strip()
+    return d
 def uptime_s():
     try:
         return float(rf("/proc/uptime").split()[0])
@@ -186,6 +212,7 @@ def main():
     cur1 = cur2 = None
     it2 = None
     scroll_ready = 0
+    radio_key = None                    # (station, title, state) on screen
     booting = False                     # boot phases shown (D-25)
 
     while True:
@@ -237,6 +264,46 @@ def main():
             artist, title = meta.get("ARTIST",""), meta.get("TITLE","")
             state = meta.get("STATE","unknown")
             vol_pct = volume_percent(meta.get("VOLUME","0"))
+
+            # Radio message (T20): refusal, no station... 3 s, over everything
+            radio = read_radio()
+            try: msg_age = time.time() - int(radio.get("MESSAGE_TS", "0") or 0)
+            except ValueError: msg_age = MESSAGE_S
+            if radio.get("MESSAGE1") and 0 <= msg_age < MESSAGE_S:
+                line1 = sanitize(radio["MESSAGE1"])[:COLS].ljust(COLS)
+                line2 = sanitize(radio.get("MESSAGE2", ""))[:COLS].ljust(COLS)
+                if line1 != cur1:
+                    lcd.cursor_pos=(0,0); lcd.write_string(line1); cur1=line1
+                if line2 != cur2:
+                    lcd.cursor_pos=(1,0); lcd.write_string(line2); cur2=line2
+                last_sig = None; it2 = None; radio_key = None
+                time.sleep(STEP_MS/1000.0)
+                continue
+
+            # Live radio (T20): it has the floor while it runs (D-28)
+            if radio.get("ETAT") in ("connexion", "lecture"):
+                if radio["ETAT"] == "connexion":
+                    text2 = "Connexion..."
+                else:
+                    text2 = radio.get("TITRE") or "En direct"
+                key = (radio.get("STATION", ""), text2)
+                if key != radio_key or it2 is None or cur1 is None:
+                    radio_key = key
+                    line1 = sanitize(key[0])[:COLS].ljust(COLS)
+                    if line1 != cur1:
+                        lcd.cursor_pos=(0,0); lcd.write_string(line1); cur1=line1
+                    it2 = make_cycle(text2, COLS)
+                    scroll_ready = time.time() + (IDLE_MS/1000.0)
+                    w2 = next(it2); lcd.cursor_pos=(1,0); lcd.write_string(w2); cur2=w2
+                elif time.time() >= scroll_ready:
+                    w2 = next(it2)
+                    if w2 != cur2:
+                        lcd.cursor_pos=(1,0); lcd.write_string(w2[:COLS]); cur2=w2
+                last_sig = None                 # redraw track when Spotify is back
+                time.sleep(STEP_MS/1000.0)
+                continue
+            if radio_key is not None:
+                radio_key = None; it2 = None
 
             # Idle screen (D-08): nothing plays on this device
             if state not in ("playing", "paused") or \

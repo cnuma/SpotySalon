@@ -2,7 +2,7 @@
 # -----------------------------------------------------------------------------
 # Project   : SpotySalon - face avant : veille / marche, liaison Pi -> Nano
 # File      : /usr/local/bin/facade.py
-# Version   : v1.5  (2026-12-19)
+# Version   : v1.6  (2026-12-20)
 # Signature : #cNumaProd
 # Changelog : v1.0 état veille / marche tenu par le Pi (D-10, D-12) : bouton
 #                  M/A (GPIO17), passage en marche quand une lecture démarre,
@@ -24,6 +24,11 @@
 #           v1.5 phase du démarrage pour l'écran (T35, D-25) : pendant
 #                l'attente, ETAT=attente et PHASE=reseau|heure|spotify dans
 #                /run/spotysalon/etat ; puis ETAT=veille comme avant
+#           v1.6 radios en direct (T20, D-17, D-21) : une radio en cours
+#                (radio.py, /run/spotysalon-radio/etat) compte comme une
+#                lecture (pas de veille automatique, passage en marche) ; la
+#                surbrillance suit la radio en cours, effacée quand elle
+#                s'arrête, 3 s après un appui pour laisser radio.py répondre
 # -----------------------------------------------------------------------------
 # Seul propriétaire de GPIO17, GPIO11, GPIO9, GPIO10 et GPIO22 (G2). Python du
 # système : il faut python3-libgpiod (API v1), absent de /opt/lcd-venv. Ne touche jamais à
@@ -48,6 +53,9 @@ RUN_DIR     = os.environ.get("FACADE_RUN_DIR", "/run/spotysalon")
 ETAT_FILE   = f"{RUN_DIR}/etat"
 BOUTON_FILE = f"{RUN_DIR}/bouton"
 META_FILE   = os.environ.get("FACADE_META", "/run/librespot/meta.env")
+RADIO_FILE  = os.environ.get("FACADE_RADIO", "/run/spotysalon-radio/etat")
+RADIO_VIEUX_S = 15        # radio.py réécrit son état toutes les 5 s
+SURBRILLANCE_DELAI_S = 3.0  # après un appui, temps laissé à radio.py (D-21)
 # Écrit par systemd-timesyncd à la première synchronisation (D-24)
 HEURE_OK_FILE = "/run/systemd/timesync/synchronized"
 
@@ -131,10 +139,10 @@ class Lignes:
             self.lien.request(consumer="facade", type=gpiod.LINE_REQ_DIR_IN)
 
 
-def lire_meta():
+def lire_meta(chemin=None):
     d = {}
     try:
-        with open(META_FILE, encoding="utf-8", errors="ignore") as f:
+        with open(chemin or META_FILE, encoding="utf-8", errors="ignore") as f:
             for ligne in f:
                 if "=" in ligne:
                     k, v = ligne.split("=", 1)
@@ -158,6 +166,28 @@ def lecture_en_cours(meta):
     return meta.get("STATE") == "playing" and librespot_vivant(meta.get("LIBRESPOT_PID", ""))
 
 
+def lire_radio():
+    """État de radio.py s'il est récent (service vivant), sinon {}."""
+    r = lire_meta(RADIO_FILE)
+    try:
+        frais = time.time() - int(r.get("UPDATED_TS", "0")) <= RADIO_VIEUX_S
+    except ValueError:
+        frais = False
+    return r if frais else {}
+
+
+def radio_en_cours(r=None):
+    """Radio en connexion ou en lecture."""
+    r = lire_radio() if r is None else r
+    return r.get("ETAT") in ("connexion", "lecture")
+
+
+def bouton_radio(r):
+    """Bouton de la radio en cours (surbrillance), ou SANS_SURBRILLANCE."""
+    b = r.get("BOUTON", "")
+    if radio_en_cours(r) and b.isdigit() and int(b) in BOUTONS:
+        return int(b)
+    return SANS_SURBRILLANCE
 def librespot_lance():
     """Vrai si un processus librespot tourne (raspotify passé son attente de l'heure)."""
     try:
@@ -282,6 +312,7 @@ class Facade:
         self.boutons = {n: Antirebond() for n in BOUTONS}
         self.appuis = 0
         self.surbrillance = SANS_SURBRILLANCE
+        self.dernier_bouton = -SURBRILLANCE_DELAI_S   # aucun appui récent
         self.inactivite = lire_inactivite()
         self.date_reglages = date_reglages()
         self.dernier_reglages = time.monotonic()
@@ -315,6 +346,7 @@ class Facade:
         print(f"bouton BP{n}", flush=True)
         self.surbrillance = n
         self.envoyer_surbrillance()
+        self.dernier_bouton = time.monotonic()     # D-21 : radio.py répond d'abord
         self.derniere_activite = time.monotonic()  # D-14 : le délai repart
         self.changer("marche", f"bouton BP{n}")
 
@@ -375,12 +407,19 @@ class Facade:
         # Lecture lancée depuis le téléphone : passage en marche (D-10)
         if maintenant - self.dernier_meta >= META_PERIODE_S:
             self.dernier_meta = maintenant
-            lecture = lecture_en_cours(lire_meta())
+            radio = lire_radio()
+            lecture = lecture_en_cours(lire_meta()) or radio_en_cours(radio)
             if lecture and not self.lecture:
                 self.changer("marche", "lecture")
             self.lecture = lecture
             if lecture:
                 self.derniere_activite = maintenant
+            # Surbrillance : le bouton de la radio en cours, sinon aucun (D-21)
+            if self.etat == "marche" and maintenant - self.dernier_bouton >= SURBRILLANCE_DELAI_S:
+                voulu = bouton_radio(radio)
+                if voulu != self.surbrillance:
+                    self.surbrillance = voulu
+                    self.envoyer_surbrillance()
 
         # Délai de veille changé par la page de réglage (D-19)
         if maintenant - self.dernier_reglages >= REGLAGES_PERIODE_S:

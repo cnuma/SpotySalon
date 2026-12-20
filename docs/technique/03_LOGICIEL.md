@@ -14,6 +14,8 @@ Vue d'ensemble : `01_ARCHITECTURE.md`.
 | Configuration du récepteur | `/etc/raspotify/conf` (root seulement) : `LIBRESPOT_NAME="SpotiPi - Salon"`, débit 320 kbit/s, format S32, normalisation coupée, sortie par défaut d'ALSA (`LIBRESPOT_DEVICE` vide) (D-22), volume initial 50, `LIBRESPOT_ONEVENT=/usr/local/bin/spotify-event.sh` |
 | Python de l'écran | `/opt/lcd-venv` : RPLCD 1.4.0, unidecode |
 | Python de la face avant | Python du système avec `python3-libgpiod` 1.6.3 (API v1) |
+| Lecteur de radios | `mpg123` 1.31.2 (paquet Debian, MP3 seulement, D-20) |
+| Sortie audio | `/etc/asound.conf` (installé à la main, hors déploiement) : `pcm.!default` = réglage `softvol` « Spotify » (carte 1) → `dmix` `dacpartage` (`hw:1,0`, S32_LE, 44 100 Hz, période 1024, tampon 8192, `ipc_key 5571`, droits `0666`) ; `pcm.radio` → même `dmix` (D-20, D-28) |
 | Protection de la carte SD | `overlayroot` : `/` en surcouche sur tmpfs, partition de démarrage en lecture seule (D-09) |
 
 Librespot n'offre aucune commande locale (ni MPRIS ni D-Bus) : le boîtier
@@ -28,7 +30,8 @@ peut lire ce qui joue, pas piloter la lecture (pause, morceau suivant).
 | `/run/librespot/lcd_cache.txt` | hook | personne (ancienne génération) | titre et artiste tronqués à 16 caractères |
 | `/run/librespot/nowplaying.txt` | hook | personne (aide au diagnostic) | journal des événements, limité à 600 lignes |
 | `/run/spotysalon/etat` | `facade.py` | `lcd-watcher` | `ETAT=veille\|marche` (et `attente` avec `PHASE`, v1.5, D-25), `REVEILS` (nombre de passages en marche), `UPDATED_TS` |
-| `/run/spotysalon/bouton` | `facade.py` | personne pour l'instant (futur lecteur de radios, T20) | `BOUTON` (2 à 4, dernier bouton appuyé), `APPUIS` (compteur), `UPDATED_TS` |
+| `/run/spotysalon/bouton` | `facade.py` | `radio.py` | `BOUTON` (2 à 4, dernier bouton appuyé), `APPUIS` (compteur), `UPDATED_TS` |
+| `/run/spotysalon-radio/etat` | `radio.py` | `facade.py`, `lcd-watcher` | `ETAT` (`arret`, `connexion`, `lecture`), `BOUTON`, `STATION`, `TITRE` (ICY), `MESSAGE1`, `MESSAGE2`, `MESSAGE_TS`, `UPDATED_TS` ; réécrit au moins toutes les 5 s, considéré périmé (service arrêté) après 15 s |
 | `/run/spotysalon/splash_vu` | `lcd-watcher` | `lcd-watcher` | repère vide : splash déjà montré depuis la mise sous tension |
 | `/run/spotysalon/raspotify-garde` | `raspotify-garde.sh` | lui-même | une ligne par relance (secondes depuis le démarrage), pour la limite de 3 par heure |
 | `/run/reglages-web/demande.json` | page (`reglages-web`) | `reglages-sauver` | réglages saisis, en attente d'enregistrement |
@@ -79,9 +82,9 @@ processus long et ne touche pas à l'écran.
 
 | | |
 |---|---|
-| Fichier | `rootfs/usr/local/bin/lcd-watcher.py`, v1.6 ; unité `lcd-watcher.service` |
+| Fichier | `rootfs/usr/local/bin/lcd-watcher.py`, v1.8 ; unité `lcd-watcher.service` |
 | Lancé par | systemd, `Restart=always` (3 s), utilisateur `cnuma`, groupe `i2c`, Python de `/opt/lcd-venv` |
-| Entrées | `meta.env`, `lcd_raw.txt`, `/run/spotysalon/etat`, `/etc/cnuma-release` (splash) |
+| Entrées | `meta.env`, `lcd_raw.txt`, `/run/spotysalon/etat`, `/run/spotysalon-radio/etat`, `/etc/cnuma-release` (splash) |
 | Sorties | LCD (I2C `0x27`, bus 1) ; repère `splash_vu` |
 
 Une passe toutes les 0,5 s :
@@ -97,9 +100,15 @@ Une passe toutes les 0,5 s :
    sous tension (pas de `splash_vu`), splash 3 s : `#cNumaProd`, puis
    version et commit lus dans `/etc/cnuma-release` (`*` si déployé avec des
    fichiers non commités) (D-12).
-4. **Repos** (état autre que lecture ou pause, ou librespot disparu) :
+4. **Message de la radio** (v1.8) : 3 s, par-dessus tout sauf la veille
+   (`BP4 : aucune` / `station reglee`, `BP2 : flux` / `indisponible`,
+   `Radio impossible` / `melangeur absent`).
+5. **Radio en cours** (v1.8, D-28) : ligne 1 le nom de la station, ligne 2
+   `Connexion...`, puis le titre ICY qui défile, ou `En direct` ; même si
+   Spotify joue en silence.
+6. **Repos** (état autre que lecture ou pause, ou librespot disparu) :
    `SpotiPi - Salon` seul (D-08).
-5. **Lecture ou pause** : ligne 1 `Vol:050 ▶ -3:25` (volume en %, icône
+7. **Lecture ou pause** : ligne 1 `Vol:050 ▶ -3:25` (volume en %, icône
    lecture ou pause dessinée en caractères personnalisés, temps restant
    calé à droite) ; ligne 2 `Artiste - Titre`, défilement après 0,9 s si
    le texte dépasse 16 caractères.
@@ -130,9 +139,9 @@ le splash de version est affiché par `lcd-watcher`.
 
 | | |
 |---|---|
-| Fichier | `rootfs/usr/local/bin/facade.py`, v1.5 ; unité `facade.service` |
+| Fichier | `rootfs/usr/local/bin/facade.py`, v1.6 ; unité `facade.service` |
 | Lancé par | systemd, `Restart=always` (3 s), utilisateur `cnuma`, groupe `gpio`, Python du système ; `RuntimeDirectory=spotysalon` (crée `/run/spotysalon`, gardé au redémarrage du service) |
-| Entrées | GPIO17 (M/A), GPIO9, 10, 22 (BP2 à BP4), `meta.env`, `/etc/spotysalon/reglages.json`, `/run/systemd/timesync/synchronized`, `/proc/net/route` |
+| Entrées | GPIO17 (M/A), GPIO9, 10, 22 (BP2 à BP4), `meta.env`, `/run/spotysalon-radio/etat`, `/etc/spotysalon/reglages.json`, `/run/systemd/timesync/synchronized`, `/proc/net/route` |
 | Sorties | `/run/spotysalon/etat` et `bouton` ; trames vers le Nano sur GPIO11 ; journal (`journalctl -u facade`) |
 
 Boucle toutes les 20 ms :
@@ -140,9 +149,9 @@ Boucle toutes les 20 ms :
 1. **M/A** : un appui validé par 3 passes stables (environ 60 ms
    d'antirebond) bascule veille ↔ marche ; il faut relâcher avant l'appui
    suivant.
-2. **Lecture** : toutes les 0,5 s, lit `meta.env` ; le passage à « en
-   lecture » (`STATE=playing` et librespot vivant) fait passer en marche
-   (D-10).
+2. **Lecture** : toutes les 0,5 s, lit `meta.env` et l'état de la radio ;
+   le passage à « en lecture » (`STATE=playing` et librespot vivant, ou
+   radio en connexion ou en lecture, v1.6) fait passer en marche (D-10).
 3. **Veille automatique** : en marche, sans lecture depuis le délai
    réglé, retour en veille (D-14). Délai lu dans
    `/etc/spotysalon/reglages.json` (5 à 120 min, ou « jamais »), revu
@@ -158,7 +167,9 @@ Boucle toutes les 20 ms :
    toutes les 2 s (« Pi vivant ») ; le niveau des LED en marche (`NIVEAU`,
    50) et la surbrillance (`SURBRILLANCE`) toutes les 30 s, et la
    surbrillance aussi à chaque appui. Au retour en veille, la surbrillance
-   est effacée (255).
+   est effacée (255). Hors des 3 s qui suivent un appui (temps laissé à
+   `radio.py`), la surbrillance est le bouton de la radio en cours, ou
+   aucune (v1.6, D-21) : elle s'efface quand la radio s'arrête.
 
 - v1.4 (D-24) : au démarrage, tant que l'horloge
   n'est pas synchronisée (`/run/systemd/timesync/synchronized`) et que
@@ -193,7 +204,7 @@ Boucle toutes les 20 ms :
 
 | | |
 |---|---|
-| Fichier | `rootfs/usr/local/bin/reglages.py`, v1.0 ; unités `reglages-web.service`, `reglages-sauver.path`, `reglages-sauver.service` |
+| Fichier | `rootfs/usr/local/bin/reglages.py`, v1.5 ; unités `reglages-web.service`, `reglages-sauver.path`, `reglages-sauver.service` |
 | Rôle `web` | `reglages-web.service`, `Restart=always` (3 s), utilisateur `cnuma`, seul droit ajouté `CAP_NET_BIND_SERVICE` (port 80), système en lecture seule pour lui (`ProtectSystem=strict`) |
 | Rôle `sauver` | `reglages-sauver.service`, root, une fois par demande, lancé par `reglages-sauver.path` quand `/run/reglages-web/demande.json` change |
 | Entrées | formulaire de la page ; `/etc/spotysalon/reglages.json` |
@@ -203,10 +214,19 @@ Fonctionnement (D-15, D-16, D-19) :
 
 1. La page affiche les réglages courants : délai de veille (5 à 120 min,
    ou « jamais »), pour BP2 à BP4 le nom de la station (32 caractères au
-   plus) et le lien du flux, volume de la radio (0 à 100), et le résultat
-   du dernier enregistrement.
-2. « Enregistrer » : les valeurs sont contrôlées ; un envoi venu d'une
-   autre page web est refusé (en-tête `Origin`). La page écrit seulement
+   plus) et le lien du flux, la correction du niveau de la radio (−20 à
+   +20 dB, 0 par défaut, D-29), et le résultat du dernier enregistrement.
+   Liens : `http` ou `https`, MP3 seulement (`.aac`, `.m3u8`, `.pls`…
+   refusés, D-20) ; un bouton « Écouter ici » joue le flux dans le
+   navigateur (D-21).
+   Test automatique (v1.4, D-21) : au chargement et 0,8 s après chaque
+   frappe, la page demande `GET /tester?url=…` (en-tête `X-SpotySalon: 1`
+   exigé), qui fait décoder le lien par `mpg123 -v -t -n 40` (sans son,
+   12 s au plus, 3 tests à la fois, résultat gardé 60 s) ; ✓ ou ✗ sous le
+   lien. Serveur multitâche : la page reste servie pendant un test.
+2. « Enregistrer » : les valeurs sont contrôlées, chaque lien est retesté
+   (lien illisible refusé) ; un envoi venu d'une autre page web est refusé
+   (en-tête `Origin`). La page écrit seulement
    `demande.json`, en RAM.
 3. `reglages-sauver` revérifie la demande avec les mêmes règles, remonte
    la couche réelle de la carte (`/media/root-ro`) en écriture, y écrit
@@ -218,12 +238,56 @@ Fonctionnement (D-15, D-16, D-19) :
    restée ouverte demande un redémarrage du Pi (R11).
 
 - Format de `reglages.json` : `version` (1), `veille` (minutes ou
-  `"jamais"`), `volume_radio`, `boutons` (`"2"` à `"4"`, chacun `nom` et
-  `url`).
+  `"jamais"`), `correction_radio` (dB), `boutons` (`"2"` à `"4"`, chacun
+  `nom` et `url`). Un ancien `volume_radio` est ignoré.
 - Bibliothèque standard de Python seulement ; ne touche jamais à
   `raspotify.service` (P2).
 - Simulation sur le PC : `tools/test_reglages.py` (variables
-  `REGLAGES_*`).
+  `REGLAGES_*`, faux `mpg123` par `REGLAGES_MPG123`).
+
+## Radios en direct — `radio.py`
+
+| | |
+|---|---|
+| Fichier | `rootfs/usr/local/bin/radio.py`, v1.2 ; unité `radio.service` |
+| Lancé par | systemd, `Restart=always` (3 s), utilisateur `cnuma`, groupe `audio`, Python du système ; `NoNewPrivileges`, `ProtectSystem=strict`, `ProtectHome`, `PrivateTmp` ; `RuntimeDirectory=spotysalon-radio` |
+| Entrées | `/run/spotysalon/bouton` et `etat` (`facade.py`), `meta.env` (`STATE`, `VOLUME`), `/etc/spotysalon/reglages.json`, `/etc/asound.conf` (présence du mélangeur) |
+| Sorties | `mpg123` (mode commande `-R`, sortie `-o alsa -a radio`, 44 100 Hz) ; réglage ALSA « Spotify » (`amixer -c 1`) ; `/run/spotysalon-radio/etat` ; journal (`journalctl -u radio`) |
+
+Boucle toutes les 0,2 s (D-17, D-20, D-21, D-28, D-29) :
+
+1. **Appui** : un nouvel appui (`APPUIS`, `UPDATED_TS`) sur le bouton de la
+   station en cours l'arrête ; sur un autre bouton, lance sa station. Sans
+   station réglée, ou sans `type dmix` ni `pcm.radio` dans
+   `/etc/asound.conf`, message 3 s et rien ne joue. Un appui antérieur au
+   démarrage du service n'est pas rejoué.
+2. **Lecture** : `mpg123` reçoit `SILENCE`, `VOLUME`, puis `LOAD <lien>` ;
+   `ETAT=connexion` jusqu'au premier son, puis `lecture` ; le titre vient
+   des lignes `ICY-META: StreamTitle=…`. Pas de son en 15 s, flux coupé
+   ou erreur : nouvel essai 5 s plus tard, abandon après 3 échecs de suite
+   (`BPn : flux` / `indisponible`) ; 30 s de lecture remettent le compte à
+   zéro.
+3. **Spotify** : au lancement d'une radio, réglage « Spotify » à 0 %
+   (`Spotify muet`) ; à l'arrêt, 100 % (`Spotify audible`). Une lecture
+   Spotify qui démarre (passage de pause ou d'arrêt à `playing`) arrête la
+   radio ; un changement de morceau ne compte pas. Sans radio, le réglage
+   est remis à 100 % toutes les 10 s et au démarrage du service (si le
+   service tombe pendant une radio, Spotify ne reste pas muet).
+4. **Niveau** (D-29) : volume de Spotify (`VOLUME` sur 65 535) converti de
+   la courbe « log » 60 dB de librespot en gain linéaire pour `mpg123`
+   (`VOLUME` en %), relatif au volume initial 50 %, plus la correction
+   de la page, plafonné à 100 % ; suivi en direct.
+5. **Veille** : au passage en veille (changement d'état de `facade.py`),
+   la radio s'arrête.
+
+- Réglages relus toutes les 2 s s'ils ont changé.
+- Charge (essai du 18 déc. 2026) : `mpg123` environ 6 % d'un cœur, 6,5 Mo.
+- La plage de 60 dB et le volume initial de 50 % sont repris de
+  `/etc/raspotify/conf` : à revoir si ces réglages changent.
+- Variables d'environnement pour la simulation sur le PC
+  (`tools/test_radio.py`) : `RADIO_RUN_DIR`, `RADIO_BOUTON`,
+  `RADIO_FACADE`, `RADIO_META`, `RADIO_REGLAGES`, `RADIO_ASOUND`,
+  `RADIO_MPG123`, `RADIO_AMIXER`.
 
 ## Chien de garde — `raspotify-garde.sh`
 
@@ -344,9 +408,11 @@ coupe le Pi (R9).
 | `tools/deploy.ps1` + `tools/deploy-install.sh` | déploiement sur le Pi : paquet, manifeste sha256, installation des seuls fichiers changés, sauvegarde, `/etc/cnuma-release` ; `-Verifier` compare le Pi au dépôt | `05_BUILD_AND_TEST.md` ; `05_EXPLOITATION.md` |
 | `tools/test_facade.py` | simulation de `facade.py` sur le PC (GPIO simulées) | cahier de tests, F1 |
 | `tools/test_lcd_demarrage.py` | simulation des écrans de démarrage de `lcd-watcher` | cahier de tests, H10 |
-| `tools/test_reglages.py` | simulation de la page de réglage et de la copie sur la carte | cahier de tests, W1 |
+| `tools/test_reglages.py` | simulation de la page de réglage et de la copie sur la carte | cahier de tests, W1, R3 |
+| `tools/test_radio.py` | simulation de `radio.py` (faux `mpg123`, faux `amixer`) | cahier de tests, R1 |
+| `tools/test_watcher.py` | simulation de l'écran radio de `lcd-watcher` | cahier de tests, R2 |
 | `tools/test_raspotify_garde.sh` | simulation du chien de garde (21 cas) | cahier de tests, H13 |
-| `tools/pi/` | diagnostics lancés à la main sur le Pi (audit des écritures sur la carte SD…) | `05_BUILD_AND_TEST.md` |
+| `tools/pi/` | diagnostics lancés à la main sur le Pi (audit des écritures sur la carte SD, essai du mélangeur `essai-dmix.sh`…) | `05_BUILD_AND_TEST.md` |
 | `tools/nano/` | croquis de diagnostic du Nano (`diag-boutons`) | `05_BUILD_AND_TEST.md` |
 
 ## Fichiers présents sur le Pi mais inutilisés

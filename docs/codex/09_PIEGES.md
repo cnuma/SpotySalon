@@ -54,6 +54,13 @@ n'en recopie aucun. Un piège qui ne vaut plus est barré, avec sa date.
   morceau, librespot reste vivant ; il faut ramener la lecture sur le
   téléphone puis la renvoyer. Aucun problème avec une playlist ordinaire
   (propriétaire). Ce n'est pas une panne du boîtier (T22).
+- **DAC occupé au démarrage d'une lecture : librespot s'arrête** (18 déc.
+  2026, T20) : DAC tenu par un autre programme (`aplay` de silence),
+  lecture lancée du téléphone : `snd_pcm_open` « Device or resource busy »,
+  `PlayerInternal poll: Invalid PlayerState`, librespot sort en erreur et
+  systemd relance Raspotify 12 s plus tard ; le téléphone perd l'appareil.
+  En pause, librespot libère bien le DAC (`hw_params` : `closed`). Tout
+  second lecteur passe donc par le mélangeur `dmix` (D-20).
 
 ## Écran
 
@@ -127,6 +134,12 @@ n'en recopie aucun. Un piège qui ne vaut plus est barré, avec sa date.
   l'envoi (`\` n'y échappe rien) ; la commande arrive vide sur le Pi. Écrire
   les commandes sans `$` (`find`, `pgrep`), ou l'échapper par l'accent grave
   (`` `$ ``).
+
+- **Long bloc collé dans le terminal SSH, tronqué** (18 déc. 2026, essai
+  de `dmix`) : un bloc `bash <<'EOF'` d'une quarantaine de lignes est
+  arrivé amputé de sa fin (lignes mêlées à l'écho), et le script s'est
+  arrêté au milieu sans message. Au-delà d'une vingtaine de lignes, livrer
+  un script dans `tools/pi/`, copié par `scp` puis lancé.
 
 ## Arduino Nano
 

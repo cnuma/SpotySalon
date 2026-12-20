@@ -3,7 +3,7 @@
 # Projet     : SpotySalon
 # Fichier    : tools/deploy-install.sh (copié par tools/deploy.ps1 dans un
 #              dossier temporaire du Pi, jamais installé)
-# Version    : v1.4  (2026-12-19)
+# Version    : v1.5  (2026-12-20)
 # Signature  : #cNumaProd
 # Journal    : v1.0 installation des fichiers du manifeste avec sauvegarde,
 #                   /etc/cnuma-release, contrôle sha256 (T04, G5, P1) ;
@@ -20,14 +20,16 @@
 #                   changé ; complément raspotify.service.d/ contrôlé avec
 #                   l'unité du paquet, sans relancer raspotify : il prend
 #                   effet au prochain démarrage (T33, D-24)
+#              v1.5 radio redémarré si radio.py ou son unité a changé (T20)
 # Usage      : sudo bash install.sh install   # installe puis contrôle
 #              bash install.sh verify         # contrôle seulement
 # Manifeste  : manifest.txt, une ligne par fichier : <mode> <chemin> <sha256>
 #              (chemin relatif à /, fichier source dans files/<chemin>)
 # -----------------------------------------------------------------------------
 # Ne redémarre jamais raspotify.service (P2) : seuls lcd-watcher, facade,
-# reglages-web, reglages-sauver.path et raspotify-garde.timer sont redémarrés.
-# Le complément de raspotify.service s'applique au prochain démarrage du Pi.
+# reglages-web, reglages-sauver.path, raspotify-garde.timer et radio sont
+# redémarrés. Le complément de raspotify.service s'applique au prochain
+# démarrage du Pi.
 # Le splash n'est pas lancé : l'écran appartient au watcher (G2, P4).
 
 set -u
@@ -62,7 +64,7 @@ else
   echo "protection lecture seule : inactive"
 fi
 
-ko=0; units_changed=0; restart_watcher=0; restart_facade=0; restart_web=0; restart_path=0; restart_garde=0; verif_raspotify=0; units=""; reenable=""
+ko=0; units_changed=0; restart_watcher=0; restart_facade=0; restart_web=0; restart_path=0; restart_garde=0; restart_radio=0; verif_raspotify=0; units=""; reenable=""
 while read -r mode rel sum; do
   [ -n "${rel:-}" ] || continue
   dst="$ROOT/$rel"; src="$DIR/files/$rel"
@@ -85,6 +87,7 @@ while read -r mode rel sum; do
       case "$rel" in etc/systemd/system/reglages-sauver.path) restart_path=1 ;; esac
       case "$rel" in etc/systemd/system/raspotify-garde.timer) restart_garde=1 ;; esac
       case "$rel" in etc/systemd/system/raspotify.service.d/*) verif_raspotify=1 ;; esac
+      case "$rel" in usr/local/bin/radio.py|etc/systemd/system/radio.service) restart_radio=1 ;; esac
     fi
   fi
   got="$(sha256sum "$dst" 2>/dev/null | cut -d' ' -f1)"
@@ -115,6 +118,9 @@ if [ "$ACTION" = install ]; then
   fi
   if [ "$restart_path" = 1 ]; then
     $SYSTEMCTL restart reglages-sauver.path && echo "reglages-sauver.path redémarré" || ko=1
+  fi
+  if [ "$restart_radio" = 1 ]; then
+    $SYSTEMCTL restart radio && echo "radio redémarré" || ko=1
   fi
   if [ "$restart_garde" = 1 ]; then
     $SYSTEMCTL restart raspotify-garde.timer && echo "raspotify-garde.timer redémarré" || ko=1

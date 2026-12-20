@@ -2,12 +2,33 @@
 # -----------------------------------------------------------------------------
 # Project   : SpotySalon - page de réglage et enregistrement sur la carte SD
 # File      : /usr/local/bin/reglages.py
-# Version   : v1.0  (2026-12-18)
+# Version   : v1.5  (2026-12-20)
 # Signature : #cNumaProd
 # Changelog : v1.0 page web http://raspotify.local (délai de veille, stations
 #                  des boutons BP2 à BP4, volume de la radio) et copie des
 #                  réglages sur la couche réelle de la carte (T18, D-15,
 #                  D-16, D-19)
+#           v1.1 la page refuse les liens que mpg123 ne lit pas (AAC, Ogg,
+#                listes .m3u / .pls…), repérés par leur extension (T20,
+#                D-20) ; un fichier déjà enregistré avec un tel lien reste
+#                lisible (affiché pour être corrigé)
+#           v1.2 liens testés par le mpg123 du boîtier (décodage de quelques
+#                secondes, sans son) : bouton « Tester sur le boîtier » et à
+#                chaque enregistrement, un lien illisible est refusé ; bouton
+#                « Écouter ici » qui joue le flux dans le navigateur (T20,
+#                D-21)
+#           v1.3 texte d'aide : un appui pendant Spotify coupe le son de
+#                Spotify (D-28)
+#           v1.4 liens testés automatiquement (D-21, demande du 20 déc.) :
+#                au chargement de la page et pendant la saisie, par
+#                /tester (JSON, en-tête X-SpotySalon exigé) ; bouton
+#                « Tester sur le boîtier » retiré ; serveur multitâche
+#                (un test ne bloque pas la page), 3 tests à la fois au
+#                plus, résultats gardés 60 s
+#           v1.5 « Volume de la radio » remplacé par une correction du
+#                niveau de la radio par rapport à Spotify, de −20 à +20 dB
+#                (« correction_radio », D-29) ; « volume_radio » d'un
+#                fichier existant ignoré
 # Usage     : reglages.py web      # reglages-web.service, utilisateur cnuma
 #             reglages.py sauver   # reglages-sauver.service, root, lancé par
 #                                  # reglages-sauver.path
@@ -17,8 +38,9 @@
 # deux rôles partagent valider(). Bibliothèque standard seulement. Ne touche
 # jamais à raspotify.service (P2).
 
-import html, json, os, socket, subprocess, sys, time, urllib.parse
-from http.server import BaseHTTPRequestHandler, HTTPServer
+import html, json, os, re, shlex, socket, subprocess, sys, threading, time, urllib.parse
+from concurrent.futures import ThreadPoolExecutor
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 # --- Réglages -----------------------------------------------------------------
 REGLAGES   = os.environ.get("REGLAGES_FICHIER", "/etc/spotysalon/reglages.json")
@@ -31,13 +53,22 @@ PORT       = int(os.environ.get("REGLAGES_PORT", "80"))
 
 BOUTONS = ("2", "3", "4")                 # D-17 : BP2 à BP4
 VEILLE_DEFAUT, VEILLE_MIN, VEILLE_MAX = 15, 5, 120   # D-14, D-19 (minutes)
-VOLUME_DEFAUT = 50
+CORRECTION_MIN, CORRECTION_MAX = -20, 20      # dB, D-29
 NOM_MAX, URL_MAX, TAILLE_MAX = 32, 500, 8192
 ESSAIS_REFERMER = 5
+# D-21 : test d'un lien par le lecteur du boîtier, sans sortie audio (-t)
+MPG123_TEST = shlex.split(os.environ.get("REGLAGES_MPG123", "mpg123 -v -t -n 40"))
+TEST_S      = 12
+TESTS_MAX   = 3                      # mpg123 de test lancés en même temps
+CACHE_S     = 60                     # résultat d'un lien gardé 60 s
+ENTETE_MP3  = re.compile(r"MPEG [12](?:\.[05])? L ?I{1,3}\b[^\r\n]*")
+# D-20 : mpg123 ne lit que le MP3, et pas les listes de lecture
+NON_LUS = (".aac", ".aacp", ".m4a", ".mp4", ".ogg", ".oga", ".opus", ".flac",
+           ".m3u", ".m3u8", ".pls", ".asx", ".xspf")
 
 
 def defaut():
-    return {"version": 1, "veille": VEILLE_DEFAUT, "volume_radio": VOLUME_DEFAUT,
+    return {"version": 1, "veille": VEILLE_DEFAUT, "correction_radio": 0,
             "boutons": {n: {"nom": "", "url": ""} for n in BOUTONS}}
 
 
@@ -54,6 +85,15 @@ def texte_propre(s):
     return not any(ord(c) < 32 or ord(c) == 127 for c in s)
 
 
+def lien_invalide(url):
+    """Message d'erreur si le lien n'est pas acceptable, sinon None."""
+    p = urllib.parse.urlsplit(url)
+    if (len(url) > URL_MAX or p.scheme not in ("http", "https") or not p.netloc
+            or not texte_propre(url) or any(c.isspace() for c in url)):
+        return f"lien en http:// ou https://, sans espace, {URL_MAX} caractères au plus"
+    return None
+
+
 def valider(d):
     """(réglages normalisés, []) ou (None, liste d'erreurs en français)."""
     if not isinstance(d, dict):
@@ -66,9 +106,9 @@ def valider(d):
         veille = entier(v)
         if veille is None or not VEILLE_MIN <= veille <= VEILLE_MAX:
             err.append(f"délai de veille : de {VEILLE_MIN} à {VEILLE_MAX} minutes, ou « jamais »")
-    volume = entier(d.get("volume_radio"))
-    if volume is None or not 0 <= volume <= 100:
-        err.append("volume de la radio : de 0 à 100")
+    correction = entier(d.get("correction_radio", 0))
+    if correction is None or not CORRECTION_MIN <= correction <= CORRECTION_MAX:
+        err.append(f"correction de la radio : de {CORRECTION_MIN} à +{CORRECTION_MAX} dB")
     boutons_in = d.get("boutons")
     if not isinstance(boutons_in, dict):
         boutons_in = {}
@@ -83,11 +123,8 @@ def valider(d):
         nom, url = nom.strip(), url.strip()
         if len(nom) > NOM_MAX or not texte_propre(nom):
             err.append(f"BP{n} : nom de {NOM_MAX} caractères au plus, sans caractère de contrôle")
-        if url:
-            p = urllib.parse.urlsplit(url)
-            if (len(url) > URL_MAX or p.scheme not in ("http", "https") or not p.netloc
-                    or not texte_propre(url) or any(c.isspace() for c in url)):
-                err.append(f"BP{n} : lien en http:// ou https://, sans espace, {URL_MAX} caractères au plus")
+        if url and lien_invalide(url):
+            err.append(f"BP{n} : {lien_invalide(url)}")
         if url and not nom:
             err.append(f"BP{n} : nom de la station manquant")
         if nom and not url:
@@ -95,7 +132,82 @@ def valider(d):
         boutons[n] = {"nom": nom, "url": url}
     if err:
         return None, err
-    return {"version": 1, "veille": veille, "volume_radio": volume, "boutons": boutons}, []
+    return {"version": 1, "veille": veille, "correction_radio": correction, "boutons": boutons}, []
+
+
+def formats_refuses(r):
+    """Erreurs pour les liens que le lecteur ne lira pas (page seulement)."""
+    err = []
+    for n in BOUTONS:
+        chemin = urllib.parse.urlsplit(r["boutons"][n]["url"]).path.lower()
+        if chemin.endswith(NON_LUS):
+            err.append(f"BP{n} : la radio ne lit que le MP3 (lien direct du flux, "
+                       f"par exemple …-midfi.mp3), pas « {chemin.rsplit('.', 1)[-1]} »")
+    return err
+
+
+def tester_lien(url):
+    """(lisible, texte) : quelques secondes décodées par mpg123, sans son."""
+    try:
+        p = subprocess.run(MPG123_TEST + [url], capture_output=True, text=True,
+                           encoding="utf-8", errors="replace", timeout=TEST_S)
+    except FileNotFoundError:
+        return False, "mpg123 absent du boîtier"
+    except subprocess.TimeoutExpired:
+        return False, f"aucun son décodé au bout de {TEST_S} s"
+    sortie = p.stdout + "\n" + p.stderr
+    entete = ENTETE_MP3.search(sortie)
+    if p.returncode == 0 and entete:
+        return True, f"lisible par le boîtier ({' '.join(entete.group(0).split())})"
+    lignes = [l.strip() for l in re.split(r"[\r\n]+", sortie) if l.strip()]
+    erreurs = [l for l in lignes if "rror" in l or "annot" in l]
+    detail = (erreurs or lignes or ["sans message"])[-1]
+    return False, f"illisible par le boîtier : {detail[:140]}"
+
+
+_tests = threading.BoundedSemaphore(TESTS_MAX)
+_cache, _cache_verrou = {}, threading.Lock()
+
+
+def tester_lien_garde(url):
+    """tester_lien, résultat gardé CACHE_S s, TESTS_MAX tests à la fois."""
+    with _cache_verrou:
+        c = _cache.get(url)
+        if c and time.monotonic() - c[0] < CACHE_S:
+            return c[1]
+    if not _tests.acquire(timeout=TEST_S + 3):
+        return False, "boîtier occupé par d'autres tests, réessayer"
+    try:
+        res = tester_lien(url)
+    finally:
+        _tests.release()
+    with _cache_verrou:
+        _cache[url] = (time.monotonic(), res)
+    print(f"lien testé : {'lisible' if res[0] else 'illisible'} : {url}", flush=True)
+    return res
+
+
+def verifier_lien(url):
+    """(lisible, texte) pour la page : forme, format MP3, puis décodage."""
+    url = url.strip()
+    if not url:
+        return False, "lien vide"
+    if lien_invalide(url):
+        return False, lien_invalide(url)
+    refus = formats_refuses({"boutons": {n: {"url": url if n == BOUTONS[0] else ""} for n in BOUTONS}})
+    if refus:
+        return False, refus[0].split(" : ", 1)[1]
+    return tester_lien_garde(url)
+
+
+def tester_liens(r):
+    """{n: (lisible, texte)} pour chaque lien non vide, testés en parallèle."""
+    liens = {n: r["boutons"][n]["url"] for n in BOUTONS if r["boutons"][n]["url"]}
+    if not liens:
+        return {}
+    with ThreadPoolExecutor(max_workers=len(liens)) as ex:
+        futurs = {n: ex.submit(tester_lien_garde, u) for n, u in liens.items()}
+    return {n: f.result() for n, f in futurs.items()}
 
 
 def lire_reglages():
@@ -267,10 +379,35 @@ margin:0 0 1rem;padding:.6rem .9rem}legend{font-weight:600}label{display:block;m
 input[type=text],input[type=url],input[type=number]{width:100%;box-sizing:border-box;padding:.45rem;
 font-size:1rem}.ligne{display:flex;gap:1rem;align-items:center}.ligne label{margin:0}
 button{font-size:1.05rem;padding:.6rem 1.4rem}.ok{color:#176b2c}.ko{color:#a11}.aide{color:#666;
-font-size:.9rem}ul.ko{padding-left:1.2rem}"""
+font-size:.9rem}ul.ko{padding-left:1.2rem}button.petit{font-size:.9rem;padding:.3rem .8rem;
+margin-top:.4rem}.test{font-size:.9rem;margin:.4rem 0 0}"""
 
 
-def page(r, erreurs=(), etat=""):
+SCRIPT = """function ecouter(n){var a=document.getElementById('a'+n),
+b=document.getElementById('e'+n),u=document.getElementById('url'+n).value.trim();
+if(!a.paused){a.pause();a.removeAttribute('src');a.load();b.textContent='Écouter ici';return;}
+if(!u)return;a.src=u;b.textContent='Arrêter';a.play().catch(function(e){
+b.textContent='Écouter ici';alert('Lecture impossible dans ce navigateur : '+e.message);});}
+var minuteurs={};
+function verifier(n){var u=document.getElementById('url'+n).value.trim(),
+z=document.getElementById('t'+n);if(!u){z.className='test';z.textContent='';return;}
+z.className='test';z.textContent='Test du lien par le boîtier…';
+var x=new XMLHttpRequest();x.open('GET','/tester?url='+encodeURIComponent(u));
+x.setRequestHeader('X-SpotySalon','1');x.timeout=25000;
+x.onload=function(){if(document.getElementById('url'+n).value.trim()!==u)return;
+try{var r=JSON.parse(x.responseText);z.className='test '+(r.ok?'ok':'ko');
+z.textContent=(r.ok?'✓ ':'✗ ')+r.texte;}catch(e){z.className='test ko';
+z.textContent='✗ réponse du boîtier illisible';}};
+x.onerror=x.ontimeout=function(){z.className='test ko';z.textContent='✗ boîtier injoignable';};
+x.send();}
+function planifier(n){clearTimeout(minuteurs[n]);minuteurs[n]=setTimeout(function(){verifier(n);},800);}
+window.addEventListener('load',function(){['2','3','4'].forEach(function(n){
+var c=document.getElementById('url'+n);c.addEventListener('input',function(){planifier(n);});
+if(!document.getElementById('t'+n).textContent)verifier(n);});});"""
+
+
+def page(r, erreurs=(), etat="", resultats=None):
+    resultats = resultats or {}
     jamais = r["veille"] == "jamais"
     minutes = VEILLE_DEFAUT if jamais else r["veille"]
     stations = ""
@@ -280,7 +417,9 @@ def page(r, erreurs=(), etat=""):
 <label for="nom{n}">Nom de la station</label>
 <input type="text" id="nom{n}" name="nom{n}" maxlength="{NOM_MAX}" value="{e(b['nom'])}">
 <label for="url{n}">Lien du flux</label>
-<input type="url" id="url{n}" name="url{n}" maxlength="{URL_MAX}" placeholder="https://…" value="{e(b['url'])}">
+<input type="url" id="url{n}" name="url{n}" maxlength="{URL_MAX}" placeholder="http://…mp3" value="{e(b['url'])}">
+<div class="ligne"><button type="button" class="petit" id="e{n}" onclick="ecouter('{n}')">Écouter ici</button>
+<audio id="a{n}" preload="none"></audio></div>{resultat_html(n, resultats.get(n))}
 </fieldset>"""
     liste = "".join(f"<li>{e(x)}</li>" for x in erreurs)
     bloc_err = f'<ul class="ko">{liste}</ul>' if erreurs else ""
@@ -288,7 +427,7 @@ def page(r, erreurs=(), etat=""):
     return f"""<!DOCTYPE html>
 <html lang="fr"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">{rafraichir}
-<title>SpotySalon : réglages</title><style>{STYLE}</style></head><body>
+<title>SpotySalon : réglages</title><style>{STYLE}</style><script>{SCRIPT}</script></head><body>
 <h1>SpotySalon : réglages</h1>
 {etat_html(etat)}{bloc_err}
 <form method="post" action="/">
@@ -300,15 +439,34 @@ def page(r, erreurs=(), etat=""):
 </fieldset>
 {stations}
 <fieldset><legend>Radio</legend>
-<label for="volume">Volume de la radio (0 à 100)</label>
-<input type="number" id="volume" name="volume" min="0" max="100" value="{e(r['volume_radio'])}">
-<p class="aide">Utilisé par les radios en direct (T20), à venir.</p>
+<label for="correction">Correction du niveau de la radio par rapport à Spotify (dB, de {CORRECTION_MIN} à +{CORRECTION_MAX})</label>
+<input type="number" id="correction" name="correction" min="{CORRECTION_MIN}" max="{CORRECTION_MAX}" step="1" value="{e(r['correction_radio'])}">
+<p class="aide">La radio prend le niveau réglé sur Spotify (curseur de volume du téléphone, qui
+règle aussi la radio en cours). Corriger ici si elle paraît plus forte (valeur négative)
+ou plus faible (valeur positive) que Spotify ; 6 dB, c'est environ deux fois plus ou
+moins fort.</p>
 </fieldset>
 <button type="submit">Enregistrer</button>
+<p class="aide">Chaque lien est testé par le lecteur du boîtier dès qu'il est saisi
+(quelques secondes décodées, sans son) : ✓ lisible, ✗ illisible ; un lien illisible
+n'est pas enregistré. « Écouter ici » joue le flux sur cet appareil (un navigateur lit
+aussi des formats que le boîtier refuse).</p>
 </form>
-<p class="aide">Liens de flux : par exemple sur fluxradios.com. Les réglages sont écrits
+<p class="aide">Liens de flux : MP3 seulement, lien direct (par exemple sur
+fluxradios.com, ou http://icecast.radiofrance.fr/franceinter-midfi.mp3).
+Un appui sur le bouton lance la station, un second l'arrête ; pendant une
+lecture Spotify, la radio prend la main et Spotify est rendu muet, jusqu'à
+l'arrêt de la radio ou une relance de Spotify depuis le téléphone. Les réglages sont écrits
 sur la carte SD à chaque enregistrement.</p>
 </body></html>"""
+
+
+def resultat_html(n, res):
+    """Zone du résultat de test du lien de BPn, remplie par la page (JS)."""
+    if not res:
+        return f'<p class="test" id="t{n}"></p>'
+    lisible, texte = res
+    return f'<p class="test {"ok" if lisible else "ko"}" id="t{n}">{"✓" if lisible else "✗"} {e(texte)}</p>'
 
 
 def etat_html(etat):
@@ -335,7 +493,7 @@ def depuis_formulaire(corps):
     q = urllib.parse.parse_qs(corps, keep_blank_values=True)
     g = lambda k: q.get(k, [""])[0]
     return {"veille": "jamais" if g("jamais") == "1" else g("veille"),
-            "volume_radio": g("volume"),
+            "correction_radio": g("correction"),
             "boutons": {n: {"nom": g(f"nom{n}"), "url": g(f"url{n}")} for n in BOUTONS}}
 
 
@@ -356,8 +514,27 @@ class Page(BaseHTTPRequestHandler):
         if self.command != "HEAD":
             self.wfile.write(donnees)
 
+    def envoyer_json(self, code, d):
+        donnees = json.dumps(d, ensure_ascii=False).encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(donnees)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(donnees)
+
     def do_GET(self):
-        if urllib.parse.urlsplit(self.path).path != "/":
+        parties = urllib.parse.urlsplit(self.path)
+        if parties.path == "/tester" and self.command == "GET":
+            # En-tête propre à la page : une autre page web ne peut pas
+            # l'ajouter sans autorisation (CORS), donc ne peut pas faire
+            # lire un lien par le boîtier (R10)
+            if self.headers.get("X-SpotySalon") != "1":
+                return self.envoyer_json(403, {"ok": False, "texte": "demande refusée"})
+            url = urllib.parse.parse_qs(parties.query).get("url", [""])[0]
+            lisible, texte = verifier_lien(url)
+            return self.envoyer_json(200, {"ok": lisible, "texte": texte})
+        if parties.path != "/":
             return self.envoyer(404, "<p>Page inconnue</p>")
         self.envoyer(200, page(lire_reglages(), etat=etat_enregistrement()))
 
@@ -379,12 +556,20 @@ class Page(BaseHTTPRequestHandler):
         corps = self.rfile.read(taille).decode("utf-8", errors="replace")
         saisie = depuis_formulaire(corps)
         r, err = valider(saisie)
+        if not err:
+            err = formats_refuses(r)
+        resultats = {}
+        if not err:
+            # D-21 : chaque lien est décodé par le lecteur du boîtier
+            resultats = tester_liens(r)
+            print(f"liens testés : { {n: ok for n, (ok, _) in resultats.items()} }", flush=True)
+            err = [f"BP{n} : {t}" for n, (ok, t) in sorted(resultats.items()) if not ok]
         if err:
             affiche = lire_reglages()
             affiche["veille"] = saisie["veille"] if saisie["veille"] == "jamais" else (entier(saisie["veille"]) or VEILLE_DEFAUT)
-            affiche["volume_radio"] = saisie["volume_radio"]
+            affiche["correction_radio"] = saisie["correction_radio"]
             affiche["boutons"] = saisie["boutons"]
-            return self.envoyer(400, page(affiche, erreurs=err))
+            return self.envoyer(400, page(affiche, erreurs=err, resultats=resultats))
         try:
             ecrire_atomique(DEMANDE, en_json(r))
         except OSError as ex:
@@ -400,7 +585,7 @@ class Page(BaseHTTPRequestHandler):
             print(f"{self.client_address[0]} {fmt % args}", flush=True)
 
 
-class Serveur(HTTPServer):
+class Serveur(ThreadingHTTPServer):
     """IPv6 et IPv4 sur le même port : raspotify.local répond en IPv6 au PC."""
     address_family = socket.AF_INET6
 
@@ -415,7 +600,7 @@ class Serveur(HTTPServer):
 def creer_serveur(hote="::", port=PORT):
     if ":" in hote:
         return Serveur((hote, port), Page)
-    return HTTPServer((hote, port), Page)
+    return ThreadingHTTPServer((hote, port), Page)
 
 
 def web():

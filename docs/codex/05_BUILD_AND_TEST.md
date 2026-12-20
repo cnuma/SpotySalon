@@ -75,7 +75,10 @@ v1.4 active le timer, contrôle `raspotify.service` avec son complément, ne
 le relance pas). `deploy-install.sh` v1.2 réactive chaque unité modifiée
 (`systemctl reenable`, selon sa section `[Install]` : `lcd-splash` passe de
 `multi-user.target` à `sysinit.target`) et redémarre `facade` si `facade.py`
-ou son unité a changé, avant `lcd-watcher`. Restent hors déploiement, avec
+ou son unité a changé, avant `lcd-watcher`. Depuis T18 et T20
+(`deploy.ps1` v1.3, `deploy-install.sh` v1.4) : aussi `reglages.py` et ses
+trois unités, `radio.py` et `radio.service` ; `radio` est redémarré si
+l'un des deux a changé. Restent hors déploiement, avec
 une procédure à la main écrite ici : `/etc/raspotify/conf` et
 `/etc/asound.conf` (y toucher coupe le son), `tmp.mount` (exige un
 redémarrage du Pi, T11), et l'ancienne génération
@@ -414,6 +417,79 @@ démarrage remonte la couche en lecture seule ; les réglages sont déjà
 
 Sur le PC : `python tools/test_reglages.py . <dossier temporaire vide>`
 (page sur 127.0.0.1, sauvegarde sur une fausse couche).
+
+## Essai du mélangeur dmix (T20, D-20)
+
+`tools/pi/essai-dmix.sh` : protection lecture seule active seulement (il
+refuse sinon). Il pose en RAM un `/etc/asound.conf` à mélangeur `dmix`
+(44,1 kHz, la fréquence de Spotify) et installe `mpg123` en RAM, redémarre
+`raspotify` une fois (coupure de la musique), puis guide trois cas :
+Spotify seul, radio par-dessus Spotify, radio seule puis Spotify lancé du
+téléphone (le cas qui fait planter librespot sans mélangeur,
+`09_PIEGES.md`). Le prochain redémarrage remet tout comme avant.
+
+```powershell
+# sur le PC, depuis la racine du dépôt
+scp tools/pi/essai-dmix.sh cnuma@<HOTE_PI>:/tmp/
+ssh -t cnuma@<HOTE_PI> "bash /tmp/essai-dmix.sh"
+```
+
+## Radios en direct (T20, D-17, D-20)
+
+Prérequis, une seule fois, protection ouverte (`/` en `ext4`, voir « Carte
+SD en lecture seule ») et accès internet : le lecteur `mpg123` (9 paquets,
+environ 4 Mo) et `/etc/asound.conf` (mélangeur `dmix`, réglage de volume
+« Spotify » et périphérique « radio », D-20, D-28 ; `radio.py` v1.1 refuse
+de jouer sans `dmix` ni `pcm.radio`). Le Pi installé avant D-28 (dmix
+seul) doit recevoir le nouveau `asound.conf` de la même façon. Contrôle
+du réglage, après une première lecture Spotify : `amixer -c 1 sget
+Spotify`. Changer
+`asound.conf` exige un redémarrage de Raspotify : **coupure de la
+musique**. Ordre : ouvrir la protection, ces deux étapes, `deploy.ps1`,
+refermer la protection.
+
+```powershell
+# sur le PC, depuis la racine du dépôt
+scp rootfs/etc/asound.conf cnuma@<HOTE_PI>:~
+```
+
+```bash
+# sur le Pi, protection ouverte (attendu : ext4)
+findmnt -n -o FSTYPE /
+sudo apt-get update
+sudo apt-get install -y --no-install-recommends mpg123
+sudo cp /etc/asound.conf /etc/asound.conf.avant-dmix
+sudo install -m 644 ~/asound.conf /etc/asound.conf
+sudo systemctl restart raspotify
+```
+
+Puis `tools\deploy.ps1 -Hote <HOTE_PI>` (installe et démarre `radio`), puis
+refermer la protection. Retour arrière du mélangeur, protection ouverte :
+`sudo install -m 644 /etc/asound.conf.avant-dmix /etc/asound.conf && sudo
+systemctl restart raspotify` ; sans `dmix`, `radio.py` refuse de jouer
+(message « melangeur absent »).
+
+Liens de flux : MP3 seulement, lien direct (`…-midfi.mp3` pour Radio
+France) ; la page refuse `.aac`, `.m3u8`, `.pls`… (D-20). Un réglage déjà
+enregistré avec un lien `.aac` reste affiché pour être corrigé. La page
+(v1.4, D-21) fait décoder chaque lien par `mpg123 -v -t -n 40` (sans son,
+12 s au plus) automatiquement, au chargement et pendant la saisie
+(`/tester`), et à chaque enregistrement (lien illisible refusé) ; journal :
+`lien testé : lisible|illisible : <lien>`. À la main sur le Pi :
+`mpg123 -v -t -n 40 http://icecast.radiofrance.fr/franceinter-midfi.mp3`.
+
+```bash
+# sur le Pi : état de la radio
+systemctl status radio --no-pager -n 10
+journalctl -u radio -b --no-pager -n 30
+cat /run/spotysalon-radio/etat
+cat /proc/asound/card1/pcm0p/sub0/hw_params   # attendu : rate 44100, buffer_size 8192
+ps -o pid,%cpu,rss,etime,args -C mpg123,librespot
+```
+
+Sur le PC : `python tools/test_radio.py . <dossier temporaire vide>` (faux
+`mpg123`), `python tools/test_watcher.py . <dossier temporaire vide>`
+(faux écran).
 
 ## Contrôle de la configuration de Raspotify (D-22)
 

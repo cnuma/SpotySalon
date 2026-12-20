@@ -2,7 +2,7 @@
 # -----------------------------------------------------------------------------
 # Projet    : SpotySalon
 # Fichier   : tools/test_facade.py (lancé sur le PC, jamais installé)
-# Version   : v1.5  (2026-12-19)
+# Version   : v1.6  (2026-12-20)
 # Signature : #cNumaProd
 # Journal   : v1.0 logique de facade.py simulée (faux GPIO, faux meta.env) et
 #             CRC comparé à nano/README.md (T16, test F1)
@@ -12,6 +12,8 @@
 #             v1.4 attente de l'heure et de librespot avant toute trame ETAT
 #                  (T33, D-24)
 #             v1.5 phase du démarrage écrite pour l'écran (T35, D-25)
+#             v1.6 radio en cours comptée comme une lecture, surbrillance
+#                  qui suit la radio en cours (T20, D-17, D-21)
 # Usage     : python tools/test_facade.py . <dossier temporaire vide>
 # -----------------------------------------------------------------------------
 import sys, os, importlib.util, time
@@ -20,6 +22,7 @@ os.makedirs(tmp + "/run", exist_ok=True); os.makedirs(tmp + "/rl", exist_ok=True
 os.environ["FACADE_RUN_DIR"] = tmp + "/run"
 os.environ["FACADE_META"] = tmp + "/rl/meta.env"
 os.environ["FACADE_REGLAGES"] = tmp + "/reglages.json"
+os.environ["FACADE_RADIO"] = tmp + "/run/radio"
 os.environ.pop("FACADE_INACTIVITE_S", None)
 spec = importlib.util.spec_from_file_location("facade", racine + "/rootfs/usr/local/bin/facade.py")
 f = importlib.util.module_from_spec(spec); spec.loader.exec_module(f)
@@ -189,5 +192,37 @@ verif("attente sans retour (raspotify relancé ensuite)", not fa.attente and fa.
 verif("phase_demarrage rend une phase connue", f.phase_demarrage() in ("reseau", "heure", "spotify"))
 L = Faux(); fa = f.Facade(L, pret=lambda: True, phase=lambda: "reseau")
 verif("service relancé, Pi prêt : pas d'attente ni de phase", not fa.attente and "ETAT=veille" in lire() and "PHASE" not in lire())
+# --- v1.6 : radio en cours (T20, D-17) ---
+def radio(etat, age=0):
+    open(tmp+"/run/radio","w").write(f"ETAT={etat}\nUPDATED_TS={int(time.time()) - age}\n")
+open(tmp+"/rl/meta.env","w").write("STATE=paused\n")
+if fa.etat != "marche": appui(2)
+radio("lecture"); fa.dernier_meta = 0; fa.derniere_activite = il_y_a(901); fa.passe()
+verif("radio en lecture : reste en marche malgré le délai", fa.etat == "marche")
+radio("connexion"); fa.dernier_meta = 0; fa.derniere_activite = il_y_a(901); fa.passe()
+verif("radio en connexion : reste en marche", fa.etat == "marche")
+radio("lecture", age=60); fa.dernier_meta = 0; fa.derniere_activite = il_y_a(901); fa.passe()
+verif("état de radio périmé (service arrêté) : veille", fa.etat == "veille")
+radio("lecture"); fa.dernier_meta = 0; fa.passe()
+verif("radio qui démarre en veille -> marche", fa.etat == "marche")
+radio("arret"); fa.dernier_meta = 0; fa.derniere_activite = il_y_a(901); fa.passe()
+verif("radio arrêtée depuis le délai : veille", fa.etat == "veille")
+# --- v1.6 : surbrillance qui suit la radio (D-21) ---
+def radio_b(etat, b, age=0):
+    open(tmp+"/run/radio","w").write(f"ETAT={etat}\nBOUTON={b}\nUPDATED_TS={int(time.time()) - age}\n")
+radio_b("arret", ""); appui(3)
+verif("appui BP3 : surbrillance 3 tout de suite", fa.surbrillance == 3 and (3,3) in L.trames)
+fa.dernier_meta = 0; fa.passe()
+verif("radio pas encore lancée, moins de 3 s après l'appui : surbrillance gardée", fa.surbrillance == 3)
+radio_b("lecture", "3"); fa.dernier_bouton = il_y_a(10); fa.dernier_meta = 0; fa.passe()
+verif("radio BP3 en lecture : surbrillance 3 gardée", fa.surbrillance == 3)
+n = len(L.trames); radio_b("arret", ""); fa.dernier_meta = 0; fa.passe()
+verif("radio arrêtée (Spotify, second appui, échec) : surbrillance effacée", fa.surbrillance == 255 and L.trames[n:] [:1] == [(3,255)])
+n = len(L.trames); fa.dernier_meta = 0; fa.passe()
+verif("pas de trame répétée quand rien ne change", not any(t[0] == 3 for t in L.trames[n:]))
+radio_b("connexion", "2"); fa.dernier_meta = 0; fa.passe()
+verif("radio BP2 en connexion : surbrillance 2", fa.surbrillance == 2)
+radio_b("lecture", "2", age=60); fa.dernier_meta = 0; fa.passe()
+verif("état de radio périmé : surbrillance effacée", fa.surbrillance == 255)
 print("RESULTAT", "OK" if ok else "KO")
 sys.exit(0 if ok else 1)

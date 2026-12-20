@@ -183,6 +183,49 @@ réglage ».
 | W11 | Enregistrer pendant une lecture Spotify | Musique jamais coupée (P2) | `feature/page-web` (fusionnée) || OK 18 déc. 2026 (retour du propriétaire) : musique jamais coupée |
 | W12 | Remettre 15 min, Enregistrer ; `ps -o pid,%cpu,rss,etime,args -C python3` (G6) | `reglages-web` : charge quasi nulle au repos, quelques Mo | `feature/page-web` (fusionnée) || OK 18 déc. 2026 (retour du propriétaire) ; chiffres de charge non rapportés (G6, à relever) |
 
+## R — Radios en direct (T20, D-17, D-20)
+
+`radio.py` v1.2, `lcd-watcher` v1.8, `facade.py` v1.6, `reglages.py`
+v1.5 (fusionnée dans `main` en 1.18.0). Journal : `journalctl -u radio -b --no-pager
+-n 30` ; état : `cat /run/spotysalon-radio/etat`.
+
+| Code | Action | Attendu | Bloque la fusion de | OK / KO, date |
+|---|---|---|---|---|
+| R1 | Sur le PC : `python tools/test_radio.py . <dossier temporaire>` | `RESULTAT OK` (41 contrôles en v1.2 : niveau de Spotify, correction, appuis, Spotify rendu muet puis audible, relance de Spotify, arrêt, veille, volume, échecs, reconnexion) | `feature/radios` | OK 18 déc. 2026 (PC, v1.0) ; OK 20 déc. 2026 (v1.1, D-28) ; contre-épreuves : sans l'arrêt quand Spotify est relancé, les contrôles correspondants échouent |
+| R2 | Sur le PC : `python tools/test_watcher.py . <dossier temporaire>` | `RESULTAT OK` (12 contrôles : écran radio, titre qui défile, message 3 s, priorité de Spotify, veille, état périmé) | `feature/radios` | OK 18 déc. 2026 (PC) |
+| R3 | Sur le PC : `python tools/test_facade.py` et `python tools/test_reglages.py` (même usage) | `RESULTAT OK` (58 et 57 contrôles, dont radio comptée comme lecture, surbrillance qui suit la radio, liens non MP3 refusés, liens testés par un faux `mpg123`, test automatique `/tester`, serveur multitâche) | `feature/radios` | OK 18 déc. 2026 (PC) |
+| R4 | Sur le PC : `deploy.ps1 -Simulation`, puis `install.sh install` dans une racine factice (`ROOT=…`, `SYSTEMCTL=echo`), deux fois | 13 fichiers installés ; `radio.service` activé et `radio` redémarré ; `asound.conf` et `/etc/spotysalon` non touchés ; 2ᵉ passe : rien ne change | `feature/radios` | OK 18 déc. 2026 (PC) |
+| R5 | Essai du mélangeur, protection active : `tools/pi/essai-dmix.sh` (`05_BUILD_AND_TEST.md`), étapes A, B, C | A : Spotify normal à travers `dmix` ; B : radio et Spotify entendus ensemble ; C : radio seule, Spotify lancé du téléphone : démarre aussitôt, librespot jamais relancé | `feature/radios` | A et B OK 18 déc. 2026 (retour du propriétaire, librespot 5,7 %, `mpg123` 5,7 % et 6,5 Mo) ; **C non fait** (maison occupée) : couvert par R10 ; repère `t20-essai-dmix` |
+| R6 | Installation (`05_BUILD_AND_TEST.md`, « Radios en direct ») : `mpg123`, `asound.conf`, `deploy.ps1`, protection refermée ; `journalctl -u radio -b -n 5` | `radio` actif : `démarré : stations […], volume 50, mélangeur présent` ; Spotify normal après le redémarrage de Raspotify ; `hw_params` : `rate 44100`, `buffer_size 8192` | `feature/radios` |  |
+| R7 | Sur la page : BP2 et BP3 en `…-midfi.mp3` (France Culture, France Inter), Enregistrer ; essayer aussi un lien `…-hifi.aac` | MP3 enregistrés ; `.aac` refusé (message « ne lit que le MP3 ») ; journal de `radio` : `réglages relus` | `feature/radios` |  |
+| R8 | Boîtier en veille : appui sur BP2 | Réveil, ampli sur VID3 ; écran : nom de la station, « Connexion... » puis « En direct » ; France Culture entendue en quelques secondes | `feature/radios` |  |
+| R9 | Radio BP2 en cours : appui sur BP3, puis de nouveau sur BP3 | BP3 : France Inter remplace France Culture ; 2ᵉ appui : silence, écran de repos `SpotiPi - Salon` | `feature/radios` |  |
+| R10 | Radio en cours : lancer une lecture Spotify depuis le téléphone | **Spotify démarre aussitôt, sans erreur sur le téléphone** ; radio arrêtée ; écran Spotify ; `journalctl -u raspotify` sans `Device or resource busy`, librespot non relancé (P2) | `feature/radios` | OK le 20 déc. 2026 (propriétaire) |
+| R11 | ~~Spotify en lecture : appui sur BP2~~ | ~~Musique jamais interrompue ; écran 3 s « Spotify en cours / radio refusee », puis écran Spotify~~ | ~~`feature/radios`~~ | retiré le 20 déc. 2026 : refus remplacé par D-28 (R25 à R28) |
+| R12 | Spotify en pause : appui sur BP2, puis reprise de Spotify au téléphone | Radio jouée ; à la reprise, radio arrêtée et Spotify entendu seul | `feature/radios` |  |
+| R13 | Appui sur BP4 (sans station) | Écran 3 s « BP4 : aucune / station reglee », rien ne joue | `feature/radios` |  |
+| R14 | ~~Radio en cours : changer le volume de la radio sur la page, Enregistrer~~ | ~~Volume changé quelques secondes après, sans coupure~~ | ~~`feature/radios`~~ | retiré le 20 déc. 2026 : volume de la radio remplacé par le niveau de Spotify et une correction (D-29, R32 à R34) |
+| R15 | Délai de veille 5 min : radio pendant 10 min, puis M/A | Pas de veille pendant la radio ; M/A : veille, radio coupée, ampli éteint | `feature/radios` |  |
+| R16 | Station au lien faux (par exemple `…-midfi2.mp3`), appui | Environ 3 essais en 15 à 20 s, puis écran « BPn : flux / indisponible », rien ne joue | `feature/radios` |  |
+| R17 | Radio en cours : `sudo systemctl restart raspotify`, puis `sudo reboot` | Redémarrage de Raspotify : radio non coupée ; après le redémarrage du Pi : veille, rien ne joue | `feature/radios` |  |
+| R18 | Radio en cours 5 min : `ps -o pid,%cpu,rss,etime,args -C mpg123,python3` ; `vcgencmd get_throttled` (G6) | `mpg123` vers 6 % d'un cœur ; `radio.py` quasi nul ; `0x0` | `feature/radios` |  |
+| R20 | Premier essai (BP2 et BP3 encore en `…-hifi.aac`) : appuis sur BP2 puis BP3 | Trois essais puis « flux indisponible » | — (constat) | OK 18 déc. 2026 (journal du propriétaire) : `Error opening stream` ×3 par bouton, puis arrêt et message ; reprise de Spotify ensuite sans erreur DAC (aucune radio ne jouait) ; **KO surbrillance** : la LED du bouton restait forte après la reprise de Spotify → D-21, `facade.py` v1.5 |
+| R21 | ~~Page : « Tester sur le boîtier » avec BP2 en `…-hifi.aac` puis en `…-midfi.mp3`~~ | ~~`.aac` : refusé (MP3 seulement) ; `.mp3` : « ✓ lisible par le boîtier (MPEG 1.0 L III cbr128 48000 j-s) » ; rien d'enregistré~~ | ~~`feature/radios`~~ | retiré le 20 déc. 2026 : bouton remplacé par le test automatique (R30) |
+| R22 | Page : un lien faux (`…-midfi2.mp3`), Enregistrer | Refusé : « BP2 : illisible par le boîtier : … », rien d'enregistré | `feature/radios` | |
+| R23 | Page, sur le PC puis le téléphone : « Écouter ici » sur BP2, puis « Arrêter » | Le flux joue sur l'appareil, s'arrête ; aucun son du boîtier | `feature/radios` | |
+| R24 | ~~Radio BP2 en cours, puis lecture Spotify lancée du téléphone ; puis BP3 pendant Spotify (refus)~~ | ~~LED de BP2 forte pendant la radio, revenue au niveau normal dans les 3 s après l'arrêt ; BP3 : forte puis normale au bout de 3 s~~ | ~~`feature/radios`~~ | retiré le 20 déc. 2026 : refus remplacé par D-28 (R25 à R28) |
+| R25 | Spotify en lecture : appui sur BP2 (D-28) | Spotify n'est plus entendu, France Culture joue ; écran radio ; LED de BP2 forte ; journal `radio` : `Spotify muet` ; le téléphone affiche toujours Spotify en lecture | `feature/radios` | OK le 20 déc. 2026 |
+| R26 | Après R25 : second appui sur BP2 | Radio arrêtée, Spotify de nouveau entendu là où il en est ; journal : `Spotify audible` ; écran Spotify | `feature/radios` | OK le 20 déc. 2026 : va-et-vient radio / Spotify par BP2 ; LED revenue au niveau normal au bout de quelques secondes (délai de 3 s, D-21) |
+| R27 | Après R25 : sur le téléphone, pause puis lecture | Radio arrêtée, Spotify entendu ; journal : `radio arrêtée (Spotify relancé)` | `feature/radios` | OK le 20 déc. 2026  |
+| R28 | Après R25 : morceau suivant sur le téléphone (sans pause) | La radio continue, Spotify reste muet (D-28 : un changement de morceau ne compte pas) | `feature/radios` | Conforme le 20 déc. 2026 (sortie de la radio : second appui, R26, ou pause puis lecture, R27) |
+| R29 | Radio en cours, `sudo systemctl restart radio` | Radio arrêtée ; Spotify (s'il jouait en silence) de nouveau entendu dans les 10 s ; `amixer -c 1 sget Spotify` : 100 % | `feature/radios` | |
+| R30 | Page rechargée (`Ctrl+F5`) avec BP2 et BP3 en `…-midfi.mp3` ; puis taper un lien faux dans BP4 (`http://icecast.radiofrance.fr/fip-midfi2.mp3`), puis le corriger (`…/fip-midfi.mp3`) | Au chargement : « Test du lien par le boîtier… » puis ✓ sous BP2 et BP3 ; BP4 : ✗ moins de 15 s après la frappe, puis ✓ après correction ; aucun bouton à cliquer | `feature/radios` | OK le 20 déc. 2026 (propriétaire) |
+| R31 | Enregistrer avec le lien faux dans BP4 | Refusé : « BP4 : illisible par le boîtier : … », ✗ sous le lien, rien d'enregistré | `feature/radios` | OK le 20 déc. 2026 (propriétaire) |
+| R32 | Spotify à un niveau d'écoute normal ; appui sur BP2 (Spotify muet, radio) ; puis second appui | Pas de saut de niveau marqué au passage à la radio ni au retour ; journal : `volume radio : … %` | `feature/radios` | OK le 20 déc. 2026 |
+| R33 | Radio en cours (Spotify muet ou en pause) : bouger le curseur de volume de Spotify sur le téléphone | La radio monte et descend avec le curseur ; journal : `volume radio : … %` à chaque changement | `feature/radios` | OK le 20 déc. 2026, avec le curseur de Spotify |
+| R34 | Page de réglage : correction −6 dB, Enregistrer, pendant une radio | Radio environ deux fois moins forte quelques secondes après, sans coupure ; journal : `correction -6 dB` ; régler ensuite la valeur qui égalise radio et Spotify à l'oreille, la noter ici | `feature/radios` | OK le 20 déc. 2026 : niveaux jugés égaux, correction laissée à 0 dB ; à revoir à l'usage |
+| R19 | Station dont le flux donne le titre (ICY, par exemple une station de fluxradios.com) | Ligne 2 : titre en cours, qui défile s'il dépasse 16 caractères | — (Radio France ne donne pas de titre) |  |
+
 ## Q — Qualité audio Spotify (D-22)
 
 Configuration modifiée à la main sur le Pi (hors déploiement). Contrôles en
