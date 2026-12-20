@@ -68,7 +68,11 @@ ne touche jamais à `raspotify.service` (P2) et ne lance pas le splash (G2).
 
 Fichiers déployés : `spotify-event.sh`, `lcd-watcher.py`, `lcd-splash.py`,
 `facade.py`, `lcd-watcher.service`, `lcd-splash.service`, `facade.service`
-(`deploy.ps1` v1.1). `deploy-install.sh` v1.2 réactive chaque unité modifiée
+(`deploy.ps1` v1.1) ; ceux de la page de réglage (v1.2) ; `raspotify-garde.sh`,
+`raspotify-garde.service`, `raspotify-garde.timer` et
+`raspotify.service.d/attente-heure.conf` (v1.3, D-24 : `deploy-install.sh`
+v1.4 active le timer, contrôle `raspotify.service` avec son complément, ne
+le relance pas). `deploy-install.sh` v1.2 réactive chaque unité modifiée
 (`systemctl reenable`, selon sa section `[Install]` : `lcd-splash` passe de
 `multi-user.target` à `sysinit.target`) et redémarre `facade` si `facade.py`
 ou son unité a changé, avant `lcd-watcher`. Restent hors déploiement, avec
@@ -419,6 +423,79 @@ Attendu (D-22) : `LIBRESPOT_BITRATE=320`, `LIBRESPOT_FORMAT=S32`,
 `#LIBRESPOT_ENABLE_VOLUME_NORMALISATION=` et `#LIBRESPOT_DEVICE=`, identiques
 dans les deux fichiers. Si `/media/root-ro` diffère de `/etc`, la
 modification est restée en RAM et disparaîtra au redémarrage.
+
+## Attente de l'heure et chien de garde de Raspotify (T33, D-24)
+
+Fichiers déployés par `deploy.ps1` v1.3, protection ouverte comme pour tout
+déploiement (« Mise à jour avec la protection » ci-dessus). Le complément de
+`raspotify.service` ne s'applique qu'au démarrage suivant : le redémarrage
+qui referme la protection suffit.
+
+Contrôle préalable, en lecture seule, musique non coupée :
+
+```bash
+# sur le Pi : unité du paquet (pas d'ExecStartPre existant ?) et témoin
+# de synchronisation de systemd-timesyncd (attendu : le fichier existe)
+systemctl cat raspotify --no-pager
+ls -l /run/systemd/timesync/synchronized
+timedatectl | grep -i synchron
+```
+
+Cycle complet :
+
+```bash
+# 1) sur le Pi : ouvrir l'écriture ; après le redémarrage : ext4 puis 1
+sudo raspi-config nonint disable_overlayfs
+sudo reboot
+findmnt -n -o FSTYPE /
+sudo raspi-config nonint get_overlay_now
+```
+
+```powershell
+# 2) sur le PC, depuis la racine du dépôt, sur la branche à déployer
+powershell -ExecutionPolicy Bypass -File tools\deploy.ps1 -Hote <HOTE_PI>
+```
+
+```bash
+# 3) sur le Pi : contrôles (H2), puis refermer
+systemctl cat raspotify --no-pager | tail -n 12
+systemctl list-timers raspotify-garde.timer --no-pager
+sudo raspi-config nonint enable_overlayfs
+sudo raspi-config nonint enable_bootro
+sudo reboot
+```
+
+Après le redémarrage (H3) :
+
+```bash
+# ordre des événements : synchronisation de l'heure, puis librespot, puis
+# fin de l'attente de facade
+journalctl -b --no-pager -u systemd-timesyncd -u raspotify -u facade | head -n 40
+systemctl status raspotify --no-pager -n 5
+```
+
+État du chien de garde et relances :
+
+```bash
+systemctl list-timers raspotify-garde.timer --no-pager
+journalctl -u raspotify-garde -b --no-pager
+cat /run/spotysalon/raspotify-garde 2>/dev/null   # une ligne par relance
+```
+
+Relance à la main (même effet que le chien de garde) :
+`sudo systemctl restart raspotify`. Retour arrière : ouvrir l'écriture, puis
+`sudo systemctl disable --now raspotify-garde.timer`,
+`sudo rm -r /etc/systemd/system/raspotify.service.d /etc/systemd/system/raspotify-garde.* /usr/local/bin/raspotify-garde.sh`,
+réinstaller `facade.py` v1.3 depuis `/var/backups/spotysalon/<date-heure>/`,
+`sudo systemctl daemon-reload`, refermer.
+
+Sur le PC : `python tools/test_facade.py . <dossier vide>` et
+`bash tools/test_raspotify_garde.sh . <dossier vide>` (H1, H13).
+
+Depuis la v1.1 (D-26), le chien de garde relance aussi 60 s après
+`Spirc shut down unexpectedly` écrit par le librespot en cours. Pour le
+vérifier en panne :
+`journalctl _PID=$(systemctl show raspotify -p MainPID --value) --no-pager | grep Spirc`.
 
 ## Tests sur le Pi
 

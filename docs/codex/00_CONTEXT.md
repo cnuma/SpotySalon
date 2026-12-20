@@ -129,7 +129,12 @@ Un problème d'alimentation a existé par le passé (symptôme non retrouvé). L
 17 décembre, une sous-tension de 12 s a été relevée pendant un démarrage ; le
 comportement pendant plusieurs jours de lecture reste à relever (T08). Le
 journal système n'est pas persistant : les messages d'un démarrage précédent
-sont perdus.
+sont perdus. Le 19 décembre vers 16:18, le Pi a redémarré sans action du
+propriétaire : `get_rsts=1000` (remise sous tension), chien de garde
+matériel non armé (`RuntimeWatchdogUSec=0`), mémoire et couche en RAM
+quasi vides, aucun redémarrage programmé. Cause à trouver : redémarrage du
+Nano (journal des causes en EEPROM à lire, T34), alimentation du Pi (T08)
+ou secteur.
 
 ## 3. Logiciels
 
@@ -190,6 +195,12 @@ affiche le splash au premier réveil ; `lcd-splash` v1.2 ne fait plus que
 infrarouge et le met sur VID3 ; au retour en veille, il l'éteint
 (`nano/README.md`).
 
+Démarrage (D-25, T35, fusionnée dans `main` en 1.15.0) : `lcd-splash`
+v1.3 affiche `Demarrage` / `Systeme...` ; `facade.py` v1.5 écrit la phase
+attendue (`ETAT=attente`, `PHASE=reseau|heure|spotify`) ; `lcd-watcher`
+v1.6 l'affiche avec le temps écoulé, puis `Pret, en veille` 2 s avant
+l'écran noir.
+
 Au démarrage (jusqu'à v1.9.0), `lcd-splash.service` affiche 3 s `#cNumaProd` et, ligne 2, la
 version et le commit déployé lus dans `/etc/cnuma-release` (par exemple `v1.7.0 63939da` ;
 `*` après le commit si des fichiers non commités ont été déployés). Ce fichier
@@ -204,9 +215,9 @@ sans l'utiliser.
 | Fichier | Rôle | État |
 |---|---|---|
 | `/usr/local/bin/spotify-event.sh` | hook librespot | v1.5 (T12), appelé par `LIBRESPOT_ONEVENT` |
-| `/usr/local/bin/lcd-watcher.py` | affichage | v1.5 (T16), écran de repos, extinction en veille, splash au premier réveil |
-| `/usr/local/bin/lcd-splash.py` | écran de démarrage | v1.2 (T16), éteint l'écran tôt au démarrage |
-| `/usr/local/bin/facade.py` | face avant : M/A, état veille / marche, liaison vers le Nano | v1.0 (T16), Python du système ; v1.1 (T24) : veille après 15 min sans lecture, déployée le 18 déc. 2026 depuis `feature/veille-auto` (`7d22854`), fusionnée dans `main` en 1.12.0 ; v1.2 (T17) : boutons BP2 à BP4, déployée le 18 déc. 2026 depuis `feature/boutons` (`e25b832`), fusionnée dans `main` en 1.13.0 |
+| `/usr/local/bin/lcd-watcher.py` | affichage | v1.5 (T16), écran de repos, extinction en veille, splash au premier réveil ; v1.6 (T35, D-25) : phases du démarrage, installée le 19 déc. 2026 |
+| `/usr/local/bin/lcd-splash.py` | écran de démarrage | v1.2 (T16), éteint l'écran tôt au démarrage ; v1.3 (T35, D-25) : `Demarrage` / `Systeme...`, installée le 19 déc. 2026 |
+| `/usr/local/bin/facade.py` | face avant : M/A, état veille / marche, liaison vers le Nano | v1.0 (T16), Python du système ; v1.1 (T24) : veille après 15 min sans lecture, déployée le 18 déc. 2026 depuis `feature/veille-auto` (`7d22854`), fusionnée dans `main` en 1.12.0 ; v1.2 (T17) : boutons BP2 à BP4, déployée le 18 déc. 2026 depuis `feature/boutons` (`e25b832`), fusionnée dans `main` en 1.13.0 ; v1.4 et v1.5 (T33, T35, D-24, D-25) : attente de l'heure, phase du démarrage pour l'écran, installées le 19 déc. 2026, fusionnées dans `main` en 1.15.0 |
 | `/etc/cnuma-release` | version déployée | écrit par `tools/deploy.ps1` (G5) |
 | `/etc/systemd/system/lcd-watcher.service` | service du watcher | actif, `User=cnuma`, Python de `/opt/lcd-venv` |
 | `/etc/systemd/system/lcd-splash.service` | service du splash | actif, rattaché à `sysinit.target` (T16) |
@@ -214,6 +225,8 @@ sans l'utiliser.
 | `/usr/local/bin/reglages.py` | page de réglage (`web`, `cnuma`) et copie des réglages sur la carte (`sauver`, root) | v1.0 (T18, D-19), déployée le 18 déc. 2026 (`f129605`), fusionnée dans `main` en 1.14.0 |
 | `/etc/systemd/system/reglages-web.service` | page `http://raspotify.local`, port 80 | T18 |
 | `/etc/systemd/system/reglages-sauver.path`, `reglages-sauver.service` | copie sur la carte à chaque demande déposée dans `/run/reglages-web/demande.json` | T18 |
+| `/etc/systemd/system/raspotify.service.d/attente-heure.conf` | complément de l'unité du paquet : librespot attend l'horloge synchronisée (D-24) | T33, installé le 19 déc. 2026 (`bbe85ad`), fusionné dans `main` en 1.15.0 |
+| `/usr/local/bin/raspotify-garde.sh`, `/etc/systemd/system/raspotify-garde.service`, `raspotify-garde.timer` | chien de garde : relance raspotify quand la liaison avec Spotify reste perdue (D-24), ou 60 s après `Spirc shut down unexpectedly` (v1.1, D-26) | T33, idem ; timer activé ; v1.1 (T36) installée le 19 déc. 2026, fusionnée dans `main` en 1.16.0 |
 | `/etc/spotysalon/reglages.json` | réglages (délai de veille, stations de BP2 à BP4, volume de la radio), écrits par `reglages-sauver`, lus par `facade.py` v1.3 ; **jamais déployé ni versionné** (valeurs du propriétaire) | T18 |
 | `/etc/systemd/system/lcd-daemon.service` | ancienne génération | désactivé (D-03), fichier conservé (T09) |
 | `/etc/raspotify/conf` | configuration de librespot | `LIBRESPOT_ONEVENT=/usr/local/bin/spotify-event.sh` ajouté en fin de fichier |

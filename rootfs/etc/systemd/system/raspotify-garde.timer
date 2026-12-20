@@ -1,0 +1,12 @@
+# /etc/systemd/system/raspotify-garde.timer
+# Lance raspotify-garde.service chaque minute (T33, D-24).
+[Unit]
+Description=Chien de garde de Raspotify SpotySalon, chaque minute (#cNumaProd)
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=1min
+AccuracySec=10s
+
+[Install]
+WantedBy=timers.target

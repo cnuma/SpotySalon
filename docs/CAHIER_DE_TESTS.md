@@ -193,6 +193,29 @@ Raspotify ».
 | Q2 | Spotify à 80–100 %, ampli plus bas pour retrouver le niveau habituel ; comparer au CD au même niveau d'écoute | Passages forts sans écrasement ; écart avec le CD jugé acceptable par le propriétaire | `docs/audio-spotify` (D-22 acceptée) | OK 18 déc. 2026 (retour du propriétaire) ; proportion des gains non relevée |
 | Q3 | `sudo reboot`, puis refaire Q1 | Mêmes paramètres chargés après le redémarrage | — | |
 
+## H — Heure juste et chien de garde de Raspotify (T33, D-24)
+
+Procédure et commandes : `05_BUILD_AND_TEST.md`, « Attente de l'heure et
+chien de garde de Raspotify ».
+
+| Code | Action | Attendu | Bloque la fusion de | OK / KO, date |
+|---|---|---|---|---|
+| H1 | Sur le PC : `python tools/test_facade.py . <dossier vide>` et `bash tools/test_raspotify_garde.sh . <dossier vide>` | `RESULTAT OK` pour les deux | `fix/raspotify-chien-de-garde` (fusionnée) | OK 19 déc. 2026 (PC) |
+| H2 | Après le cycle de déploiement : `systemctl cat raspotify` ; `systemctl list-timers raspotify-garde.timer` | Le complément `attente-heure.conf` apparaît après l'unité du paquet ; le timer est programmé (première passe 5 min après le démarrage, puis chaque minute) | `fix/raspotify-chien-de-garde` (fusionnée) | OK 19 déc. 2026 : `bbe85ad` déployé, protection refermée (`overlay`), `attente-heure.conf` présent dans `/media/root-ro`, `ExecStartPre` chargé, timer programmé, `raspotify`, `facade`, `lcd-watcher` actifs |
+| H3 | Couper le secteur 10 s, remettre, observer la face avant | Vague jusqu'à l'heure synchronisée (environ 30 s de plus qu'avant), puis fin d'attente et veille ; dans le journal, `Initial clock synchronization` avant le démarrage de librespot | `fix/raspotify-chien-de-garde` (fusionnée) | OK 19 déc. 2026 (retour du propriétaire : « messages clairs ») |
+| H4 | Pendant la vague de H3 : chercher `SpotiPi - Salon` dans Spotify, appuyer sur M/A et BP2 | Appareil absent de Spotify ; appuis sans effet (ampli éteint) | — (fusion sans ce test, accord du propriétaire le 19 déc. 2026) | À refaire : Spotify non regardé pendant le démarrage (19 déc. 2026) ; contrôle sans téléphone possible : `pgrep -a librespot` vide pendant `Attente heure` |
+| H5 | Après H3 : lancer un morceau, appuyer sur M/A | Comme F6 et F5 : réveil, lecture, puis veille | `fix/raspotify-chien-de-garde` (fusionnée) | OK 19 déc. 2026 (retour du propriétaire : « messages clairs ») |
+| H6 | Câble réseau débranché : couper le secteur, remettre, attendre 2 min, rebrancher | Vague tant que le réseau manque, raspotify en `activating` ; au retour du réseau, fin d'attente sans autre action | — (fusion sans ce test, accord du propriétaire le 19 déc. 2026) | |
+| H7 | Musique en cours, plus de 5 min après le démarrage : `journalctl -u raspotify-garde -b --no-pager` | Aucune relance ; aucune ligne écrite (rien à signaler) | `fix/raspotify-chien-de-garde` (fusionnée) | OK 19 déc. 2026 (retour du propriétaire : « messages clairs ») |
+| H8 | Relevé G6 : `systemctl show raspotify-garde -p CPUUsageNSec` après une passe | Quelques dizaines de ms par passe ; `get_throttled` à `0x0` | `fix/raspotify-chien-de-garde` (fusionnée) | OK 19 déc. 2026 (retour du propriétaire : « messages clairs ») |
+| H10 | Sur le PC : `python tools/test_lcd_demarrage.py . <dossier vide>` | `RESULTAT OK` (textes, phases, « Pret » puis veille) | `fix/raspotify-chien-de-garde` (fusionnée) | OK 19 déc. 2026 (PC) |
+| H11 | Couper le secteur 10 s, remettre, regarder l'écran | `Demarrage` / `Systeme...`, puis `Demarrage  m:ss` avec `Attente reseau` (bref), `Attente heure`, `Lance Spotify...`, puis `Pret, en veille` 2 s et écran noir ; lisible, sans clignotement | `fix/raspotify-chien-de-garde` (fusionnée) | OK 19 déc. 2026 (retour du propriétaire : « messages clairs ») |
+| H12 | Pi prêt, en marche : `sudo systemctl restart facade` | Pas d'écran de démarrage : veille directe (D-12) | `fix/raspotify-chien-de-garde` (fusionnée) | OK 19 déc. 2026 (retour du propriétaire : « messages clairs ») |
+| H9 | À la prochaine panne : `journalctl -u raspotify-garde -b --no-pager` | `liaison Spotify perdue … : relance de raspotify`, puis l'appareil revient dans Spotify sans intervention | — | KO 19 déc. 2026 avec v1.0 : panne muette à 17:24 (`Spirc shut down unexpectedly`, un seul échec websocket), aucune relance ; corrigé par T36 (H13 à H15) |
+| H13 | Sur le PC : `bash tools/test_raspotify_garde.sh . <dossier vide>` | `RESULTAT OK` (21 cas, dont 9 du signe B : délai de grâce, PID précédent, limite par heure) | `fix/raspotify-garde-spirc` (fusionnée) | OK 19 déc. 2026 (PC) |
+| H14 | Après le cycle de déploiement : `head -n 6 /usr/local/bin/raspotify-garde.sh` ; musique en cours, plus de 5 min après le démarrage : `journalctl -u raspotify-garde -b --no-pager` | Version v1.1 ; aucune relance | `fix/raspotify-garde-spirc` (fusionnée) | OK 19 déc. 2026 (retour du propriétaire : déploiement fait, v1.1 installée) |
+| H15 | À la prochaine panne (`Spirc shut down unexpectedly` dans `journalctl -u raspotify -b`) | Dans les 2 min : `liaison Spotify perdue (Spirc arrêté il y a … s …) : relance de raspotify` dans `journalctl -u raspotify-garde`, l'appareil revient dans Spotify | — | |
+
 ## Résultats
 
 | Date | Version / branche | Partie | Résultat | Suite |

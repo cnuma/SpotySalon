@@ -133,8 +133,7 @@ masse pour les boutons, 10 k vers le 3,3 V pour l'encodeur.
 **Conséquence :** SPI0 (GPIO9, 10, 11) est pris par les boutons. Il est
 désactivé (`dtparam=spi=on` commenté dans `config.txt`, aucun
 `/dev/spidev`) et ne doit pas être activé (D-18) ; un écran SPI devra
-passer par SPI1 (T13). Liste des broches libres : `06_EVOLUTION.md`
-(à venir).
+passer par SPI1 (T13). Liste des broches libres : `06_EVOLUTION.md`.
 
 ## Arduino Nano : broches utilisées
 
