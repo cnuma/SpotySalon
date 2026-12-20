@@ -445,6 +445,14 @@ qui cite la précédente. Prochain numéro : D-20.
 - Options étudiées : simple avertissement à l'enregistrement (un lien
   illisible enregistré quand même) ; test par lecture d'en-têtes HTTP
   (ne prouve pas que `mpg123` décode le flux).
+- Mise à jour du 20 décembre 2026 (propriétaire) : le test est
+  **automatique**, sans bouton : au chargement de la page et pendant la
+  saisie (0,8 s après la dernière frappe), la page demande `/tester` au
+  boîtier et affiche ✓ ou ✗ sous le lien ; bouton « Tester sur le
+  boîtier » retiré ; `/tester` exige l'en-tête `X-SpotySalon` (une autre
+  page web ne peut pas faire lire un lien par le boîtier), 3 tests à la
+  fois au plus, résultat gardé 60 s ; serveur multitâche (un test ne
+  bloque pas la page).
 - Conséquences : `reglages-web` lance `mpg123` et fait sortir le Pi vers
   les liens saisis (R10, R13) ; une coupure d'internet au moment
   d'enregistrer bloque l'enregistrement (recommencer) ; `facade.py` lit

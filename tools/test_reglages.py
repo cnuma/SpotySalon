@@ -2,7 +2,7 @@
 # -----------------------------------------------------------------------------
 # Projet    : SpotySalon
 # Fichier   : tools/test_reglages.py (lancé sur le PC, jamais installé)
-# Version   : v1.2  (2026-12-18)
+# Version   : v1.3  (2026-12-20)
 # Signature : #cNumaProd
 # Journal   : v1.0 contrôles, page web (vrai serveur sur 127.0.0.1) et
 #             sauvegarde sur une fausse couche réelle (T18, D-15, D-16, D-19)
@@ -10,6 +10,7 @@
 #             enregistrés (T20, D-20)
 #             v1.2 liens testés par un faux mpg123 : bouton « Tester sur le
 #             boîtier », refus à l'enregistrement, « Écouter ici » (D-21)
+#             v1.3 test automatique par /tester (en-tête exigé, multitâche)
 # Usage     : python tools/test_reglages.py . <dossier temporaire vide>
 # -----------------------------------------------------------------------------
 import sys, os, json, threading, importlib.util, urllib.request, urllib.parse, urllib.error
@@ -95,17 +96,39 @@ code, corps = requete(formulaire(nom2="<script>", url2="javascript:alert(1)"))
 verif("POST lien javascript: refusé, texte saisi échappé", code == 400 and 'value="<script>"' not in corps and 'value="&lt;script&gt;"' in corps)
 code, corps = requete(formulaire(url2="http://icecast.radiofrance.fr/franceinter-hifi.aac"))
 verif("POST lien .aac : refusé (400), message MP3, rien déposé", code == 400 and "MP3" in corps and not os.path.exists(os.environ["REGLAGES_DEMANDE"]))
-code, corps = requete(formulaire(action="tester", url3="http://ko/panne.mp3", nom3="Panne"))
-verif("Tester : 200, rien déposé, résultat sous chaque lien", code == 200 and not os.path.exists(os.environ["REGLAGES_DEMANDE"])
-      and corps.count('class="test ok"') == 2 and corps.count('class="test ko"') == 1 and "Cannot open stream" in corps)
-verif("Tester : texte saisi gardé, en-tête MP3 affiché", "http://ko/panne.mp3" in corps and "MPEG 1.0 L III" in corps)
+def tester(url, entete=True):
+    req = urllib.request.Request(base + "tester?url=" + urllib.parse.quote(url, safe=""),
+                                 headers={"X-SpotySalon": "1"} if entete else {})
+    try:
+        rep = ouvreur.open(req, timeout=20); return rep.status, json.loads(rep.read().decode("utf-8"))
+    except urllib.error.HTTPError as ex:
+        return ex.code, json.loads(ex.read().decode("utf-8"))
+code, r_ = tester("http://ok/inter.mp3")
+verif("/tester lien MP3 : lisible, en-tête affiché", code == 200 and r_["ok"] and "MPEG 1.0 L III" in r_["texte"])
+code, r_ = tester("http://ko/panne.mp3")
+verif("/tester lien en panne : illisible, message de mpg123", code == 200 and not r_["ok"] and "Cannot open stream" in r_["texte"])
+code, r_ = tester("http://icecast.radiofrance.fr/franceinter-hifi.aac")
+verif("/tester lien .aac : refusé sans décodage (MP3 seulement)", not r_["ok"] and "MP3" in r_["texte"])
+code, r_ = tester("javascript:alert(1)")
+verif("/tester lien javascript: refusé", not r_["ok"] and "http://" in r_["texte"])
+code, r_ = tester("http://ok/inter.mp3", entete=False)
+verif("/tester sans l'en-tête de la page (autre site) : refusé (403)", code == 403 and not r_["ok"])
+import threading as _th, time as _t
+g.TEST_S = 2
+f_ = _th.Thread(target=lambda: tester("http://lent/a.mp3")); f_.start(); _t.sleep(0.3)
+deb = _t.monotonic(); code, _ = requete(); duree = _t.monotonic() - deb
+verif("page servie pendant un test de 2 s en cours (serveur multitâche)", code == 200 and duree < 1.0)
+f_.join(); g.TEST_S = 12
 code, corps = requete(formulaire(url3="http://ko/panne.mp3", nom3="Panne"))
-verif("Enregistrer avec un lien illisible : refusé (400), rien déposé", code == 400 and "BP3 : illisible" in corps and not os.path.exists(os.environ["REGLAGES_DEMANDE"]))
-g.TEST_S = 1
+verif("Enregistrer avec un lien illisible : refusé (400), rien déposé, ✗ sous le lien", code == 400 and "BP3 : illisible" in corps
+      and 'class="test ko" id="t3"' in corps and not os.path.exists(os.environ["REGLAGES_DEMANDE"]))
+g._cache.clear(); g.TEST_S = 1
 code, corps = requete(formulaire(url3="http://lent/flux.mp3", nom3="Lent"))
 verif("lien sans réponse : refusé au bout du délai", code == 400 and "aucun son" in corps)
 g.TEST_S = 12
-verif("page : boutons « Écouter ici » et « Tester sur le boîtier »", corps.count("Écouter ici</button>") == 3 and 'value="tester"' in corps and "<audio" in corps)
+verif("page : « Écouter ici », zones de résultat, test automatique, plus de bouton « Tester »",
+      corps.count("Écouter ici</button>") == 3 and "<audio" in corps and 'id="t2"' in corps and 'id="t4"' in corps
+      and "/tester?url=" in corps and 'value="tester"' not in corps)
 code, _ = requete(formulaire(), {"Origin": "http://autre-site.test"})
 verif("POST depuis une autre origine : refusé (403)", code == 403 and not os.path.exists(os.environ["REGLAGES_DEMANDE"]))
 code, _ = requete(b"x" * (g.TAILLE_MAX + 1))

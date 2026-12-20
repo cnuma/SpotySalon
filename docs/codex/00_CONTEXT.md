@@ -203,8 +203,9 @@ station l'arrête ; arrêtée aussi au passage en veille.
 direct » (ligne 2), même si Spotify joue en silence (v1.7, D-22) ; les
 messages 3 s. `facade.py`
 v1.4 compte une radio en cours comme une lecture (veille automatique) ;
-v1.5 : la surbrillance suit la radio en cours (D-21). `reglages.py` v1.2 :
-liens testés par `mpg123` du boîtier, écoute dans le navigateur (D-21).
+v1.5 : la surbrillance suit la radio en cours (D-21). `reglages.py` v1.4 :
+liens testés automatiquement par `mpg123` du boîtier, écoute dans le
+navigateur (D-21).
 
 Au démarrage (jusqu'à v1.9.0), `lcd-splash.service` affiche 3 s `#cNumaProd` et, ligne 2, la
 version et le commit déployé lus dans `/etc/cnuma-release` (par exemple `v1.7.0 63939da` ;

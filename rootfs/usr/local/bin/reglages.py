@@ -2,7 +2,7 @@
 # -----------------------------------------------------------------------------
 # Project   : SpotySalon - page de réglage et enregistrement sur la carte SD
 # File      : /usr/local/bin/reglages.py
-# Version   : v1.3  (2026-12-20)
+# Version   : v1.4  (2026-12-20)
 # Signature : #cNumaProd
 # Changelog : v1.0 page web http://raspotify.local (délai de veille, stations
 #                  des boutons BP2 à BP4, volume de la radio) et copie des
@@ -19,6 +19,12 @@
 #                D-21)
 #           v1.3 texte d'aide : un appui pendant Spotify coupe le son de
 #                Spotify (D-22)
+#           v1.4 liens testés automatiquement (D-21, demande du 20 déc.) :
+#                au chargement de la page et pendant la saisie, par
+#                /tester (JSON, en-tête X-SpotySalon exigé) ; bouton
+#                « Tester sur le boîtier » retiré ; serveur multitâche
+#                (un test ne bloque pas la page), 3 tests à la fois au
+#                plus, résultats gardés 60 s
 # Usage     : reglages.py web      # reglages-web.service, utilisateur cnuma
 #             reglages.py sauver   # reglages-sauver.service, root, lancé par
 #                                  # reglages-sauver.path
@@ -28,9 +34,9 @@
 # deux rôles partagent valider(). Bibliothèque standard seulement. Ne touche
 # jamais à raspotify.service (P2).
 
-import html, json, os, re, shlex, socket, subprocess, sys, time, urllib.parse
+import html, json, os, re, shlex, socket, subprocess, sys, threading, time, urllib.parse
 from concurrent.futures import ThreadPoolExecutor
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 # --- Réglages -----------------------------------------------------------------
 REGLAGES   = os.environ.get("REGLAGES_FICHIER", "/etc/spotysalon/reglages.json")
@@ -49,6 +55,8 @@ ESSAIS_REFERMER = 5
 # D-21 : test d'un lien par le lecteur du boîtier, sans sortie audio (-t)
 MPG123_TEST = shlex.split(os.environ.get("REGLAGES_MPG123", "mpg123 -v -t -n 40"))
 TEST_S      = 12
+TESTS_MAX   = 3                      # mpg123 de test lancés en même temps
+CACHE_S     = 60                     # résultat d'un lien gardé 60 s
 ENTETE_MP3  = re.compile(r"MPEG [12](?:\.[05])? L ?I{1,3}\b[^\r\n]*")
 # D-20 : mpg123 ne lit que le MP3, et pas les listes de lecture
 NON_LUS = (".aac", ".aacp", ".m4a", ".mp4", ".ogg", ".oga", ".opus", ".flac",
@@ -71,6 +79,15 @@ def entier(v):
 
 def texte_propre(s):
     return not any(ord(c) < 32 or ord(c) == 127 for c in s)
+
+
+def lien_invalide(url):
+    """Message d'erreur si le lien n'est pas acceptable, sinon None."""
+    p = urllib.parse.urlsplit(url)
+    if (len(url) > URL_MAX or p.scheme not in ("http", "https") or not p.netloc
+            or not texte_propre(url) or any(c.isspace() for c in url)):
+        return f"lien en http:// ou https://, sans espace, {URL_MAX} caractères au plus"
+    return None
 
 
 def valider(d):
@@ -102,11 +119,8 @@ def valider(d):
         nom, url = nom.strip(), url.strip()
         if len(nom) > NOM_MAX or not texte_propre(nom):
             err.append(f"BP{n} : nom de {NOM_MAX} caractères au plus, sans caractère de contrôle")
-        if url:
-            p = urllib.parse.urlsplit(url)
-            if (len(url) > URL_MAX or p.scheme not in ("http", "https") or not p.netloc
-                    or not texte_propre(url) or any(c.isspace() for c in url)):
-                err.append(f"BP{n} : lien en http:// ou https://, sans espace, {URL_MAX} caractères au plus")
+        if url and lien_invalide(url):
+            err.append(f"BP{n} : {lien_invalide(url)}")
         if url and not nom:
             err.append(f"BP{n} : nom de la station manquant")
         if nom and not url:
@@ -147,13 +161,48 @@ def tester_lien(url):
     return False, f"illisible par le boîtier : {detail[:140]}"
 
 
+_tests = threading.BoundedSemaphore(TESTS_MAX)
+_cache, _cache_verrou = {}, threading.Lock()
+
+
+def tester_lien_garde(url):
+    """tester_lien, résultat gardé CACHE_S s, TESTS_MAX tests à la fois."""
+    with _cache_verrou:
+        c = _cache.get(url)
+        if c and time.monotonic() - c[0] < CACHE_S:
+            return c[1]
+    if not _tests.acquire(timeout=TEST_S + 3):
+        return False, "boîtier occupé par d'autres tests, réessayer"
+    try:
+        res = tester_lien(url)
+    finally:
+        _tests.release()
+    with _cache_verrou:
+        _cache[url] = (time.monotonic(), res)
+    print(f"lien testé : {'lisible' if res[0] else 'illisible'} : {url}", flush=True)
+    return res
+
+
+def verifier_lien(url):
+    """(lisible, texte) pour la page : forme, format MP3, puis décodage."""
+    url = url.strip()
+    if not url:
+        return False, "lien vide"
+    if lien_invalide(url):
+        return False, lien_invalide(url)
+    refus = formats_refuses({"boutons": {n: {"url": url if n == BOUTONS[0] else ""} for n in BOUTONS}})
+    if refus:
+        return False, refus[0].split(" : ", 1)[1]
+    return tester_lien_garde(url)
+
+
 def tester_liens(r):
     """{n: (lisible, texte)} pour chaque lien non vide, testés en parallèle."""
     liens = {n: r["boutons"][n]["url"] for n in BOUTONS if r["boutons"][n]["url"]}
     if not liens:
         return {}
     with ThreadPoolExecutor(max_workers=len(liens)) as ex:
-        futurs = {n: ex.submit(tester_lien, u) for n, u in liens.items()}
+        futurs = {n: ex.submit(tester_lien_garde, u) for n, u in liens.items()}
     return {n: f.result() for n, f in futurs.items()}
 
 
@@ -334,7 +383,23 @@ SCRIPT = """function ecouter(n){var a=document.getElementById('a'+n),
 b=document.getElementById('e'+n),u=document.getElementById('url'+n).value.trim();
 if(!a.paused){a.pause();a.removeAttribute('src');a.load();b.textContent='Écouter ici';return;}
 if(!u)return;a.src=u;b.textContent='Arrêter';a.play().catch(function(e){
-b.textContent='Écouter ici';alert('Lecture impossible dans ce navigateur : '+e.message);});}"""
+b.textContent='Écouter ici';alert('Lecture impossible dans ce navigateur : '+e.message);});}
+var minuteurs={};
+function verifier(n){var u=document.getElementById('url'+n).value.trim(),
+z=document.getElementById('t'+n);if(!u){z.className='test';z.textContent='';return;}
+z.className='test';z.textContent='Test du lien par le boîtier…';
+var x=new XMLHttpRequest();x.open('GET','/tester?url='+encodeURIComponent(u));
+x.setRequestHeader('X-SpotySalon','1');x.timeout=25000;
+x.onload=function(){if(document.getElementById('url'+n).value.trim()!==u)return;
+try{var r=JSON.parse(x.responseText);z.className='test '+(r.ok?'ok':'ko');
+z.textContent=(r.ok?'✓ ':'✗ ')+r.texte;}catch(e){z.className='test ko';
+z.textContent='✗ réponse du boîtier illisible';}};
+x.onerror=x.ontimeout=function(){z.className='test ko';z.textContent='✗ boîtier injoignable';};
+x.send();}
+function planifier(n){clearTimeout(minuteurs[n]);minuteurs[n]=setTimeout(function(){verifier(n);},800);}
+window.addEventListener('load',function(){['2','3','4'].forEach(function(n){
+var c=document.getElementById('url'+n);c.addEventListener('input',function(){planifier(n);});
+if(!document.getElementById('t'+n).textContent)verifier(n);});});"""
 
 
 def page(r, erreurs=(), etat="", resultats=None):
@@ -350,7 +415,7 @@ def page(r, erreurs=(), etat="", resultats=None):
 <label for="url{n}">Lien du flux</label>
 <input type="url" id="url{n}" name="url{n}" maxlength="{URL_MAX}" placeholder="http://…mp3" value="{e(b['url'])}">
 <div class="ligne"><button type="button" class="petit" id="e{n}" onclick="ecouter('{n}')">Écouter ici</button>
-<audio id="a{n}" preload="none"></audio>{resultat_html(resultats.get(n))}</div>
+<audio id="a{n}" preload="none"></audio></div>{resultat_html(n, resultats.get(n))}
 </fieldset>"""
     liste = "".join(f"<li>{e(x)}</li>" for x in erreurs)
     bloc_err = f'<ul class="ko">{liste}</ul>' if erreurs else ""
@@ -374,11 +439,11 @@ def page(r, erreurs=(), etat="", resultats=None):
 <input type="number" id="volume" name="volume" min="0" max="100" value="{e(r['volume_radio'])}">
 <p class="aide">Volume des radios en direct, appliqué aussi à la radio en cours.</p>
 </fieldset>
-<div class="ligne"><button type="submit" name="action" value="enregistrer">Enregistrer</button>
-<button type="submit" name="action" value="tester">Tester sur le boîtier</button></div>
-<p class="aide">« Tester sur le boîtier » fait décoder quelques secondes de chaque lien par
-le lecteur du boîtier, sans son et sans rien enregistrer ; « Écouter ici » joue le flux
-sur cet appareil (un navigateur lit aussi des formats que le boîtier refuse).</p>
+<button type="submit">Enregistrer</button>
+<p class="aide">Chaque lien est testé par le lecteur du boîtier dès qu'il est saisi
+(quelques secondes décodées, sans son) : ✓ lisible, ✗ illisible ; un lien illisible
+n'est pas enregistré. « Écouter ici » joue le flux sur cet appareil (un navigateur lit
+aussi des formats que le boîtier refuse).</p>
 </form>
 <p class="aide">Liens de flux : MP3 seulement, lien direct (par exemple sur
 fluxradios.com, ou http://icecast.radiofrance.fr/franceinter-midfi.mp3).
@@ -389,11 +454,12 @@ sur la carte SD à chaque enregistrement.</p>
 </body></html>"""
 
 
-def resultat_html(res):
+def resultat_html(n, res):
+    """Zone du résultat de test du lien de BPn, remplie par la page (JS)."""
     if not res:
-        return ""
+        return f'<p class="test" id="t{n}"></p>'
     lisible, texte = res
-    return f'<p class="test {"ok" if lisible else "ko"}">{"✓" if lisible else "✗"} {e(texte)}</p>'
+    return f'<p class="test {"ok" if lisible else "ko"}" id="t{n}">{"✓" if lisible else "✗"} {e(texte)}</p>'
 
 
 def etat_html(etat):
@@ -441,8 +507,27 @@ class Page(BaseHTTPRequestHandler):
         if self.command != "HEAD":
             self.wfile.write(donnees)
 
+    def envoyer_json(self, code, d):
+        donnees = json.dumps(d, ensure_ascii=False).encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(donnees)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(donnees)
+
     def do_GET(self):
-        if urllib.parse.urlsplit(self.path).path != "/":
+        parties = urllib.parse.urlsplit(self.path)
+        if parties.path == "/tester" and self.command == "GET":
+            # En-tête propre à la page : une autre page web ne peut pas
+            # l'ajouter sans autorisation (CORS), donc ne peut pas faire
+            # lire un lien par le boîtier (R10)
+            if self.headers.get("X-SpotySalon") != "1":
+                return self.envoyer_json(403, {"ok": False, "texte": "demande refusée"})
+            url = urllib.parse.parse_qs(parties.query).get("url", [""])[0]
+            lisible, texte = verifier_lien(url)
+            return self.envoyer_json(200, {"ok": lisible, "texte": texte})
+        if parties.path != "/":
             return self.envoyer(404, "<p>Page inconnue</p>")
         self.envoyer(200, page(lire_reglages(), etat=etat_enregistrement()))
 
@@ -463,7 +548,6 @@ class Page(BaseHTTPRequestHandler):
             return self.envoyer(413, "<p>Demande trop grande</p>")
         corps = self.rfile.read(taille).decode("utf-8", errors="replace")
         saisie = depuis_formulaire(corps)
-        tester = urllib.parse.parse_qs(corps).get("action", [""])[0] == "tester"
         r, err = valider(saisie)
         if not err:
             err = formats_refuses(r)
@@ -472,14 +556,13 @@ class Page(BaseHTTPRequestHandler):
             # D-21 : chaque lien est décodé par le lecteur du boîtier
             resultats = tester_liens(r)
             print(f"liens testés : { {n: ok for n, (ok, _) in resultats.items()} }", flush=True)
-            if not tester:
-                err = [f"BP{n} : {t}" for n, (ok, t) in sorted(resultats.items()) if not ok]
-        if err or tester:
+            err = [f"BP{n} : {t}" for n, (ok, t) in sorted(resultats.items()) if not ok]
+        if err:
             affiche = lire_reglages()
             affiche["veille"] = saisie["veille"] if saisie["veille"] == "jamais" else (entier(saisie["veille"]) or VEILLE_DEFAUT)
             affiche["volume_radio"] = saisie["volume_radio"]
             affiche["boutons"] = saisie["boutons"]
-            return self.envoyer(400 if err else 200, page(affiche, erreurs=err, resultats=resultats))
+            return self.envoyer(400, page(affiche, erreurs=err, resultats=resultats))
         try:
             ecrire_atomique(DEMANDE, en_json(r))
         except OSError as ex:
@@ -495,7 +578,7 @@ class Page(BaseHTTPRequestHandler):
             print(f"{self.client_address[0]} {fmt % args}", flush=True)
 
 
-class Serveur(HTTPServer):
+class Serveur(ThreadingHTTPServer):
     """IPv6 et IPv4 sur le même port : raspotify.local répond en IPv6 au PC."""
     address_family = socket.AF_INET6
 
@@ -510,7 +593,7 @@ class Serveur(HTTPServer):
 def creer_serveur(hote="::", port=PORT):
     if ":" in hote:
         return Serveur((hote, port), Page)
-    return HTTPServer((hote, port), Page)
+    return ThreadingHTTPServer((hote, port), Page)
 
 
 def web():
