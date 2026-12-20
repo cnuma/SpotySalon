@@ -2,7 +2,7 @@
 # -----------------------------------------------------------------------------
 # Projet    : SpotySalon
 # Fichier   : tools/test_facade.py (lancé sur le PC, jamais installé)
-# Version   : v1.6  (2026-12-20)
+# Version   : v1.7  (2026-12-20)
 # Signature : #cNumaProd
 # Journal   : v1.0 logique de facade.py simulée (faux GPIO, faux meta.env) et
 #             CRC comparé à nano/README.md (T16, test F1)
@@ -14,6 +14,7 @@
 #             v1.5 phase du démarrage écrite pour l'écran (T35, D-25)
 #             v1.6 radio en cours comptée comme une lecture, surbrillance
 #                  qui suit la radio en cours (T20, D-17, D-21)
+#             v1.7 appuis demandés par la page d'accueil (T38, D-29)
 # Usage     : python tools/test_facade.py . <dossier temporaire vide>
 # -----------------------------------------------------------------------------
 import sys, os, importlib.util, time
@@ -23,6 +24,7 @@ os.environ["FACADE_RUN_DIR"] = tmp + "/run"
 os.environ["FACADE_META"] = tmp + "/rl/meta.env"
 os.environ["FACADE_REGLAGES"] = tmp + "/reglages.json"
 os.environ["FACADE_RADIO"] = tmp + "/run/radio"
+os.environ["FACADE_APPUI_PAGE"] = tmp + "/web-appui"
 os.environ.pop("FACADE_INACTIVITE_S", None)
 spec = importlib.util.spec_from_file_location("facade", racine + "/rootfs/usr/local/bin/facade.py")
 f = importlib.util.module_from_spec(spec); spec.loader.exec_module(f)
@@ -224,5 +226,40 @@ radio_b("connexion", "2"); fa.dernier_meta = 0; fa.passe()
 verif("radio BP2 en connexion : surbrillance 2", fa.surbrillance == 2)
 radio_b("lecture", "2", age=60); fa.dernier_meta = 0; fa.passe()
 verif("état de radio périmé : surbrillance effacée", fa.surbrillance == 255)
+# --- v1.7 : appuis demandés par la page d'accueil (T38, D-29) ---
+ident = [0]
+def page(demande, age=0):
+    ident[0] += 1
+    open(tmp+"/web-appui","w").write(f"APPUI={demande}\nID=id{ident[0]}\nUPDATED_TS={int(time.time()) - age}\n")
+def passe_page():
+    fa.dernier_appui_page = 0; fa.passe()
+page("2")
+L = Faux(); fa = f.Facade(L, pret=lambda: True)
+appuis0 = fa.appuis; passe_page()
+verif("page : demande déjà là au démarrage du service, pas rejouée", fa.appuis == appuis0 and fa.etat == "veille")
+radio_b("arret", "")
+r = fa.reveils; n = len(L.trames); page("3"); passe_page()
+verif("page BP3 en veille : marche (réveil), surbrillance 3, ETAT 1", fa.etat == "marche" and fa.reveils == r+1
+      and L.trames[n:n+2] == [(3,3),(1,1)])
+verif("page BP3 : fichier bouton BOUTON=3 pour radio.py", "BOUTON=3" in lire_bp())
+n = len(L.trames); passe_page(); passe_page()
+verif("page : même demande relue, traitée une seule fois", not any(t[0] == 3 for t in L.trames[n:]))
+a = fa.appuis; page("4", age=30); passe_page()
+verif("page : demande de plus de 10 s ignorée", fa.appuis == a)
+for d in ("5", "1", "", "x"):
+    page(d); passe_page()
+verif("page : demandes inconnues (5, 1, vide, x) ignorées", fa.appuis == a)
+radio_b("arret", ""); page("arret"); passe_page()
+verif("page arret sans radio en cours : rien", fa.appuis == a)
+radio_b("lecture", "2"); page("arret"); passe_page()
+verif("page arret pendant la radio BP2 : second appui sur BP2", fa.appuis == a+1 and "BOUTON=2" in lire_bp())
+pret = [False]
+L = Faux(); fa = f.Facade(L, pret=lambda: pret[0], phase=lambda: "heure")
+a = fa.appuis; page("2"); fa.dernier_pret = 0; fa.passe(); fa.passe()
+verif("page pendant l'attente de l'heure : ignorée", fa.appuis == a and fa.etat == "veille")
+pret[0] = True; fa.dernier_pret = 0; fa.passe(); passe_page()
+verif("page : demande faite pendant l'attente non rejouée après", fa.appuis == a)
+os.remove(tmp+"/web-appui"); passe_page()
+verif("page : fichier absent (reglages-web arrêté), rien", fa.appuis == a)
 print("RESULTAT", "OK" if ok else "KO")
 sys.exit(0 if ok else 1)

@@ -2,7 +2,7 @@
 # -----------------------------------------------------------------------------
 # Project   : Spotify LCD Hook for Librespot (Raspberry Pi)
 # File      : /usr/local/bin/spotify-event.sh
-# Version   : v1.5  (2026-12-17)
+# Version   : v1.6  (2026-12-20)
 # Signature : #cNumaProd
 # Changelog : v1.0 init; v1.1 meta.env stable; v1.2 volume & seek update;
 #             v1.3 polish logging + keep last good fields when partial events
@@ -14,6 +14,10 @@
 #             v1.5 LIBRESPOT_PID in meta.env (idle screen when librespot is
 #                  gone, D-08); a new librespot instance makes the old state
 #                  stale (stopped); ppid logged for debugging
+#             v1.6 COVER_URL in meta.env: album cover for the home page
+#                  (T38, D-29), taken from librespot's COVERS on
+#                  track_changed (640 px image when present), https only,
+#                  kept on other events
 # Called by  : librespot (raspotify) via LIBRESPOT_ONEVENT in /etc/raspotify/conf
 # -----------------------------------------------------------------------------
 
@@ -41,7 +45,7 @@ flock -w 2 9 || true
   echo "ts=$(date -Is)"
   echo "event=$EVENT"
   echo "ppid=$PPID comm=$(cat /proc/$PPID/comm 2>/dev/null)"
-  env | grep -E '^(NAME|ARTISTS|ALBUM|DURATION_MS|POSITION_MS|PLAYER_EVENT|TRACK_ID|URI|VOLUME)=' || true
+  env | grep -E '^(NAME|ARTISTS|ALBUM|DURATION_MS|POSITION_MS|PLAYER_EVENT|TRACK_ID|URI|VOLUME|COVERS)=' || true
   echo "-----"
 } >> "$LOG_FILE"
 if [ "$(wc -l < "$LOG_FILE")" -gt $((LOG_MAX_LINES * 2)) ]; then
@@ -82,6 +86,7 @@ OLD_POS="$(get_meta POSITION_MS)"
 OLD_VOL="$(get_meta VOLUME)"
 OLD_STATE="$(get_meta STATE)"
 OLD_TS="$(get_meta UPDATED_TS)"
+OLD_COVER="$(get_meta COVER_URL)"
 
 # --- librespot instance (D-08) -----------------------------------------------
 # librespot runs this hook directly, so $PPID is librespot. If not (shell in
@@ -141,6 +146,22 @@ else
 fi
 NEW_VOL="${VOL_RAW:-$OLD_VOL}"
 
+# Cover (T38): COVERS is one URL per line (several sizes); prefer the 640 px
+# one (Spotify image id ...b273...), else the first. Strict charset: the home
+# page puts it in an <img src>.
+if [ "${EVENT:-}" = "track_changed" ]; then
+  NEW_COVER=""
+  set -f
+  for u in ${COVERS:-}; do
+    [[ "$u" =~ ^https://[A-Za-z0-9._~/%-]+$ ]] || continue
+    [ -z "$NEW_COVER" ] && NEW_COVER="$u"
+    case "$u" in *b273*) NEW_COVER="$u" ;; esac
+  done
+  set +f
+else
+  NEW_COVER="$OLD_COVER"
+fi
+
 if is_int "$NEW_DUR" && [ "$NEW_DUR" -gt 0 ] && [ "$NEW_POS" -gt "$NEW_DUR" ]; then
   NEW_POS="$NEW_DUR"
 fi
@@ -156,6 +177,7 @@ fi
   echo "UPDATED_TS=${NOW}"
   echo "VOLUME=${NEW_VOL:-0}"
   echo "LIBRESPOT_PID=${LS_PID}"
+  echo "COVER_URL=${NEW_COVER}"
 } > "$META_FILE.tmp" && chmod 644 "$META_FILE.tmp" && mv -f "$META_FILE.tmp" "$META_FILE"
 
 exit 0

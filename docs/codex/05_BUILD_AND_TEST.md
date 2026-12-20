@@ -416,7 +416,26 @@ démarrage remonte la couche en lecture seule ; les réglages sont déjà
 écrits).
 
 Sur le PC : `python tools/test_reglages.py . <dossier temporaire vide>`
-(page sur 127.0.0.1, sauvegarde sur une fausse couche).
+(page sur 127.0.0.1, sauvegarde sur une fausse couche ; depuis v1.5, page
+d'accueil avec faux fichiers d'état et faux `amixer`, `REGLAGES_AMIXER`).
+
+Page d'accueil (T38, D-29) : `http://raspotify.local/`, réglages sur
+`http://raspotify.local/reglages`. Le déploiement change `reglages.py`,
+`facade.py`, le hook et `reglages-web.service` : `deploy-install.sh`
+redémarre `reglages-web` et `facade` ; **le redémarrage de `facade` remet
+le boîtier en veille (D-12), donc éteint l'ampli** ; le hook est relu par
+librespot au prochain événement, sans coupure. Au redémarrage de
+`reglages-web`, le volume général passe à −30 dB si rien ne joue (D-30) :
+déployer musique arrêtée le met donc à −30 dB tout de suite. Contrôles sur le Pi :
+
+```bash
+systemctl status reglages-web facade --no-pager -n 5
+ps -o user,group,supgrp,args -C python3 | grep reglages   # attendu : audio
+amixer -c 1 sget 'D10s '                                  # volume général
+grep COVER_URL /run/librespot/meta.env                    # après un changement de morceau
+cat /run/reglages-web/appui 2>/dev/null                   # dernier appui de la page
+journalctl -u reglages-web -u facade -b --no-pager -n 30 | grep -E 'page|appui|volume'
+```
 
 ## Essai du mélangeur dmix (T20, D-20)
 

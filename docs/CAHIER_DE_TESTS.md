@@ -226,6 +226,30 @@ v1.5 (fusionnée dans `main` en 1.18.0). Journal : `journalctl -u radio -b --no-
 | R34 | Page de réglage : correction −6 dB, Enregistrer, pendant une radio | Radio environ deux fois moins forte quelques secondes après, sans coupure ; journal : `correction -6 dB` ; régler ensuite la valeur qui égalise radio et Spotify à l'oreille, la noter ici | `feature/radios` | OK le 20 déc. 2026 : niveaux jugés égaux, correction laissée à 0 dB ; à revoir à l'usage |
 | R19 | Station dont le flux donne le titre (ICY, par exemple une station de fluxradios.com) | Ligne 2 : titre en cours, qui défile s'il dépasse 16 caractères | — (Radio France ne donne pas de titre) |  |
 
+## U — Page d'accueil (T38, D-29, D-30)
+
+`reglages.py` v1.6, `facade.py` v1.7, `spotify-event.sh` v1.6,
+`reglages-web.service` (groupe `audio`), fusionnée dans `main` en 1.19.0. Journaux : `journalctl -u
+reglages-web -u facade -b --no-pager -n 30`. Volume général de départ :
+−30 dB sauf lecture en cours (D-30).
+
+| Code | Action | Attendu | Bloque la fusion de | OK / KO, date |
+|---|---|---|---|---|
+| U1 | Sur le PC : `python tools/test_reglages.py . <dossier temporaire>` | `RESULTAT OK` (91 contrôles, dont page d'accueil, `/etat` Spotify, pause, radio, rien, état périmé, pochette piégée retirée ; `/volume` et `/bouton` : en-tête et origine exigés, bornes, faux `amixer` en panne ; volume de départ D-30 : réglé à 97 sans lecture, laissé en lecture, en pause ou radio, échec sans DAC) | `feature/page-accueil` (fusionnée) | OK 20 déc. 2026 (PC) ; contre-épreuve : sans le contrôle de l'en-tête de `/volume` et `/bouton`, 11 contrôles échouent |
+| U2 | Sur le PC : `python tools/test_facade.py . <dossier temporaire>` | `RESULTAT OK` (85 contrôles, dont appui de la page traité comme BP2 à BP4, réveil, demande non rejouée, demande de plus de 10 s ou pendant l'attente ignorée, « arret » = second appui) | `feature/page-accueil` (fusionnée) | OK 20 déc. 2026 (PC) |
+| U3 | Sur le PC : hook simulé (`05_BUILD_AND_TEST.md`) avec `COVERS` de trois images, puis un événement de volume, puis une adresse piégée | `COVER_URL` = l'image `…b273…` (640 px) ; gardée sur l'événement de volume ; adresse piégée : `COVER_URL` vide ; sortie 0 | `feature/page-accueil` (fusionnée) | OK 20 déc. 2026 (PC) |
+| U4 | Après le déploiement : `systemctl status reglages-web facade --no-pager -n 5` ; `id` du processus de la page : `ps -o user,group,supgrp -C python3` | Les deux actifs ; la page a le groupe `audio` | `feature/page-accueil` (fusionnée) | non rapporté à part ; couvert par U5 à U14 OK (page servie, volume réglé par `amixer`) |
+| U5 | `http://raspotify.local/` pendant un morceau Spotify, depuis le téléphone puis le PC | Pochette, titre, artiste, album, avance du morceau ; mise à jour en moins de 3 s au changement de morceau et à la pause (« en pause ») | `feature/page-accueil` (fusionnée) | OK 20 déc. 2026 (retour du propriétaire) |
+| U6 | Boîtier en veille : appui sur une station de la page | Boîtier en marche, ampli allumé, LED du bouton en surbrillance, radio jouée ; la page affiche la station puis le titre ou « En direct » ; journal de `facade` : `page : 2`, puis `bouton BP2` | `feature/page-accueil` (fusionnée) | OK 20 déc. 2026 (retour du propriétaire) |
+| U7 | Radio en cours : « Arrêter la radio » sur la page ; refaire avec Spotify lancé avant la radio | Radio arrêtée, surbrillance effacée ; Spotify de nouveau audible (comme un second appui) ; bouton « Arrêter la radio » caché | `feature/page-accueil` (fusionnée) | OK 20 déc. 2026 (retour du propriétaire) |
+| U8 | Curseur « Volume général » bougé pendant Spotify, puis pendant une radio ; `amixer -c 1 sget 'D10s '` | Le son suit, sans coupure ni craquement ; valeur d'`amixer` = celle de la page ; journal de la page : `volume général : …` au relâchement | `feature/page-accueil` (fusionnée) | OK 20 déc. 2026 (retour du propriétaire) |
+| U9 | Volume général de départ (D-30) : a) `sudo reboot`, puis `amixer -c 1 sget 'D10s '` ; b) pendant un morceau Spotify, volume réglé à une autre valeur sur la page, puis `sudo systemctl restart reglages-web` | a) `Playback 97 [76%] [-30.00dB]`, journal : `volume général de départ : 97 (-30 dB)` ; b) valeur de la page gardée, son sans saut, journal : `volume général laissé à … : lecture en cours` | `feature/page-accueil` (fusionnée) | OK 20 déc. 2026 (retour du propriétaire) |
+| U10 | Deux appareils ouverts sur la page ; bouger le curseur sur l'un | L'autre suit en moins de 3 s | `feature/page-accueil` (fusionnée) | OK 20 déc. 2026 (retour du propriétaire) |
+| U11 | `http://raspotify.local/reglages` : enregistrer un réglage (non-régression de W6) | Message vert, retour sur `/reglages` ; lien « Accueil » qui ramène à la page d'accueil | `feature/page-accueil` (fusionnée) | OK 20 déc. 2026 (retour du propriétaire) |
+| U12 | Pendant tous ces essais | Musique jamais coupée par la page ou le hook (P2) ; écran LCD inchangé (morceau, radio) | `feature/page-accueil` (fusionnée) | OK 20 déc. 2026 (retour du propriétaire) |
+| U13 | Page d'accueil ouverte, au repos : `ps -o pid,%cpu,rss,etime,args -C python3` (G6) | `reglages-web` : quelques % d'un cœur au plus, quelques Mo ; chiffres notés au checkpoint | `feature/page-accueil` (fusionnée) | OK 20 déc. 2026 (retour du propriétaire) |
+| U14 | Depuis le PC : `curl -s -o NUL -w "%{http_code}" http://raspotify.local/etat` puis `curl -s -X POST -d n=2 http://raspotify.local/bouton -w "%{http_code}"` | `403` les deux fois, rien ne se passe sur le boîtier (en-tête de la page absent, R10) | `feature/page-accueil` (fusionnée) | OK 20 déc. 2026 (retour du propriétaire) |
+
 ## Q — Qualité audio Spotify (D-22)
 
 Configuration modifiée à la main sur le Pi (hors déploiement). Contrôles en
@@ -335,3 +359,4 @@ sans redémarrer le Nano (`DtrEnable` à faux, `05_BUILD_AND_TEST.md`).
 | 20 déc. 2026 | `feature/nano-attente-heure` `0e13b3c` (Nano v1.12, 168), puis v1.10 (328) | démarrage à froid (F2, H3) | KO (retour du propriétaire) : Nano figé à la mise sous tension avec v1.12 sur le 168 puis v1.10 sur un 328, reset nécessaire ; cause : câblage de la carte d'interface après les soudures de D7 et D4 (`09_PIEGES.md`) ; OK après reprise du câblage, v1.10 sur le 328 ; v1.12 remise sur le 328, démarrage confirmé par le propriétaire | N2, N3, L1 à L5 |
 | 20 déc. 2026 | `feature/nano-attente-heure` `aa88a9a` (Nano v1.12, 328, f1) | L2, entrée de l'ampli | KO (retour du propriétaire) : ampli sans réaction en f1, ni avec la sortie IR OUT du DVD branchée directement ; entrée « Remote IR Input » hors service ; seconde LED sur la façade (T30) posée, l'ampli obéit bien | T31 abandonnée (D-27) ; I10, I11 sur `docs/ir-deux-diodes` |
 | 20 déc. 2026 | `feature/nano-attente-heure` `a862a8a` (Nano v1.12, 328) | N3, H6 | OK (retour du propriétaire) | fusion de la branche dans `main` |
+| 20 déc. 2026 | `feature/page-accueil` `57e51e5` (déployée, protection ouverte puis refermée) | U5 à U14 (dont U9 : −30 dB au démarrage, volume laissé pendant une lecture) | OK (retour du propriétaire) | fusion dans `main` en 1.19.0 |

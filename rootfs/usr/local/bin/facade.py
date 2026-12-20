@@ -2,7 +2,7 @@
 # -----------------------------------------------------------------------------
 # Project   : SpotySalon - face avant : veille / marche, liaison Pi -> Nano
 # File      : /usr/local/bin/facade.py
-# Version   : v1.6  (2026-12-20)
+# Version   : v1.7  (2026-12-20)
 # Signature : #cNumaProd
 # Changelog : v1.0 état veille / marche tenu par le Pi (D-10, D-12) : bouton
 #                  M/A (GPIO17), passage en marche quand une lecture démarre,
@@ -29,6 +29,12 @@
 #                lecture (pas de veille automatique, passage en marche) ; la
 #                surbrillance suit la radio en cours, effacée quand elle
 #                s'arrête, 3 s après un appui pour laisser radio.py répondre
+#           v1.7 boutons de la page d'accueil (T38, D-29) : une demande
+#                déposée par reglages.py dans /run/reglages-web/appui est
+#                traitée comme un appui sur BP2 à BP4 (réveil, surbrillance,
+#                /run/spotysalon/bouton) ; « arret » vaut un second appui
+#                sur la station en cours ; demande de plus de 10 s, ou
+#                pendant l'attente de l'heure, ignorée
 # -----------------------------------------------------------------------------
 # Seul propriétaire de GPIO17, GPIO11, GPIO9, GPIO10 et GPIO22 (G2). Python du
 # système : il faut python3-libgpiod (API v1), absent de /opt/lcd-venv. Ne touche jamais à
@@ -55,6 +61,10 @@ BOUTON_FILE = f"{RUN_DIR}/bouton"
 META_FILE   = os.environ.get("FACADE_META", "/run/librespot/meta.env")
 RADIO_FILE  = os.environ.get("FACADE_RADIO", "/run/spotysalon-radio/etat")
 RADIO_VIEUX_S = 15        # radio.py réécrit son état toutes les 5 s
+# T38 : appuis demandés par la page d'accueil (reglages-web, seul à l'écrire)
+APPUI_PAGE_FILE = os.environ.get("FACADE_APPUI_PAGE", "/run/reglages-web/appui")
+APPUI_PAGE_PERIODE_S = 0.25
+APPUI_PAGE_VIEUX_S = 10.0
 SURBRILLANCE_DELAI_S = 3.0  # après un appui, temps laissé à radio.py (D-21)
 # Écrit par systemd-timesyncd à la première synchronisation (D-24)
 HEURE_OK_FILE = "/run/systemd/timesync/synchronized"
@@ -273,6 +283,17 @@ def ecrire_bouton(n, appuis):
     os.replace(tmp, BOUTON_FILE)
 
 
+def lire_appui_page():
+    """(identifiant, demande, âge en s) de la dernière demande de la page ;
+    identifiant vide si aucune ou illisible."""
+    d = lire_meta(APPUI_PAGE_FILE)
+    try:
+        age = time.time() - int(d.get("UPDATED_TS", ""))
+    except ValueError:
+        return "", "", 0.0
+    return d.get("ID", ""), d.get("APPUI", ""), age
+
+
 class Antirebond:
     """Vrai une seule fois par appui validé (ANTIREBOND passes stables)."""
 
@@ -313,6 +334,8 @@ class Facade:
         self.appuis = 0
         self.surbrillance = SANS_SURBRILLANCE
         self.dernier_bouton = -SURBRILLANCE_DELAI_S   # aucun appui récent
+        self.appui_page = lire_appui_page()[0]    # une ancienne demande n'est pas rejouée
+        self.dernier_appui_page = 0.0
         self.inactivite = lire_inactivite()
         self.date_reglages = date_reglages()
         self.dernier_reglages = time.monotonic()
@@ -350,6 +373,27 @@ class Facade:
         self.derniere_activite = time.monotonic()  # D-14 : le délai repart
         self.changer("marche", f"bouton BP{n}")
 
+    def traiter_appui_page(self):
+        ident, demande, age = lire_appui_page()
+        if not ident or ident == self.appui_page:
+            return
+        self.appui_page = ident
+        if age > APPUI_PAGE_VIEUX_S:
+            print(f"page : demande « {demande} » trop ancienne, ignorée", flush=True)
+            return
+        if demande == "arret":
+            n = bouton_radio(lire_radio())
+            if n == SANS_SURBRILLANCE:
+                print("page : arrêt demandé, aucune radio en cours", flush=True)
+                return
+        elif demande.isdigit() and int(demande) in BOUTONS:
+            n = int(demande)
+        else:
+            print(f"page : demande « {demande[:20]} » inconnue, ignorée", flush=True)
+            return
+        print(f"page : {demande}", flush=True)
+        self.bouton(n)
+
     def envoyer_etat(self):
         self.lignes.envoyer(CMD_ETAT, 1 if self.etat == "marche" else 0)
         self.dernier_vivant = time.monotonic()
@@ -365,6 +409,7 @@ class Facade:
             self.boutons[n].stable = 0
         if maintenant - self.dernier_pret >= PRET_PERIODE_S:
             self.dernier_pret = maintenant
+            self.appui_page = lire_appui_page()[0]    # D-24 : ignorée pendant l'attente
             if self.pret():
                 self.attente = False
                 self.dernier_niveau = self.dernier_vivant = 0.0   # tout part dans cette même passe
@@ -403,6 +448,11 @@ class Facade:
         for n, appuye in self.lignes.boutons_appuyes().items():
             if self.boutons[n].appui_valide(appuye):
                 self.bouton(n)
+
+        # Boutons de la page d'accueil (T38) : comme un appui réel
+        if maintenant - self.dernier_appui_page >= APPUI_PAGE_PERIODE_S:
+            self.dernier_appui_page = maintenant
+            self.traiter_appui_page()
 
         # Lecture lancée depuis le téléphone : passage en marche (D-10)
         if maintenant - self.dernier_meta >= META_PERIODE_S:
