@@ -142,7 +142,7 @@ passer par SPI1 (T13). Liste des broches libres : `06_EVOLUTION.md`.
 | D2 | alimentation du Pi (1 = alimenté), par Q7 et l'IRF4905 |
 | D3, D5, D6, D9, D10, D11 | LED des boutons BP1, BP2, BP3, BP4, BP5, M/A (MLI, par Q1 à Q6) |
 | D4 | émetteur infrarouge (porteuse 38 kHz produite par le programme) |
-| D7 | liaison filaire vers la prise « Remote IR Input » de l'ampli, même code sans porteuse, par 220 Ω (v1.11, T31, D-23) |
+| D7 | liaison filaire vers la prise « Remote IR Input » de l'ampli, même code sans porteuse, par 220 Ω (v1.11, T31, D-23 ; abandonnée, D-27 : sans effet tant que rien n'y est branché) |
 | A7 | liaison depuis le Pi (ligne de BP1), entrée analogique seulement |
 | A0 à A3, A6 | lignes des boutons M/A, BP5, BP4, BP3, BP2 : câblées, non lues |
 | D0, D1 | port série par USB (115200 bauds) : journal et commandes de test |
@@ -176,7 +176,11 @@ série avec DTR redémarre le Nano, donc coupe le Pi (R9).
 
 ![Diode déportée D1′ : ajout sur la carte et pose sur l'ampli](../images/ir_diode_deportee.svg)
 
-### Liaison filaire vers l'ampli (T31, D-23)
+### Liaison filaire vers l'ampli (T31, D-23, abandonnée)
+
+Abandonnée le 20 déc. 2026 (D-27) : la prise « Remote IR Input » de cet
+AVR 235 est hors service ; l'ampli est commandé par la seconde LED D1′
+(T30). Montage décrit pour mémoire, connectique encore en place.
 
 ![Liaison filaire du Nano vers la prise Remote IR Input de l'ampli](../images/ir_filaire.svg)
 

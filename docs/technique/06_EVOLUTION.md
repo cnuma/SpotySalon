@@ -40,7 +40,7 @@ M/A : un écran sur SPI1 utilise la sélection 0 (GPIO18) ou 2 (GPIO16).
 
 | Ressource | Libre |
 |---|---|
-| Broches | D7, D8, D12, D13 (LED de la carte) ; A4, A5 (I2C matériel) |
+| Broches | D7 (encore pilotée par la liaison filaire abandonnée, D-27), D8, D12, D13 (LED de la carte) ; A4, A5 (I2C matériel) |
 | Lignes des boutons | A0 à A3 et A6 sont câblées aux boutons et peuvent être lues ; le programme ne les lit pas |
 | Mémoire | programme : 7 694 octets sur 14 336 ; RAM : 344 octets sur 1 024 (v1.10) |
 | Liaison Pi → Nano | commandes `0x05` et suivantes libres ; `0x03` SURBRILLANCE (D-18) et `0x04` ATTENTE (D-24 ; animation du Nano en v1.12, T34) utilisées par `facade.py` |

@@ -23,7 +23,7 @@ recopier (G14).
 
 ## Tenue à jour
 
-État décrit : `main` en version 1.16.2 (20 déc. 2026).
+État décrit : `main` en version 1.17.0 (20 déc. 2026).
 
 - Une évolution qui change ce qui est décrit ici met à jour la page dans le
   même commit (G12), au même titre que `00_CONTEXT.md`.
