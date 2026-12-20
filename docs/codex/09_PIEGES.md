@@ -207,3 +207,14 @@ n'en recopie aucun. Un piège qui ne vaut plus est barré, avec sa date.
   fusionnée dans sa copie distante). Branche restaurée depuis son commit.
   Supprimer seulement après `git merge-base --is-ancestor <branche>
   origin/main`, dans une commande à part.
+- **Numéros pris en parallèle sur deux branches** (20 déc. 2026) :
+  `feature/radios` avait créé D-22, D-23 et T30 pendant que `main` les
+  attribuait à d'autres sujets ; renumérotés D-28, D-29 et T38 à la
+  fusion, dans le code comme dans la documentation. Un numéro de décision
+  ou de sujet créé sur une branche est inscrit tout de suite comme
+  « pris » dans l'en-tête de `02_DECISIONS.md` ou de `TODO.md` sur `main`.
+- **Déploiements croisés depuis deux branches** (20 déc. 2026) :
+  `deploy.ps1` lancé depuis une branche installe ses propres versions des
+  fichiers communs (`facade.py`, `lcd-watcher.py`) et efface celles de
+  l'autre branche déjà déployée ; `-Verifier` depuis `main` le montre.
+  Après une fusion, redéployer `main`.
