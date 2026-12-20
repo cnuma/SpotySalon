@@ -1,0 +1,118 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1020" height="560" viewBox="0 0 1020 560" font-family="Arial, Helvetica, sans-serif" font-size="14">
+  <title>SpotySalon - diode infrarouge déportée D1′ près de l'ampli AVR 235 (T30)</title>
+  <rect width="1020" height="560" fill="#ffffff"/>
+
+  <!-- ===================== Ajout sur la petite carte (gauche) ===================== -->
+  <text x="20" y="28" font-size="18" font-weight="bold">Ajout sur la petite carte</text>
+  <g stroke="#000000" stroke-width="2" fill="none">
+    <!-- +5V : même point que le haut de R1 -->
+    <line x1="60" y1="80" x2="200" y2="80" stroke="#c00000"/>
+    <circle cx="60" cy="80" r="4" fill="#ffffff" stroke="#c00000"/>
+    <circle cx="120" cy="80" r="3.5" fill="#c00000" stroke="#c00000"/>
+    <!-- Branche existante R1 + D1 (grisée) -->
+    <g stroke="#999999">
+      <line x1="120" y1="80" x2="120" y2="100"/>
+      <rect x="110" y="100" width="20" height="44" fill="#ffffff"/>
+      <line x1="120" y1="144" x2="120" y2="160"/>
+      <polygon points="106,160 134,160 120,182" fill="#ffffff"/>
+      <line x1="106" y1="182" x2="134" y2="182"/>
+      <line x1="120" y1="182" x2="120" y2="300"/>
+    </g>
+    <!-- Nouvelle branche : R1′ puis connecteur -->
+    <line x1="200" y1="80" x2="200" y2="100"/>
+    <rect x="190" y="100" width="20" height="44" fill="#f3e2c0"/>
+    <line x1="200" y1="144" x2="200" y2="190"/>
+    <!-- Connecteur 2 broches -->
+    <rect x="186" y="190" width="70" height="28" rx="3" fill="#eeeeee"/>
+    <circle cx="200" cy="204" r="5" fill="#333333"/>
+    <circle cx="240" cy="204" r="5" fill="#333333"/>
+    <!-- Retour cathode vers le collecteur -->
+    <polyline points="240,218 240,300 120,300"/>
+    <circle cx="120" cy="300" r="3.5" fill="#000000"/>
+    <!-- Collecteur du 2N4401 -->
+    <line x1="120" y1="300" x2="120" y2="330"/>
+    <!-- Câble torsadé vers D1′ -->
+    <path d="M256,198 C290,188 300,214 334,204 C368,194 378,220 412,210" stroke="#c00000"/>
+    <path d="M256,210 C290,220 300,194 334,204 C368,214 378,188 412,198" stroke="#000000"/>
+    <!-- D1′ -->
+    <polygon points="412,190 412,218 436,204" fill="#ffffff"/>
+    <line x1="436" y1="190" x2="436" y2="218"/>
+    <line x1="442" y1="192" x2="462" y2="180"/>
+    <polyline points="454,179 462,180 458,187"/>
+    <line x1="442" y1="214" x2="462" y2="202"/>
+    <polyline points="454,201 462,202 458,209"/>
+  </g>
+  <g fill="#000000">
+    <text x="68" y="70" font-weight="bold" fill="#c00000">+5V</text>
+    <text x="108" y="70" font-size="12">(même point que le haut de R1)</text>
+    <text x="104" y="126" text-anchor="end" font-size="12" fill="#777777">R1</text>
+    <text x="104" y="176" text-anchor="end" font-size="12" fill="#777777">D1</text>
+    <text x="216" y="120" font-weight="bold">R1′ 68 Ω</text>
+    <text x="216" y="136" font-size="12">1/4 W, dans le boîtier</text>
+    <text x="200" y="236" text-anchor="middle" font-size="11">+ (anode)</text>
+    <text x="250" y="236" font-size="11">− (cathode)</text>
+    <text x="186" y="254" font-size="12">connecteur 2 broches</text>
+    <text x="186" y="268" font-size="11" fill="#555555">ou soudure directe</text>
+    <text x="300" y="180" font-size="12">câble 2 fils torsadés</text>
+    <text x="410" y="238" font-weight="bold">D1′ IR 940 nm</text>
+    <text x="410" y="254" font-size="12">patte longue : R1′</text>
+    <text x="410" y="270" font-size="12">(fil rouge)</text>
+    <text x="132" y="318" font-size="12">collecteur C du 2N4401</text>
+    <text x="132" y="332" font-size="12">(même point que la cathode de D1)</text>
+    <text x="20" y="372" font-size="12">Chaque diode a sa propre résistance : environ 53 mA par branche,</text>
+    <text x="20" y="388" font-size="12">environ 106 mA en crête dans le 2N4401 (600 mA au plus). Calcul, non mesuré.</text>
+  </g>
+
+  <!-- ===================== Pose sur l'ampli (droite) ===================== -->
+  <line x1="520" y1="15" x2="520" y2="400" stroke="#bbbbbb" stroke-width="1"/>
+  <text x="540" y="28" font-size="18" font-weight="bold">Pose de D1′ sur l'AVR 235</text>
+  <text x="540" y="46" font-size="12" fill="#555555">Façade simplifiée, d'après le manuel (repère 32 : Remote Sensor Window).</text>
+  <g stroke="#000000" stroke-width="2" fill="none">
+    <!-- Ampli -->
+    <rect x="550" y="70" width="440" height="150" rx="4" fill="#f4f4f4"/>
+    <!-- Zone d'affichage -->
+    <rect x="620" y="84" width="280" height="56" rx="3" fill="#2b2b2b" stroke="#2b2b2b"/>
+    <!-- Bouton de volume -->
+    <circle cx="945" cy="112" r="30" fill="#ffffff"/>
+    <!-- Fenêtre du récepteur -->
+    <circle cx="642" cy="112" r="11" fill="#2b2b2b" stroke="#e00000" stroke-dasharray="3,2" stroke-width="2.5"/>
+    <!-- Rangée de boutons -->
+    <line x1="620" y1="168" x2="900" y2="168" stroke="#999999"/>
+    <!-- D1′ collée à gauche de la fenêtre -->
+    <rect x="598" y="104" width="14" height="16" rx="2" fill="#ffffff" stroke="#c00000"/>
+    <line x1="614" y1="112" x2="626" y2="112" stroke="#c00000"/>
+    <polyline points="620,108 626,112 620,116" stroke="#c00000"/>
+    <!-- Câble qui descend le long de la façade -->
+    <polyline points="605,120 605,245" stroke="#c00000" stroke-dasharray="6,3"/>
+    <!-- Boîtier SpotySalon dessous -->
+    <rect x="550" y="245" width="440" height="80" rx="4" fill="#e8f0ff"/>
+    <!-- Lieu de D1 (actuelle) -->
+    <circle cx="880" cy="268" r="6" fill="#ffffff"/>
+    <line x1="880" y1="262" x2="880" y2="232" stroke="#999999" stroke-dasharray="3,3"/>
+  </g>
+  <g fill="#000000">
+    <text x="565" y="90" font-size="11" font-weight="bold">AVR 235</text>
+    <text x="760" y="117" text-anchor="middle" font-size="12" fill="#ffffff">afficheur</text>
+    <text x="945" y="116" text-anchor="middle" font-size="11">Volume</text>
+    <text x="642" y="154" text-anchor="middle" font-size="11" fill="#e00000" font-weight="bold">32</text>
+    <text x="612" y="200" font-size="12" fill="#c00000">D1′ collée (adhésif double face)</text>
+    <text x="612" y="214" font-size="12" fill="#c00000">à 1 ou 2 cm de la fenêtre, tournée vers elle</text>
+    <text x="770" y="290" text-anchor="middle" font-weight="bold">Boîtier SpotySalon (dessous)</text>
+    <text x="770" y="308" text-anchor="middle" font-size="12">R1′ et le connecteur sont dedans</text>
+    <text x="892" y="272" font-size="11" fill="#555555">D1 (actuelle,</text>
+    <text x="892" y="286" font-size="11" fill="#555555">par reflet)</text>
+    <text x="540" y="352" font-size="12">La fenêtre est en haut à gauche de la zone d'affichage : trop haute pour être bien</text>
+    <text x="540" y="368" font-size="12">visée depuis le dessous de l'ampli, d'où la pose directe sur la façade.</text>
+    <text x="540" y="384" font-size="12">D1 reste en place : elle sert encore par reflet si D1′ est masquée.</text>
+  </g>
+
+  <!-- ===================== Contrôles ===================== -->
+  <g fill="#000000" font-size="13">
+    <text x="20" y="440" font-weight="bold">Avant de coller D1′ (test I10) :</text>
+    <text x="20" y="460">boîtier hors tension : continuité de chaque branche ; sous tension, bout libre de R2 au +5V 10 s au plus →</text>
+    <text x="20" y="478">environ 3,6 V aux bornes de R1 et aussi de R1′. Rien aux bornes de R1′ : vérifier le sens de D1′ (patte longue côté R1′).</text>
+    <text x="20" y="506" font-weight="bold">Après la pose (test I11) :</text>
+    <text x="20" y="526">masquer D1 (main devant le boîtier), appui sur M/A : l'ampli s'allume et passe sur VID3 ; nouvel appui : il s'éteint.</text>
+    <text x="20" y="544">Réaction difficile de très près : augmenter R1′ (100 Ω, environ 36 mA).</text>
+  </g>
+</svg>
